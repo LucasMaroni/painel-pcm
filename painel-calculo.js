@@ -1,0 +1,826 @@
+/**
+ * painel-calculo.js — o cálculo do Painel de Indicadores dos líderes (Reunião Estratégica).
+ *
+ * Até 18/11 era o gerar_painel.py (Python, na máquina de quem atualizava), e o ADMIN enviava o HTML pronto.
+ * Desde então (decisão do Tiago) as bases ficam na pasta "Controle de Disponibilidade/Painel PCM/Arquivos Painel"
+ * do SharePoint e o PORTAL calcula, com as MESMAS regras, linha por linha do Python (conferido contra ele com as
+ * bases de 18/11: tools/paridade-painel.mjs). Trocou o arquivo, a próxima abertura do painel já usa.
+ *
+ * Script clássico e PURO: sem DOM e sem rede. Recebe as planilhas já lidas pelo SheetJS (linhas = matriz, com
+ * as datas como número de série do Excel) e devolve o `D` que o painel (painel/painel-indicadores.html) desenha.
+ * Exporta window.PAINEL_CALCULO (navegador) e module.exports (testes, tools/).
+ *
+ * DATAS: tudo em "ms ingênuo": o relógio da planilha lido como se fosse UTC, sem fuso (é o que o pandas faz).
+ * Por isso só se usam os getters UTC aqui dentro.
+ *
+ * Nenhum nome de pessoa, CPF ou dado bancário vai para o painel além dos que o Python já levava (aprovador e
+ * solicitante do Caixinha, colaborador da oficina).
+ */
+(function (raiz) {
+  "use strict";
+
+  // ─── Configuração (o que os gestores informam; era o topo do gerar_painel.py) ───────────────────
+  // Meta do tempo de aceite S.O.S (Dilton, documento oficial de 17/11): 20 min; QUANDO o time chegar a 20 min,
+  // mantém 15 dias e depois -5 min a cada 15 dias, até 10 min. inicio = "AAAA-MM-DD" em que chegou; null = ainda não.
+  const META_ACEITE_SOS = { inicio: null, de: 20, ate: 10, passo: 5, dias: 15 };
+  // Projetos do PCM (tela do Carlos): enviados pelo Tiago. Projeto com prazo e sem status = "Em desenvolvimento".
+  const PROJETOS_PCM = [
+    { projeto: "Alçada de aprovação orçamentária para emissão de notas fiscais",
+      finalidade: "Governança e controle na emissão de notas fiscais de peças e serviços, com alçada de aprovação por consultor, coordenadores e líderes.",
+      status: "Pronto para implementação", prazo: null },
+    { projeto: "Parceiros comerciais de manutenção",
+      finalidade: "Cadastro de fornecedores integrado ao portal de disponibilidade, consultando dados públicos do prestador no cadastro e reunindo os fornecedores de manutenção em um único ambiente.",
+      status: "Em desenvolvimento", prazo: "2026-11-24" },
+    { projeto: "Mapa inteligente de busca por prestador",
+      finalidade: "Informar o local do veículo, vincular o parceiro comercial ao caso de manutenção e ver a previsão de deslocamento até o prestador mais próximo.",
+      status: "Em desenvolvimento", prazo: "2026-11-25" },
+    { projeto: "Módulo de solicitação de manobra",
+      finalidade: "Solicitação de manobras, deslocamentos e todo o suporte geral do veículo.",
+      status: "Em desenvolvimento", prazo: "2026-11-20" },
+    { projeto: "Módulo de checklists no posto",
+      finalidade: "Página dedicada aos checklists no posto: a operação recebe os inaptos e analisa a viabilidade de abrir casos de manutenção.",
+      status: "Em desenvolvimento", prazo: "2026-11-20" },
+    { projeto: "Módulo de revisões preventivas com agendamento",
+      finalidade: "Controle das revisões preventivas de cavalos, carretas, Thermo King e tacógrafo em um único lugar, com gestão de contratos e reports para melhorar o fluxo operacional.",
+      status: "Em desenvolvimento", prazo: "2026-12-08" },
+  ];
+  const CAIXINHA_DESDE = "2026-01-01";   // gráfico Caixinha por mês: daqui, no máximo os últimos 12 meses
+  const APROVADORES_CAIXINHA = ["Dilton Dantas", "José Marcos", "Lucas Martins", "Tiago Baldo Ribeiro", "José Witalo",
+    "Alex de França Silva", "Wesley Duarte Assumpcao", "Flávio Marcante", "Carlos Silva Cipriano"];
+  const MARCAS_CAMINHAO = new Set(["SCANIA", "VOLVO", "VOLKSWAGEN", "MERCEDES BENZ", "IVECO", "FIAT", "RENAULT", "DAF", "FORD", "INTERNATIONAL"]);
+  const SETOR = {
+    sos: "MANUTENÇÃO EXTERNA S.O.S", oficina: "OFICINA INTERNA", carretas: "MANUTENÇÃO CARRETAS",
+    concessionarias: "MANUTENÇÃO EXTERNA CONCESSIONÁRIAS", sinistro: "SINISTRO", perifericos: "PERIFÉRICOS", lavagem: "LAVAGEM",
+  };
+  const SETORES_FORA_CUSTO = new Set(["LOCACAO", "CONDUCAO DA FROTA"]);   // fora do custo do Tiago (16/11)
+  const SETORES_FORA_TUDO = new Set(["locacao"]);                          // fora de tudo (17/11), comparado com norm()
+  const FAIXAS = [["Até 4 h", 0, 4], ["4 a 24 h", 4, 24], ["1 a 3 dias", 24, 72], ["Mais de 3 dias", 72, 1e9]];
+  const FAIXAS_ABERTA = [["Até 1 dia", 24], ["1 a 3 dias", 72], ["3 a 7 dias", 168], ["7 a 15 dias", 360],
+    ["15 a 30 dias", 720], ["Mais de 30 dias", Infinity]];
+  const KM_MAX_TRECHO = 5000;
+  const STATUS_PREV = ["CRÍTICO", "EM ATRASO", "ANTECIPAÇÃO"];
+  const SITUACAO_AG = { "AGENDADO": "Agendado", "EM SERVIÇO": "Em serviço", "AGENDAR": "A agendar",
+    "AGUARDANDO RETORNO OP": "Aguardando operação", "SEM PREVISÃO": "Sem previsão", "CANCELADO": "Cancelado" };
+  const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  const TIPOS_CARLOS = ["Revisão", "Tacógrafo", "Thermo King"];
+
+  // ─── Utilidades (as mesmas do Python) ────────────────────────────────────────────────────────────
+  const vazio = (v) => v === null || v === undefined || (typeof v === "number" && Number.isNaN(v));
+  const DIA = 86400000;
+  function norm(t) {
+    return String(vazio(t) ? "nan" : t).normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().split(/\s+/).filter(Boolean).join(" ");
+  }
+  const txt = (v) => (vazio(v) ? "" : String(v).split(/\s+/).filter(Boolean).join(" ").toUpperCase());
+  const str = (v) => (vazio(v) ? "nan" : String(v));
+  const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1).toLowerCase() : s);       // str.capitalize
+  const titulo = (s) => String(s).toLowerCase().replace(/[\p{L}\p{N}]+/gu, (w) =>     // str.title
+    w.replace(/^\P{L}*\p{L}/u, (x) => x.toUpperCase()));
+  const num = (v) => {
+    if (vazio(v) || v === "" || typeof v === "boolean") return null;
+    const n = typeof v === "number" ? v : Number(String(v).trim());
+    return Number.isFinite(n) ? n : null;
+  };
+  /** round(x, 2) do Python: correto sobre o valor binário; empate exato vai para o par. */
+  function r2(v) {
+    if (vazio(v) || !Number.isFinite(v)) return null;
+    const mil = v * 1000;
+    if (Number.isInteger(v * 8) && Number.isInteger(mil) && Math.abs(mil) % 10 === 5) {
+      const base = Math.floor(v * 100), par = base % 2 === 0 ? base : base + 1;
+      return par / 100;
+    }
+    return Number(v.toFixed(2));
+  }
+  function cmp(atual, anterior) {
+    if (atual === null || atual === undefined || anterior === null || anterior === undefined || anterior === 0) return null;
+    return r2(100 * (atual - anterior) / anterior);
+  }
+  const soma = (xs, f) => xs.reduce((s, x) => s + f(x), 0);
+  const media = (vs) => (vs.length ? soma(vs, (v) => v) / vs.length : null);
+  function mediana(vs) {
+    if (!vs.length) return null;
+    const s = [...vs].sort((a, b) => a - b), m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+  /** value_counts(): maior contagem primeiro; empate na ordem em que apareceu. */
+  function contar(vals) {
+    const m = new Map();
+    for (const v of vals) m.set(v, (m.get(v) || 0) + 1);
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  }
+  /** groupby + sort_values(desc): maior valor primeiro; empate pela chave. */
+  function agrupar(lista, chave, ini) {
+    const m = new Map();
+    for (const x of lista) {
+      const k = chave(x);
+      if (vazio(k)) continue;                  // groupby descarta chave vazia
+      if (!m.has(k)) m.set(k, ini());
+      m.get(k).push(x);
+    }
+    return m;
+  }
+
+  // ─── Datas ("ms ingênuo") ────────────────────────────────────────────────────────────────────────
+  /** Data da planilha → ms. Número = série do Excel; Date; texto dd/mm/aaaa [hh:mm[:ss]] ou ISO. */
+  function data(v) {
+    if (vazio(v) || v === "") return null;
+    if (typeof v === "number") return Math.round((v - 25569) * DIA);
+    if (v instanceof Date) return Number.isFinite(v.getTime()) ? Date.UTC(v.getFullYear(), v.getMonth(), v.getDate(), v.getHours(), v.getMinutes(), v.getSeconds()) : null;
+    const s = String(v).trim();
+    let m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(s);
+    if (m) return Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+    m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(s);
+    if (m) return Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+    return null;
+  }
+  const D_ = (ms) => new Date(ms);
+  const diaDe = (ms) => Math.floor(ms / DIA) * DIA;                       // normalize()
+  const semana = (ms) => (D_(ms).getUTCDay() + 6) % 7;                    // weekday(): segunda = 0
+  const ano = (ms) => D_(ms).getUTCFullYear();
+  const mesN = (ms) => D_(ms).getUTCMonth() + 1;
+  const diaN = (ms) => D_(ms).getUTCDate();
+  const inicioMes = (ms) => Date.UTC(ano(ms), mesN(ms) - 1, 1);
+  const somaMeses = (ms, k) => Date.UTC(ano(ms), mesN(ms) - 1 + k, 1);
+  const p2 = (n) => String(n).padStart(2, "0");
+  const fDM = (ms) => `${p2(diaN(ms))}/${p2(mesN(ms))}`;
+  const fDMA = (ms) => `${fDM(ms)}/${ano(ms)}`;
+  const fISO = (ms) => `${ano(ms)}-${p2(mesN(ms))}-${p2(diaN(ms))}`;
+  const fAM = (ms) => `${ano(ms)}-${p2(mesN(ms))}`;
+  const fHM = (ms) => `${p2(D_(ms).getUTCHours())}:${p2(D_(ms).getUTCMinutes())}`;
+  const fISOs = (ms) => `${fISO(ms)}T${fHM(ms)}:${p2(D_(ms).getUTCSeconds())}`;
+  const maxDe = (vs) => vs.reduce((m, v) => (v !== null && (m === null || v > m) ? v : m), null);
+  const minDe = (vs) => vs.reduce((m, v) => (v !== null && (m === null || v < m) ? v : m), null);
+
+  // ─── Planilhas → linhas ──────────────────────────────────────────────────────────────────────────
+  /** Matriz (SheetJS header:1) → objetos, com o cabeçalho na linha `h` (o header= do pandas). */
+  function objetos(linhas, h = 0, nomeCol = (c) => String(c ?? "").trim()) {
+    const cab = (linhas[h] || []).map(nomeCol);
+    const out = [];
+    for (let i = h + 1; i < linhas.length; i++) {
+      const l = linhas[i] || [];
+      if (!l.some((c) => !vazio(c) && c !== "")) continue;
+      const o = {};
+      cab.forEach((c, j) => { if (c && !(c in o)) o[c] = vazio(l[j]) || l[j] === "" ? null : l[j]; });
+      out.push(o);
+    }
+    return out;
+  }
+  const porData = (arqs) => [...arqs].sort((a, b) => (a.mtime || 0) - (b.mtime || 0));
+  /** Junta os arquivos (do mais antigo ao mais novo) sem repetir a chave: vale o arquivo mais novo. */
+  function semRepetir(listas, chave) {
+    const m = new Map();
+    for (const l of listas) for (const x of l) { const k = chave(x); if (m.has(k)) m.delete(k); m.set(k, x); }
+    return [...m.values()];
+  }
+
+  // ---------------- Leitura (cada uma = a ler_* do Python) ----------------
+  /**
+   * @param oficina  o 706 que o Tiago exporta todo dia SÓ com a Oficina Interna (18/11). Os 706 do Power BI (fluxo
+   *   n8n) não trazem o mecânico: o "Funcionario" do BI é o responsável pela O.S. Por isso, nas O.S da Oficina
+   *   Interna, vale este arquivo (entra por último, por cima do BI). Linha de outro setor nele é ignorada; O.S da
+   *   oficina que só o BI tem continua (sem mecânico).
+   */
+  function ler706(arqs, oficina) {
+    if ((!arqs || !arqs.length) && !oficina) throw new Error("Nenhum arquivo 706 na pasta Arquivos Painel.");
+    const listas = porData(arqs || []).map((a) => objetos(a.linhas, 1));
+    if (oficina) listas.push(objetos(oficina.linhas, 1).filter((x) => str(x["Setor OS"]).trim() === SETOR.oficina));
+    return semRepetir(listas, (x) => str(x.OS)).map((x) => {
+      const abertura = data(x["Data/Hora Entrada"]), enc = data(x["Data Encerramento"]);
+      const marca = str(x.Marca).toUpperCase().trim(), modelo = str(x.Modelo).toUpperCase();
+      const mecTxt = vazio(x["Funcionário Cadastro"]) ? "NAN" : String(x["Funcionário Cadastro"]).split(/\s+/).filter(Boolean).join(" ").toUpperCase();
+      return {
+        OS: num(x.OS), abertura, enc, setor: str(x["Setor OS"]).trim(), cancelada: x["Situação Item"] === "Cancelado",
+        semirreboque: !MARCAS_CAMINHAO.has(marca) && (x["Tipo Veiculo"] === "CARRETA" || /\bSR|SEMI|REBOQUE/.test(modelo)),
+        horas: abertura !== null && enc !== null ? (enc - abertura) / 3600000 : null,
+        mec: ["", "NAN", "NONE"].includes(mecTxt) ? null : mecTxt,
+        Classificacao: vazio(x.Classificacao) ? null : x.Classificacao, Total: x.Total,
+        Placa: vazio(x.Placa) ? null : x.Placa, Conjunto: x.Conjunto,
+      };
+    });
+  }
+
+  function ler141(arq) {
+    if (!arq) return null;
+    const h = arq.linhas.findIndex((l) => (l || []).some((c) => String(c ?? "").trim() === "VR. NOTA"));
+    if (h < 0) return null;
+    return objetos(arq.linhas, h).filter((n) => !vazio(n["Nº DOCTO."]) && !vazio(n.FORNECEDOR));
+  }
+
+  function lerCaixinha(arqs) {
+    if (!arqs || !arqs.length) return null;
+    const listas = porData(arqs).map((a) => objetos(a.linhas, 0));
+    const aprov = new Map(APROVADORES_CAIXINHA.map((a) => [norm(a), a]));
+    return semRepetir(listas, (x) => str(x.ID))
+      .filter((x) => x.Status === "Pago" && aprov.has(norm(x.Gestor)) && norm(x["Classificação"]) === "despesa de veiculo")
+      .map((x) => {
+        const f = norm(x.Finalidade);
+        return { criado: data(x.Criado), valor: num(x.Valor) || 0, aprovador: aprov.get(norm(x.Gestor)),
+          solicitante: nomeCurto(x.Solicitante),
+          grupo: f.includes("corretiva") ? "Corretiva" : f.includes("preventiva") ? "Preventiva" : "Socorro, guincho e outros" };
+      });
+  }
+
+  const MESES_NUM = new Map(MESES.map((m, i) => [norm(m), i + 1]));
+  function lerPerifericos(arq, iniMes) {
+    if (!arq) return null;
+    const d = arq.linhas;
+    const topo = d.slice(0, 2).flat().map((v) => norm(vazio(v) ? "" : v)).join(" ");
+    if (!topo.includes("sos") || !topo.includes("manutencao")) return null;
+    const out = [];
+    for (const r of d) {
+      const k = MESES_NUM.get(norm((r || [])[0] ?? ""));
+      if (!k) continue;
+      const a = k <= mesN(iniMes) ? ano(iniMes) : ano(iniMes) - 1;
+      out.push({ mes: `${a}-${p2(k)}`, sos_v: num(r[1]), sos_n: num(r[2]), man_v: num(r[4]), man_n: num(r[5]) });
+    }
+    return out.sort((a, b) => (a.mes < b.mes ? -1 : 1));
+  }
+
+  function lerAbastecimentos(arqs) {
+    if (!arqs || !arqs.length) return null;
+    const listas = porData(arqs).map((a) => objetos(a.linhas, 0));
+    const todos = semRepetir(listas, (x) => str(x["Cod Abastecimento"])).map((x) => ({
+      data: data(x.Data), km: num(x["Diferença Km"]), placa: txt(x.Placa).replace(/[^A-Z0-9]/g, "") }));
+    const ok = todos.filter((x) => !(x.data === null || x.km === null || x.km < 0 || x.km > KM_MAX_TRECHO || x.placa === ""));
+    return { linhas: ok, fora: todos.length - ok.length };
+  }
+
+  /**
+   * Câmeras com problema (Mirella). Desde 18/11 o arquivo tem nome fixo ("CAMERAS COM PROBLEMAS.xlsx") e é a
+   * relação do mês em que foi trocado (decisão do Tiago): o mês vem do nome, se tiver, senão da data do arquivo
+   * no SharePoint. Os meses anteriores ficam no histórico guardado pelo portal (`hist`), para a comparação.
+   */
+  /** "AAAA-MM" do mês escrito no nome do arquivo (OUTUBRO...), sem ano: até o mês de referência é do mesmo ano. */
+  function mesDoNome(nome, refMs) {
+    const k = [...MESES_NUM.entries()].find(([n]) => norm(nome).includes(n));
+    return k ? `${k[1] <= mesN(refMs) ? ano(refMs) : ano(refMs) - 1}-${p2(k[1])}` : null;
+  }
+  function lerCameras(arqs, iniMes, hist) {
+    const meses = new Map((hist || []).map((m) => [m.mes, m]));
+    for (const a of porData(arqs || [])) {
+      // a.mes: o mês que o nome ORIGINAL trazia quando foi enviado pelo portal (gravado com o nome fixo).
+      const mes = a.mes || mesDoNome(a.nome, iniMes) || (a.mtime ? fAM(a.mtime) : null);
+      if (!mes) continue;
+      const d = objetos(a.linhas, 0, txt).filter((x) => txt(x.PLACA) !== "");
+      if (!d.length && !(a.linhas[0] || []).map(txt).includes("PLACA")) continue;
+      const cols = new Set((a.linhas[0] || []).map(txt));
+      const contagem = (col, rot) => contar(d.map((x) => txt(x[col]))).filter(([x]) => x).map(([x, n]) => ({ rot: rot(x), n }));
+      meses.set(mes, {
+        mes, n: new Set(d.map((x) => txt(x.PLACA))).size,
+        cameras: ["FADIGA", "VIA", "CABINE"].filter((c) => cols.has(c)).map((c) => ({ rot: cap(c), n: d.filter((x) => txt(x[c]) !== "OK").length })),
+        problemas: cols.has("PROBLEMA") ? contagem("PROBLEMA", cap) : [],
+        operacoes: cols.has("OPERAÇÃO") ? contagem("OPERAÇÃO", nomeOperacao) : [],
+      });
+    }
+    return [...meses.values()].sort((a, b) => (a.mes < b.mes ? -1 : 1));
+  }
+
+  // ─── Planilha do Carlos no formato "REVISÕES PENDENTES" (18/11, pedido do Tiago) ────────────────
+  // Abas: "REVISÕES E TACÓGRAFOS" (as pendências de revisão e de tacógrafo juntas, separadas por SERVIÇOS A
+  // REALIZAR; uma linha de título antes do cabeçalho), "THERMO KING" (idem), "REALIZADOS" (desde fevereiro) e
+  // "HISTORICO DE AGENDAMENTOS" (cancelado = linha com MOTIVO CANCELAMENTO). "POSTOS HOMOLOGADOS" não é lida.
+  // Vira as mesmas cinco listas do formato antigo (Cavalos, Tacógrafo, Thermo King, Realizados, Cancelados):
+  // os indicadores do Carlos não mudam.
+  const abaPorNome = (abas, nome) => { const k = Object.keys(abas || {}).find((n) => txt(n) === txt(nome)); return k ? abas[k] : null; };
+  /** Linhas da aba com o cabeçalho na linha (entre as 6 primeiras) que tem a coluna PLACA. */
+  function tabelaCarlos(linhas) {
+    const h = (linhas || []).slice(0, 6).findIndex((l) => (l || []).map(txt).includes("PLACA"));
+    if (h < 0) return { d: [], cab: new Set() };
+    return { d: objetos(linhas, h, txt).filter((x) => !vazio(x.PLACA)), cab: new Set(linhas[h].map(txt)) };
+  }
+  function prepararCarlos({ d, cab }, tipo) {
+    for (const c of ["OPERAÇÃO", "STATUS ATUAL", "STATUS", "SERVIÇOS A REALIZAR", "LOCAL PARA REVISÃO", "LOCAL"]) {
+      if (cab.has(c)) d.forEach((x) => { x[c] = txt(x[c]); });
+    }
+    // Grafias da planilha nova ("SEM PREVISÃP", "SEM PREVIÇO") contam como SEM PREVISÃO.
+    d.forEach((x) => { if (/^SEM PREVI/.test(x.STATUS || "")) x.STATUS = "SEM PREVISÃO"; });
+    if (cab.has("OPERAÇÃO")) d = d.filter((x) => !SETORES_FORA_TUDO.has(norm(x["OPERAÇÃO"])));
+    const colData = cab.has("DATA ENTRADA") ? "DATA ENTRADA" : "DATA ENTRA";
+    const mapa = { "REVISÃO": "Revisão", "TACÓGRAFO": "Tacógrafo", "THERMO KING": "Thermo King" };
+    d.forEach((x) => { x.entrada = data(x[colData]); x.tipo = tipo || mapa[x["SERVIÇOS A REALIZAR"]] || "Outros"; });
+    return d;
+  }
+  function lerRevisoesPendentes(abas) {
+    const pend = prepararCarlos(tabelaCarlos(abaPorNome(abas, "REVISÕES E TACÓGRAFOS")), null);
+    const hist = prepararCarlos(tabelaCarlos(abaPorNome(abas, "HISTORICO DE AGENDAMENTOS")), null);
+    return {
+      "Cavalos": pend.filter((x) => x.tipo === "Revisão"),
+      "Tacógrafo": pend.filter((x) => x.tipo === "Tacógrafo"),
+      "Thermo King": prepararCarlos(tabelaCarlos(abaPorNome(abas, "THERMO KING")), "Thermo King"),
+      "Realizados": prepararCarlos(tabelaCarlos(abaPorNome(abas, "REALIZADOS")), null),
+      "Cancelados": hist.filter((x) => { const m = txt(x["MOTIVO CANCELAMENTO"]); return m !== "" && m !== "-"; }),
+    };
+  }
+
+  function lerCarlos(arq) {
+    if (!arq) return null;
+    if (abaPorNome(arq.abas, "REVISÕES E TACÓGRAFOS")) return lerRevisoesPendentes(arq.abas);
+    const abas = {};
+    for (const [aba, tipo] of [["Cavalos", "Revisão"], ["Tacógrafo", "Tacógrafo"], ["Thermo King", "Thermo King"], ["Realizados", null], ["Cancelados", null]]) {
+      const linhas = arq.abas[aba];
+      if (!linhas) throw new Error(`A planilha do Carlos não tem a aba ${aba}.`);
+      let d = objetos(linhas, 0, txt).filter((x) => !vazio(x.PLACA));
+      const cab = new Set((linhas[0] || []).map(txt));
+      for (const c of ["OPERAÇÃO", "STATUS ATUAL", "STATUS", "SERVIÇOS A REALIZAR", "LOCAL PARA REVISÃO", "LOCAL"]) {
+        if (cab.has(c)) d.forEach((x) => { x[c] = txt(x[c]); });
+      }
+      if (cab.has("OPERAÇÃO")) d = d.filter((x) => !SETORES_FORA_TUDO.has(norm(x["OPERAÇÃO"])));
+      const colData = cab.has("DATA ENTRADA") ? "DATA ENTRADA" : "DATA ENTRA";
+      const mapa = { "REVISÃO": "Revisão", "TACÓGRAFO": "Tacógrafo", "THERMO KING": "Thermo King" };
+      d.forEach((x) => { x.entrada = data(x[colData]); x.tipo = tipo || mapa[x["SERVIÇOS A REALIZAR"]] || "Outros"; });
+      abas[aba] = d;
+    }
+    return abas;
+  }
+
+  // ---------------- Nomes ----------------
+  function nomeOperacao(s) {
+    const fixos = { "FROTA ES": "Frota ES", "CDA": "CDA", "BAU AVULSO": "Baú avulso", "LOCAÇÃO": "Locação",
+      "FRIGO - URBANO": "Frigo urbano", "NESTLE": "Nestlé" };
+    return fixos[s] || (s ? titulo(s) : "Sem operação");
+  }
+  function nomeMecanico(nome) {
+    const p = String(nome).split(/\s+/).filter(Boolean).map(cap);
+    if (p.length <= 2) return p.join(" ");
+    const part = new Set(["De", "Da", "Do", "Dos", "Das", "E"]), suf = new Set(["Filho", "Junior", "Júnior", "Neto", "Sobrinho"]);
+    const fim = [p[p.length - 1]];
+    if (suf.has(p[p.length - 1]) && p.length > 3) fim.unshift(p[p.length - 2]);
+    const k = p.length - fim.length - 1;
+    if (k > 0 && part.has(p[k]) && !suf.has(p[k + 1])) fim.unshift(p[k].toLowerCase());
+    return [p[0], ...fim].join(" ");
+  }
+  function nomeCurto(nome) {
+    const p = vazio(nome) ? [] : String(nome).split(/\s+/).filter(Boolean);
+    if (!p.length) return "Sem solicitante";
+    const c = p.map(cap);
+    return c.length === 1 ? c[0] : `${c[0]} ${c[c.length - 1]}`;
+  }
+  function nomeSetor(s) {
+    const fixos = { "LOCACAO": "Locação", "CONDUCAO DA FROTA": "Condução da frota", "MANUTENÇÃO EXTERNA S.O.S": "S.O.S",
+      "CWS SCANIA": "CWS Scania", "SEMI-NOVOS": "Seminovos", "REVISÕES CAMINHÕES CONCESSIONÁRIAS": "Revisões · concessionárias",
+      "MANUTENÇÃO DE THERMO KING": "Thermo King", "TENDA MERCEDES": "Tenda Mercedes" };
+    if (s in fixos) return fixos[s];
+    const t = cap(s).replace("Manutenção externa ", "Externa · ").replace("Manutenção ", "");
+    return t.slice(0, 1).toUpperCase() + t.slice(1);
+  }
+  function nomeClassificacao(s) {
+    const p = String(s).split(/\s+/).filter(Boolean).join(" ").toUpperCase().split(" ");
+    let resto = p.slice(1).join(" ").toLowerCase();
+    for (const [a, b] of [["caminhoes", "caminhões"], ["bau", "baú"], ["locacao", "locação"], ["perifericos", "periféricos"], ["thermo king", "Thermo King"], ["bid", "BID"]]) {
+      resto = resto.replace(new RegExp(`(?<![\\p{L}\\p{N}_])${a}(?![\\p{L}\\p{N}_])`, "gu"), b);
+    }
+    return cap(p[0]) + (resto ? " · " + resto : "");
+  }
+  function categoria(c) {
+    const u = str(c).toUpperCase();
+    return u.includes("PREVENTIVA") ? "Preventiva" : u.includes("CORRETIVA") ? "Corretiva" : "Fora da regra";
+  }
+
+  // ---------------- Custo da O.S (706 × 141) ----------------
+  function custoPorOs(o, n) {
+    const porOs = new Map();
+    if (n) {
+      const notas = new Map();
+      const linhas = n.map((x) => {
+        const nota = `${str(x.FORNECEDOR).split(" - ")[0]}|${str(x["Nº DOCTO."]).trim()}|${str(x.SERIE)}`;
+        const item = (num(x.QTD) || 0) * (num(x["VL UNIT"]) || 0);
+        const vr = num(x["VR. NOTA"]);
+        const g = notas.get(nota) || { vr: null, itens: 0 };
+        if (vr !== null && (g.vr === null || vr > g.vr)) g.vr = vr;
+        g.itens += item;
+        notas.set(nota, g);
+        return { nota, item, os: num(x.OS) };
+      });
+      for (const l of linhas) {
+        const g = notas.get(l.nota), vr = g.vr === null ? g.itens : g.vr;
+        const rateio = g.itens > 0 ? l.item * vr / g.itens : 0;
+        if (l.os === null) continue;
+        const k = Math.trunc(l.os);
+        porOs.set(k, (porOs.get(k) || 0) + rateio);
+      }
+    }
+    for (const x of o) {
+      const nf = x.OS === null ? undefined : porOs.get(x.OS);
+      x.tem_nf = (nf || 0) > 0;
+      x.custo = x.tem_nf ? nf : (num(x.Total) || 0);
+    }
+    return o;
+  }
+
+  // ---------------- Períodos ----------------
+  const inicioSemana1 = (iniMes) => iniMes + ((7 - semana(iniMes)) % 7) * DIA;
+  function chaveSemana(ms, iniMes) {
+    const seg1 = inicioSemana1(iniMes), seg = diaDe(ms) - semana(ms) * DIA;
+    return seg >= seg1 ? seg : seg1;
+  }
+  function montarPeriodos(iniMes, ultimoDia) {
+    const fimMes = somaMeses(iniMes, 1);
+    const per = [];
+    let k = 1, ini = iniMes, fim = inicioSemana1(iniMes) + 7 * DIA;
+    while (ini <= ultimoDia) {
+      const f = Math.min(fim, fimMes);
+      const andamento = f - DIA > ultimoDia;
+      per.push({ id: `s${k}`, rotulo: `Semana ${k}`, faixa: `${fDM(ini)} a ${fDM(f - DIA)}` + (andamento ? " · em andamento" : ""), ini, fim: f });
+      k += 1; ini = f; fim = f + 7 * DIA;
+    }
+    per.push({ id: "mes", rotulo: "Mês", faixa: `${fDM(iniMes)} a ${fDM(ultimoDia)}`, ini: iniMes, fim: ultimoDia + DIA });
+    return per;
+  }
+  function semanasTendencia(ini, ultimoDia) {
+    let seg = ini - semana(ini) * DIA;
+    const out = [];
+    while (seg <= ultimoDia) {
+      const f = seg + 7 * DIA;
+      out.push({ ini: seg, fim: f, rot: fDM(seg), faixa: `${fDM(seg)} a ${fDM(f - DIA)}`, andamento: f - DIA > ultimoDia });
+      seg = f;
+    }
+    return out;
+  }
+
+  // ---------------- Cálculos ----------------
+  function tempoReparo(o, mask, ini, fim) {
+    const h = o.filter((x) => mask(x) && !x.cancelada && x.enc !== null && x.enc >= ini && x.enc < fim && x.horas !== null && x.horas >= 0).map((x) => x.horas);
+    return { media: h.length ? r2(media(h)) : null, mediana: h.length ? r2(mediana(h)) : null, n: h.length,
+      faixas: FAIXAS.map(([rot, a, b]) => ({ rot, n: h.filter((v) => v >= a && v < b).length })) };
+  }
+  const abertasEm = (o, mask, ini, fim) => o.filter((x) => mask(x) && !x.cancelada && x.abertura !== null && x.abertura >= ini && x.abertura < fim);
+  function atendPorColaborador(o, mask, ini, fim) {
+    const x = o.filter((y) => mask(y) && !y.cancelada && y.enc !== null && y.enc >= ini && y.enc < fim);
+    const com = x.filter((y) => y.mec !== null);
+    const colab = new Set(com.map((y) => y.mec)).size;
+    return { atend: com.length, colab, sem: x.length - com.length, v: colab ? r2(com.length / colab) : null };
+  }
+  function reincidencia(o, ini, fim, iniMes) {
+    const s = abertasEm(o, (x) => x.setor === SETOR.sos, ini, fim);
+    if (!s.length) return { pct: null, rep: 0, total: 0, conjuntos: [] };
+    const g = new Map();
+    for (const x of s) {
+      if (x.Placa === null) continue;
+      const conj = (vazio(x.Conjunto) ? "SEM CONJUNTO" : String(x.Conjunto)).trim();
+      const k = `${chaveSemana(x.abertura, iniMes)}|${x.Placa}|${conj}`;
+      const e = g.get(k) || { conj, n: 0 };
+      e.n += 1; g.set(k, e);
+    }
+    const porConj = new Map();
+    let rep = 0;
+    for (const { conj, n } of g.values()) { const r = Math.max(n - 1, 0); rep += r; porConj.set(conj, (porConj.get(conj) || 0) + r); }
+    const conjuntos = [...porConj.entries()].filter(([, v]) => v > 0)
+      .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 6).map(([k, v]) => ({ rot: titulo(k), n: v }));
+    return { pct: r2(100 * rep / s.length), rep, total: s.length, conjuntos };
+  }
+  function osEmAberto(o, momento) {
+    const x = o.filter((y) => !y.cancelada && y.abertura !== null && y.abertura < momento && (y.enc === null || y.enc > momento))
+      .map((y) => ({ y, idade: (momento - y.abertura) / 3600000, rot: nomeSetor(y.setor) }));
+    const por = contar(x.map((z) => z.rot).sort()).sort((a, b) => b[1] - a[1]);
+    const lim = [0, ...FAIXAS_ABERTA.map(([, b]) => b)];
+    return { n: x.length, areas: por.map(([rot, n]) => ({ rot, n })),
+      faixas: FAIXAS_ABERTA.map(([rot, b], i) => ({ rot, n: x.filter((z) => z.idade > lim[i] && z.idade <= b).length })),
+      t_iso: fISOs(momento), lista: x.map((z) => [Math.trunc(z.y.OS), z.rot]) };
+  }
+  function feriados(a) {
+    const A = a % 19, b = Math.floor(a / 100), c = a % 100, d = Math.floor(b / 4), e = b % 4;
+    const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * A + b - d - g + 15) % 30;
+    const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((A + 11 * h + 22 * l) / 451);
+    const x = h + l - 7 * m + 114, pascoa = Date.UTC(a, Math.floor(x / 31) - 1, (x % 31) + 1);
+    const fixos = [[1, 1], [4, 21], [5, 1], [9, 7], [10, 12], [11, 2], [11, 15], [11, 20], [12, 25]].map(([mm, dd]) => Date.UTC(a, mm - 1, dd));
+    return new Set([...fixos, pascoa - 48 * DIA, pascoa - 47 * DIA, pascoa - 2 * DIA, pascoa + 60 * DIA]);
+  }
+
+  function indicadoresCarlos(cc, periodos) {
+    const pend = [...cc["Cavalos"], ...cc["Tacógrafo"], ...cc["Thermo King"]].map((x) => ({ ...x,
+      // Thermo King sem STATUS (a aba antiga não tinha a coluna) = "SEM STATUS"; com STATUS (a planilha
+      // REVISÕES PENDENTES tem), vale ele.
+      situacao: vazio(x.STATUS) || x.STATUS === "" ? (x.tipo === "Thermo King" ? "SEM STATUS" : "") : x.STATUS }));
+    const st = (s) => pend.filter((x) => x["STATUS ATUAL"] === s).length;
+    function porOperacao(d) {
+      const ops = new Map();
+      for (const x of d) {
+        const k = x["OPERAÇÃO"] ?? "";
+        const e = ops.get(k) || { "CRÍTICO": 0, "EM ATRASO": 0, "ANTECIPAÇÃO": 0 };
+        if (x["STATUS ATUAL"] in e && !vazio(x.PLACA)) e[x["STATUS ATUAL"]] += 1;
+        ops.set(k, e);
+      }
+      return [...ops.entries()].map(([k, v]) => [k, v, v["CRÍTICO"] + v["EM ATRASO"] + v["ANTECIPAÇÃO"]])
+        .sort((a, b) => b[2] - a[2] || (a[0] < b[0] ? -1 : 1))
+        .map(([k, v]) => ({ rot: nomeOperacao(k), cri: v["CRÍTICO"], atr: v["EM ATRASO"], ant: v["ANTECIPAÇÃO"] }));
+    }
+    const vencida = (x) => x["STATUS ATUAL"] === "CRÍTICO" || x["STATUS ATUAL"] === "EM ATRASO";
+    const agendada = (x) => x.situacao === "AGENDADO" || x.situacao === "EM SERVIÇO";
+    const venc = pend.filter(vencida);
+    const rotSit = (s) => SITUACAO_AG[s] || (s === "SEM STATUS" ? "Thermo King · sem status" : (cap(s) || "Sem status"));
+    const out = {
+      pend: { n: pend.length, cri: st("CRÍTICO"), atr: st("EM ATRASO"), ant: st("ANTECIPAÇÃO"),
+        por_tipo: Object.fromEntries(TIPOS_CARLOS.map((t) => [t, pend.filter((x) => x.tipo === t).length])),
+        tipos: Object.fromEntries(TIPOS_CARLOS.map((t) => { const x = pend.filter((y) => y.tipo === t); return [t, {
+          n: x.length, cri: x.filter((y) => y["STATUS ATUAL"] === "CRÍTICO").length, atr: x.filter((y) => y["STATUS ATUAL"] === "EM ATRASO").length,
+          ant: x.filter((y) => y["STATUS ATUAL"] === "ANTECIPAÇÃO").length, ag: x.filter((y) => vencida(y) && agendada(y)).length }]; })),
+        ops: { todas: porOperacao(pend), ...Object.fromEntries(TIPOS_CARLOS.map((t) => [t, porOperacao(pend.filter((x) => x.tipo === t))])) } },
+      venc: { n: venc.length, agendadas: venc.filter(agendada).length, situacao: contar(venc.map((x) => rotSit(x.situacao))).map(([rot, n]) => ({ rot, n })) },
+    };
+    const real = cc["Realizados"], canc = cc["Cancelados"];
+    const em = (l, p) => l.filter((x) => x.entrada !== null && x.entrada >= p.ini && x.entrada < p.fim);
+    periodos.forEach((p, i) => {
+      const r = em(real, p), c = em(canc, p);
+      const loc = r.map((x) => titulo(x["LOCAL PARA REVISÃO"] === "" || vazio(x["LOCAL PARA REVISÃO"]) ? "SEM LOCAL" : x["LOCAL PARA REVISÃO"]).replace(/Cws/g, "CWS"));
+      const chave = loc.map((s) => norm(s).replace(/ /g, ""));
+      const grafia = new Map();
+      for (const k of new Set(chave)) grafia.set(k, contar(loc.filter((_, j) => chave[j] === k))[0][0]);
+      const x = { real: r.length, canc: c.length,
+        real_tipo: Object.fromEntries(TIPOS_CARLOS.map((t) => [t, r.filter((y) => y.tipo === t).length])),
+        canc_tipo: Object.fromEntries(["Revisão", "Tacógrafo"].map((t) => [t, c.filter((y) => y.tipo === t).length])),
+        locais: contar(chave.map((k) => grafia.get(k))).map(([rot, n]) => ({ rot, n })) };
+      if (i > 0 && p.id !== "mes") x.real_var = cmp(x.real, em(real, periodos[i - 1]).length);
+      out[p.id] = x;
+    });
+    out.real_serie = periodos.filter((p) => p.id !== "mes").map((p) => ({ id: p.id, rot: p.rotulo, v: out[p.id].real }));
+    return out;
+  }
+
+  /**
+   * O cálculo inteiro (main() do Python).
+   * @param {Object} b  { o706: [{nome, mtime, linhas}], b141: {nome, linhas}|null, caixinha: [...], carlos: {nome, abas}|null,
+   *                      abastecimentos: [...], perifericos: {nome, linhas}|null, cameras: [...], camerasHist: [...], agora: Date }
+   */
+  function calcular(b) {
+    const o0 = ler706(b.o706, b.oficina);
+    const n = ler141(b.b141);
+    const cx = lerCaixinha(b.caixinha);
+    const ult = maxDe(o0.map((x) => x.abertura));
+    if (ult === null) throw new Error("O 706 não tem nenhuma O.S com data de entrada.");
+    const iniMes = inicioMes(ult), ultimoDia = diaDe(ult);
+    const momentoExtracao = Math.max(ult, maxDe(o0.map((x) => x.enc)) ?? ult);
+    const periodos = montarPeriodos(iniMes, ultimoDia);
+    const iniAnt = inicioMes(iniMes - DIA);
+    const temMesAnt = o0.some((x) => x.abertura !== null && x.abertura < iniMes) && o0.some((x) => x.abertura !== null && x.abertura >= iniAnt);
+    const fimAntMesmo = iniAnt + (ultimoDia + DIA - iniMes);
+    const oTodas = custoPorOs(o0, n);
+    const o = oTodas.filter((x) => !SETORES_FORA_TUDO.has(norm(x.setor)));
+    o.forEach((x) => { x.cat = categoria(x.Classificacao); });
+    const doMes = (x) => x.abertura !== null && x.abertura >= iniMes;
+    const anterior = (p, i) => (p.id === "mes" ? (temMesAnt ? [iniAnt, fimAntMesmo] : null) : i > 0 ? [periodos[i - 1].ini, periodos[i - 1].fim] : null);
+    const semanas = periodos.filter((p) => p.id !== "mes");
+    const areas = { tiago: {}, carlao: {}, ruberval: {}, jose_marcos: {}, dilton: {}, flavio: {}, wesley: {}, mirella: {} };
+    const setorEh = (s) => (x) => x.setor === s;
+
+    function trArea(mask) {
+      const out = {};
+      periodos.forEach((p, i) => {
+        const t = tempoReparo(o, mask, p.ini, p.fim);
+        const a = p.id !== "mes" ? anterior(p, i) : null;
+        t.ant = a ? tempoReparo(o, mask, a[0], a[1]).media : null;
+        t.var = cmp(t.media, t.ant);
+        out[p.id] = t;
+      });
+      const serie = semanas.map((p) => { const t = tempoReparo(o, mask, p.ini, p.fim); return { rot: p.rotulo, id: p.id, v: t.media, n: t.n }; });
+      return [out, serie];
+    }
+
+    // ---- Tiago: custo de manutenção e Caixinha ----
+    const t = {};
+    const baseCusto = (x) => doMes(x) && !SETORES_FORA_CUSTO.has(x.setor);
+    const cxEm = (i0, i1) => cx.filter((y) => y.criado !== null && y.criado >= i0 && y.criado < i1);
+    const somaV = (l) => soma(l, (y) => y.valor);
+    const somaC = (l) => soma(l, (y) => y.custo);
+    periodos.forEach((p, i) => {
+      const x = abertasEm(o, baseCusto, p.ini, p.fim);
+      const r = {};
+      for (const c of ["Corretiva", "Preventiva"]) { const y = x.filter((z) => z.cat === c); r[c] = { valor: r2(somaC(y)), n: y.length }; }
+      const dentro = x.filter((z) => z.cat !== "Fora da regra");
+      const tot = somaC(dentro);
+      r.total = r2(tot);
+      r.pct_nf = tot ? r2(100 * somaC(dentro.filter((z) => z.tem_nf)) / tot) : null;
+      const pc = agrupar(dentro, (z) => z.Classificacao, () => []);
+      r.classes = [...pc.entries()].map(([k, l]) => [k, somaC(l), l]).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+        .map(([k, v, l]) => ({ rot: nomeClassificacao(k), v: r2(v), n: l.length, cat: l[0].cat }));
+      if (i > 0 && p.id !== "mes") {
+        const xa = abertasEm(o, baseCusto, periodos[i - 1].ini, periodos[i - 1].fim);
+        for (const c of ["Corretiva", "Preventiva"]) r[c].var = cmp(r[c].valor, somaC(xa.filter((z) => z.cat === c)));
+      }
+      if (cx) {
+        const y = cxEm(p.ini, p.fim);
+        const porChave = (f) => [...agrupar(y, f, () => []).entries()].map(([k, l]) => [k, somaV(l), l.length])
+          .sort((a2, b2) => b2[1] - a2[1] || (a2[0] < b2[0] ? -1 : 1)).map(([rot, v, nn]) => ({ rot, v: r2(v), n: nn }));
+        r.caixinha = { valor: r2(somaV(y)), n: y.length, medio: y.length ? r2(somaV(y) / y.length) : null,
+          grupos: ["Corretiva", "Preventiva", "Socorro, guincho e outros"].map((g) => { const z = y.filter((w) => w.grupo === g); return { rot: g, v: r2(somaV(z)), n: z.length }; }),
+          aprovadores: porChave((w) => w.aprovador), solicitantes: porChave((w) => w.solicitante) };
+        if (i > 0 && p.id !== "mes") r.caixinha.var = cmp(r.caixinha.valor, somaV(cxEm(periodos[i - 1].ini, periodos[i - 1].fim)));
+        else if (p.id === "mes" && (minDe(cx.map((w) => w.criado)) ?? Infinity) <= iniAnt) r.caixinha.var = cmp(r.caixinha.valor, somaV(cxEm(iniAnt, fimAntMesmo)));
+      }
+      t[p.id] = r;
+    });
+    t.serie = semanas.map((p) => ({ rot: p.rotulo, id: p.id, Corretiva: t[p.id].Corretiva.valor, Preventiva: t[p.id].Preventiva.valor }));
+    const baseReg = abertasEm(o, baseCusto, iniMes, ultimoDia + DIA).filter((x) => x.cat === "Corretiva" || x.cat === "Preventiva");
+    const nomesCl = [...new Set(baseReg.map((x) => nomeClassificacao(x.Classificacao)))].sort();
+    t.reg = { classes: nomesCl, os: baseReg.map((x) => [diaN(x.abertura), x.cat === "Corretiva" ? 0 : 1, nomesCl.indexOf(nomeClassificacao(x.Classificacao)), r2(x.custo), x.tem_nf ? 1 : 0]) };
+    if (cx) {
+      const y = cxEm(iniMes, ultimoDia + DIA);
+      const aps = [...new Set(y.map((w) => w.aprovador))].sort(), sols = [...new Set(y.map((w) => w.solicitante))].sort();
+      Object.assign(t.reg, { aprovadores: aps, solicitantes: sols, cx: y.map((w) => [diaN(w.criado), r2(w.valor), aps.indexOf(w.aprovador), sols.indexOf(w.solicitante)]) });
+      const diasMes = diaN(somaMeses(iniMes, 1) - DIA), decorridos = diaN(ultimoDia);
+      const fer = feriados(ano(iniMes));
+      const tipoDia = (d) => { const ms = iniMes + (d - 1) * DIA; return fer.has(ms) || semana(ms) === 6 ? "dom" : semana(ms) === 5 ? "sab" : "util"; };
+      const reais = {}, qtd = {};
+      for (let d = 1; d <= decorridos; d++) { reais[d] = 0; qtd[d] = 0; }
+      for (const w of y) { const d = diaN(w.criado); reais[d] = (reais[d] || 0) + w.valor; qtd[d] = (qtd[d] || 0) + 1; }
+      const somaReais = soma(Object.keys(reais).filter((d) => +d <= decorridos), (d) => reais[d]);
+      const mediaGeral = decorridos ? somaReais / decorridos : 0;
+      const perfil = {};
+      for (const k of ["util", "sab", "dom"]) {
+        const vs = []; for (let d = 1; d <= decorridos; d++) if (tipoDia(d) === k) vs.push(reais[d]);
+        perfil[k] = { media: vs.length ? r2(soma(vs, (v) => v) / vs.length) : r2(mediaGeral), dias: vs.length };
+      }
+      t.cx_dia = [];
+      for (let d = 1; d <= diasMes; d++) {
+        const proj = d > decorridos;
+        t.cx_dia.push({ d, tipo: tipoDia(d), v: proj ? perfil[tipoDia(d)].media : r2(reais[d]), n: proj ? null : (qtd[d] || 0), proj });
+      }
+      const resto = soma(t.cx_dia.filter((x) => x.proj), (x) => x.v);
+      t.cx_proj = { mes: r2(somaReais + resto), real: r2(somaReais), resto: r2(resto), perfil, decorridos, dias_mes: diasMes,
+        feriados: [...fer].sort((a2, b2) => a2 - b2).filter((f) => mesN(f) === mesN(iniMes) && ano(f) === ano(iniMes)).map(fDM) };
+      const iniSerie = Math.max(data(CAIXINHA_DESDE), somaMeses(iniMes, -11));
+      const ys = cxEm(iniSerie, ultimoDia + DIA);
+      t.cx_mes = [];
+      for (let m = inicioMes(iniSerie); m <= iniMes; m = somaMeses(m, 1)) {
+        const z = ys.filter((w) => inicioMes(w.criado) === m);
+        t.cx_mes.push({ mes: fAM(m), v: r2(somaV(z)), n: z.length, atual: m === iniMes });
+      }
+    }
+    areas.tiago = t;
+
+    // ---- Tendência (Carlão e Ruberval) ----
+    const iniTend = temMesAnt ? iniAnt : iniMes;
+    const tend = semanasTendencia(iniTend, ultimoDia).filter((w) => w.ini >= iniTend);
+    tend.forEach((w) => { w.pids = periodos.filter((p) => Math.floor((Math.min(w.fim, p.fim) - Math.max(w.ini, p.ini)) / DIA) >= 4).map((p) => p.id); });
+    const tendRot = (w) => ({ rot: w.rot, faixa: w.faixa + (w.andamento ? " · em andamento" : ""), pids: w.pids });
+
+    // ---- José Carlos (Carlão): semirreboques ----
+    const mCarr = (x) => x.setor === SETOR.carretas && x.semirreboque;
+    const mSosSr = (x) => x.setor === SETOR.sos && x.semirreboque;
+    let [tr, serie] = trArea(mCarr);
+    const c = { reparo: tr, reparo_serie: serie, sos: {} };
+    periodos.forEach((p, i) => {
+      const qt = abertasEm(o, mSosSr, p.ini, p.fim).length;
+      const a = anterior(p, i);
+      const qa = a ? abertasEm(o, mSosSr, a[0], a[1]).length : null;
+      c.sos[p.id] = { n: qt, ant: qa, var: cmp(qt, qa),
+        rot_ant: p.id === "mes" ? `${fDM(iniAnt)} a ${fDM(fimAntMesmo - DIA)}` : (i > 0 ? periodos[i - 1].rotulo : null) };
+    });
+    c.sos_mes_ant_total = temMesAnt ? abertasEm(o, mSosSr, iniAnt, iniMes).length : null;
+    c.sos_serie = semanas.map((p) => ({ rot: p.rotulo, id: p.id, v: c.sos[p.id].n }));
+    c.out = { reparo: temMesAnt ? tempoReparo(o, mCarr, iniAnt, iniMes).media : null, sos: c.sos_mes_ant_total };
+    c.tend = tend.map((w) => { const tr2 = tempoReparo(o, mCarr, w.ini, w.fim);
+      return { ...tendRot(w), sos: abertasEm(o, mSosSr, w.ini, w.fim).length, reparo: tr2.media, n: tr2.n }; });
+    areas.carlao = c;
+
+    // ---- Ruberval: oficina interna ----
+    const mOf = setorEh(SETOR.oficina);
+    [tr, serie] = trArea(mOf);
+    const rv = { reparo: tr, reparo_serie: serie, apc: {} };
+    periodos.forEach((p, i) => {
+      const v = atendPorColaborador(o, mOf, p.ini, p.fim);
+      const a = anterior(p, i);
+      const va = a ? atendPorColaborador(o, mOf, a[0], a[1]) : null;
+      v.var = va ? cmp(v.v, va.v) : null;
+      rv.apc[p.id] = v;
+    });
+    rv.out = { reparo: temMesAnt ? tempoReparo(o, mOf, iniAnt, iniMes).media : null };
+    rv.tend = tend.map((w) => { const tr2 = tempoReparo(o, mOf, w.ini, w.fim);
+      return { ...tendRot(w), reparo: tr2.media, n: tr2.n, ...atendPorColaborador(o, mOf, w.ini, w.fim) }; });
+    const porMecanico = (i0, i1) => new Map(contar(o.filter((x) => mOf(x) && !x.cancelada && x.enc !== null && x.enc >= i0 && x.enc < i1 && x.mec !== null).map((x) => x.mec)));
+    rv.mecs = {};
+    periodos.forEach((p, i) => {
+      const at = porMecanico(p.ini, p.fim);
+      const a = p.id !== "mes" ? anterior(p, i) : null;
+      const an = a ? porMecanico(a[0], a[1]) : null;
+      rv.mecs[p.id] = [...at.entries()].map(([k, v]) => ({ rot: nomeMecanico(k), n: v, ant: an ? (an.get(k) || 0) : null }));
+    });
+    areas.ruberval = rv;
+
+    // ---- José Marcos: O.S em aberto, MTTR, reincidência ----
+    const jm = { abertas: {}, reinc: {} };
+    [jm.mttr, jm.mttr_serie] = trArea((x) => x.setor !== SETOR.lavagem);
+    periodos.forEach((p, i) => {
+      const momento = Math.min(p.fim - 60000, momentoExtracao);
+      const ab = osEmAberto(oTodas, momento);
+      if (i > 0 && p.id !== "mes") ab.var = cmp(ab.n, osEmAberto(oTodas, periodos[i - 1].fim - 60000).n);
+      ab.momento = `${fDM(momento)} ${fHM(momento)}`;
+      jm.abertas[p.id] = ab;
+      const rc = reincidencia(o, p.ini, p.fim, iniMes);
+      const a = anterior(p, i);
+      if (a) {
+        const ra = reincidencia(o, a[0], a[1], p.id === "mes" ? iniAnt : iniMes);
+        rc.ant = ra.pct;
+        rc.var_pp = rc.pct !== null && ra.pct !== null ? r2(rc.pct - ra.pct) : null;
+      }
+      jm.reinc[p.id] = rc;
+    });
+    areas.jose_marcos = jm;
+
+    // ---- Tempo de reparo por setor ----
+    for (const [k, s] of [["dilton", "sos"], ["flavio", "concessionarias"], ["wesley", "sinistro"]]) {
+      const [r, sr] = trArea(setorEh(SETOR[s]));
+      areas[k] = { reparo: r, reparo_serie: sr };
+    }
+
+    // ---- Wesley: km rodado (índice de sinistralidade) ----
+    const ab = lerAbastecimentos(b.abastecimentos);
+    if (ab && ab.linhas.length) {
+      const fimDados = ultimoDia + DIA;
+      const cols = [...periodos.map((p) => p.id), "ant_mes"];
+      const ints = [...periodos.map((p) => [p.ini, Math.min(p.fim, fimDados)]), [iniAnt, fimAntMesmo]];
+      const primeiro = Math.max(inicioMes(minDe(ab.linhas.map((x) => x.data))), somaMeses(iniMes, -5));
+      for (let m = primeiro; m <= iniMes; m = somaMeses(m, 1)) { cols.push(fAM(m)); ints.push([m, Math.min(somaMeses(m, 1), fimDados)]); }
+      const placas = {};
+      ints.forEach(([i0, i1], k) => {
+        const s = new Map();
+        for (const x of ab.linhas) if (x.data >= i0 && x.data < i1) s.set(x.placa, (s.get(x.placa) || 0) + x.km);
+        for (const [pl, v] of [...s.entries()].sort((a2, b2) => (a2[0] < b2[0] ? -1 : 1))) (placas[pl] ||= new Array(ints.length).fill(0))[k] = Math.round(v);
+      });
+      areas.wesley.km = { cols, placas, fora: ab.fora, ate: fDM(maxDe(ab.linhas.map((x) => x.data))) };
+    }
+
+    // ---- Mirella ----
+    const mp = lerPerifericos(b.perifericos, iniMes);
+    const cams = lerCameras(b.cameras, iniMes, b.camerasHist);
+    areas.mirella = { meses: mp || [], mes_atual: fAM(iniMes), cameras: cams };
+
+    // ---- Carlos Cipriano: revisões ----
+    const cc = lerCarlos(b.carlos);
+    if (cc) areas.carlos = indicadoresCarlos(cc, periodos);
+
+    const agora = b.agora instanceof Date ? b.agora : new Date();
+    const nomes = (l) => porData(l || []).map((a) => a.nome);            // do mais antigo ao mais novo, como o Python
+    return {
+      mes: `${cap(MESES[mesN(iniMes) - 1])} ${ano(iniMes)}`,
+      mes_ant: temMesAnt ? MESES[mesN(iniAnt) - 1] : null,
+      ate: fDMA(ultimoDia), ini_iso: fISO(iniMes), fim_iso: fISO(ultimoDia),
+      gerado: `${p2(agora.getDate())}/${p2(agora.getMonth() + 1)}/${agora.getFullYear()} ${p2(agora.getHours())}:${p2(agora.getMinutes())}`,
+      fontes: { "706": nomes(b.o706), oficina: b.oficina ? b.oficina.nome : null, "141": b.b141 ? b.b141.nome : null, caixinha: nomes(b.caixinha).reverse().join(" + ") || null,
+        carlos: b.carlos ? b.carlos.nome : null, perifericos: b.perifericos ? b.perifericos.nome : null,
+        cameras: nomes(b.cameras).join(", ") || null, abastecimentos: nomes(b.abastecimentos).reverse().join(" + ") || null },
+      periodos: periodos.map((p) => ({ id: p.id, rotulo: p.rotulo, faixa: p.faixa, d1: diaN(p.ini), d2: diaN(Math.min(p.fim - DIA, ultimoDia)) })),
+      areas,
+      metas: { aceite: { dilton: META_ACEITE_SOS } },
+      projetos: PROJETOS_PCM.map((p) => ({ ...p, status: p.status || (p.prazo ? "Em desenvolvimento" : "") })),
+    };
+  }
+
+  /**
+   * Qual base é cada arquivo da pasta (o mesmo começo de nome que o Python procurava). Nome fixo recomendado
+   * entre parênteses; os outros nomes que começam igual também valem.
+   */
+  const BASES = [
+    // Antes do o706 (o primeiro que casa vale): "706 ... OFICINA ..." é o da Oficina Interna, com o mecânico.
+    { id: "oficina", rotulo: "706 · Oficina Interna (exportação diária, com o mecânico)", re: /^706.*oficina/i, exemplo: "706 - OFICINA INTERNA.xls" },
+    // Desde 18/11 vem do Power BI: o fluxo n8n grava "706 - ORDEM DE SERVIÇO <MÊS>.xlsx" (e os apaga quando saem do período).
+    { id: "o706", rotulo: "706 · Power BI (fluxo do n8n, demais setores)", re: /^706/i, varios: true, exemplo: "706 - ....xls",
+      falta: "Nenhum arquivo · o fluxo do n8n grava aqui (dias úteis, 7h, 11h e 15h)" },
+    { id: "b141", rotulo: "141 · notas de entrada", re: /^141/i, exemplo: "141 - ....xls" },
+    { id: "caixinha", rotulo: "Caixinha · Solicitações de Depósitos", re: /^solicita.*dep/i, varios: true, exemplo: "Solicitações de Depósitos.xlsx" },
+    { id: "carlos", rotulo: "Revisões do Carlos", re: /^(indicadores carlos|revisoes pendentes)/i, exemplo: "REVISÕES PENDENTES.xlsx" },
+    { id: "abastecimentos", rotulo: "Relatório de Abastecimentos (km)", re: /bastecimento/i, varios: true, exemplo: "Relatório de Abastecimentos.xlsx" },
+    { id: "perifericos", rotulo: "Custo Periféricos (Mirella)", re: /^custo perif/i, exemplo: "Custo Periféricos.xlsx" },
+    { id: "cameras", rotulo: "Câmeras com problemas (Mirella)", re: /^cameras com problema/i, varios: true, exemplo: "CAMERAS COM PROBLEMAS.xlsx" },
+  ];
+  /**
+   * Só as colunas que o cálculo usa de cada base grande, na mesma posição de cabeçalho. É o que o navegador guarda
+   * de cada arquivo (por versão): ler o 706 ou o Caixinha inteiro leva de 10 a 20 s, e eles mudam pouco.
+   * Base pequena (Carlos, Mirella) vai inteira.
+   */
+  const COLUNAS = {
+    o706: ["OS", "Data/Hora Entrada", "Data Encerramento", "Setor OS", "Situação Item", "Classificacao", "Total", "Placa",
+      "Marca", "Modelo", "Tipo Veiculo", "Conjunto", "Funcionário Cadastro"],
+    b141: ["FORNECEDOR", "Nº DOCTO.", "SERIE", "QTD", "VL UNIT", "VR. NOTA", "OS"],
+    caixinha: ["ID", "Criado", "Status", "Classificação", "Finalidade", "Valor", "Gestor", "Solicitante"],
+    abastecimentos: ["Cod Abastecimento", "Placa", "Data", "Diferença Km"],
+  };
+  COLUNAS.oficina = COLUNAS.o706;
+  function reduzir(baseId, abas) {
+    const primeira = abas[Object.keys(abas)[0]] || [];
+    if (baseId === "carlos") {   // as abas que contam (a de postos homologados da REVISÕES PENDENTES não entra)
+      return { linhas: primeira, abas: Object.fromEntries(Object.entries(abas).filter(([n]) => !/postos/i.test(n))) };
+    }
+    if (!COLUNAS[baseId]) return { linhas: primeira };
+    const h = baseId === "o706" || baseId === "oficina" ? 1
+      : baseId === "b141" ? primeira.findIndex((l) => (l || []).some((c) => String(c ?? "").trim() === "VR. NOTA")) : 0;
+    if (h < 0) return { linhas: primeira };
+    const cab = (primeira[h] || []).map((c) => String(c ?? "").trim());
+    const idx = COLUNAS[baseId].map((c) => cab.indexOf(c)).filter((i) => i >= 0);
+    return { linhas: [...new Array(h).fill([]), ...primeira.slice(h).map((l) => idx.map((i) => { const v = (l || [])[i]; return v === undefined ? null : v; }))] };
+  }
+
+  function baseDoArquivo(nome) {
+    const n = norm(nome);
+    if (!/\.(xlsx?|xlsm)$/i.test(String(nome)) || String(nome).startsWith("~$")) return null;   // ~$ = temporário do Excel
+    return BASES.find((b) => b.re.test(n)) || null;
+  }
+
+  // Versão das REGRAS deste arquivo. O cálculo guardado no SharePoint só vale com a mesma versão: mudou uma
+  // regra (ou o formato do D), suba este número para todos recalcularem. Versão nova do portal sem mudança
+  // aqui NÃO obriga a recalcular (quem abrisse primeiro esperaria a leitura das bases).
+  const VERSAO = "2026-11-26.1";   // OS em aberto inclui Locação · Mirella câmeras por operação 1ª · Ruberval sem faixas · rola max-height
+
+  const API = { VERSAO, calcular, baseDoArquivo, reduzir, mesDoNome, BASES, r2, montarPeriodos, feriados, nomeClassificacao, nomeMecanico, nomeSetor, data,
+    CONFIG: { META_ACEITE_SOS, PROJETOS_PCM, CAIXINHA_DESDE, APROVADORES_CAIXINHA } };
+  raiz.PAINEL_CALCULO = API;
+  if (typeof module !== "undefined" && module.exports) module.exports = API;
+})(typeof window !== "undefined" ? window : (typeof self !== "undefined" ? self : globalThis));

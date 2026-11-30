@@ -1,0 +1,5 @@
+# Dados operacionais — não versionar
+dados.json
+*.xlsx
+*.xls
+*.pdf
