@@ -33,7 +33,6 @@ html, body { margin: 0; height: 100%; }
 body {
   background: var(--plano); color: var(--tinta);
   font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
-  -webkit-font-smoothing: antialiased;
 }
 .app { height: 100vh; display: flex; flex-direction: column; padding: 14px 22px 10px; gap: 12px; overflow: hidden; }
 
@@ -320,7 +319,7 @@ body {
   position: fixed; inset: 0; z-index: 100; background: var(--plano);
   display: grid; place-content: center; justify-items: center; gap: 16px; transition: opacity .45s, visibility .45s;
 }
-.carregando.fim { opacity: 0; visibility: hidden; }
+.carregando.fim { display: none; }
 .anel { width: 46px; height: 46px; border-radius: 50%; border: 4px solid var(--hairline); border-top-color: var(--maroni); animation: gira .8s linear infinite; }
 @keyframes gira { to { transform: rotate(360deg); } }
 .carregando p { margin: 0; color: var(--tinta-2); font-size: .9rem; letter-spacing: .04em; }
