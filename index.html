@@ -345,12 +345,13 @@ body {
 
 /* ── Developer tools ── */
 .dev-btn {
-  position: fixed; bottom: 12px; right: 12px; z-index: 60;
-  width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--hairline);
-  background: var(--superficie); color: var(--tinta-3); cursor: pointer;
-  display: grid; place-items: center; opacity: .75; transition: opacity .2s, color .2s, border-color .2s;
+  position: fixed; bottom: 16px; right: 16px; z-index: 60;
+  width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--maroni);
+  background: var(--superficie); color: var(--maroni); cursor: pointer;
+  display: grid; place-items: center; opacity: 1; transition: opacity .2s, color .2s, background .2s;
+  box-shadow: 0 0 8px rgba(245,197,24,.3);
 }
-.dev-btn:hover { opacity: 1; color: var(--maroni); border-color: var(--maroni); }
+.dev-btn:hover { background: var(--maroni); color: #16171a; }
 .dev-overlay {
   position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,.7); backdrop-filter: blur(4px);
   display: grid; place-items: center; animation: filtroAbre .18s ease-out;
@@ -481,11 +482,26 @@ async function iniciarPainel() {
   const ok = await carregarDados();
   document.getElementById("carregando").classList.add("fim");
   if (!ok) {
-    document.querySelector(".app").innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:16px;text-align:center;padding:20px">'
-      + '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--maroni)" stroke-width="2" stroke-linecap="round"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M21 20H3"/></svg>'
-      + '<h2 style="margin:0;color:var(--tinta)">Painel de Indicadores</h2>'
-      + '<p style="margin:0;color:var(--tinta-3);max-width:400px">Nenhum dado disponível. Coloque um arquivo <b>dados.json</b> nesta pasta ou use as ferramentas do desenvolvedor (ícone ⚙ no canto inferior direito) para enviar as bases e calcular.</p>'
-      + '</div>';
+    document.querySelector(".app").innerHTML = `
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:24px;text-align:center;padding:32px">
+        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="var(--maroni)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M21 20H3"/>
+        </svg>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <h2 style="margin:0;font-size:1.4rem;color:var(--tinta);font-weight:700">Painel de PCM</h2>
+          <p style="margin:0;font-size:.95rem;color:var(--tinta-2)">Indicadores da Manutenção · Transmaroni</p>
+        </div>
+        <p style="margin:0;font-size:.88rem;color:var(--tinta-3);max-width:380px;line-height:1.6">
+          Nenhum dado carregado. Clique no botão abaixo para enviar as planilhas e calcular os indicadores.
+        </p>
+        <button onclick="document.getElementById('dev-btn').click()" style="
+          font:inherit;font-size:.95rem;font-weight:700;cursor:pointer;
+          background:var(--maroni);color:#16171a;border:none;border-radius:10px;
+          padding:.75rem 2rem;transition:opacity .15s
+        " onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">
+          Carregar dados
+        </button>
+      </div>`;
     return;
   }
   renderizarDashboard();
