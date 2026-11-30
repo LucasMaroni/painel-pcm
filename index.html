@@ -320,6 +320,30 @@ body {
   display: grid; place-content: center; justify-items: center; gap: 16px; transition: opacity .45s, visibility .45s;
 }
 .carregando.fim { display: none; }
+
+/* ── Tela de boas-vindas (sem dados) ── */
+.bemvindo {
+  position: fixed; inset: 0; z-index: 90;
+  background: #17191d;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 20px; text-align: center; padding: 32px;
+}
+.bemvindo h1 {
+  margin: 0; font-size: 1.6rem; font-weight: 800; color: #f1f1ef; letter-spacing: .01em;
+}
+.bemvindo .sub {
+  margin: 0; font-size: 1rem; font-weight: 500; color: #c7c8c4;
+}
+.bemvindo .desc {
+  margin: 0; font-size: .9rem; color: #9fa09c; max-width: 400px; line-height: 1.65;
+}
+.bemvindo .btn-carregar {
+  font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer;
+  background: #f5c518; color: #16171a; border: none; border-radius: 10px;
+  padding: .85rem 2.5rem; margin-top: 8px;
+}
+.bemvindo .btn-carregar:hover { background: #e0b315; }
+.bemvindo .btn-carregar:active { transform: scale(.97); }
 .anel { width: 46px; height: 46px; border-radius: 50%; border: 4px solid var(--hairline); border-top-color: var(--maroni); animation: gira .8s linear infinite; }
 @keyframes gira { to { transform: rotate(360deg); } }
 .carregando p { margin: 0; color: var(--tinta-2); font-size: .9rem; letter-spacing: .04em; }
@@ -352,8 +376,8 @@ body {
 }
 .dev-btn:hover { background: var(--maroni); color: #16171a; }
 .dev-overlay {
-  position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,.7); backdrop-filter: blur(4px);
-  display: grid; place-items: center; animation: filtroAbre .18s ease-out;
+  position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,.8);
+  display: grid; place-items: center;
 }
 .dev-modal {
   background: var(--superficie); border: 1px solid var(--hairline); border-radius: 14px;
@@ -420,6 +444,16 @@ body {
 <body>
 <div class="carregando" id="carregando"><div class="anel"></div><p>Carregando <b>indicadores</b>…</p></div>
 
+<div class="bemvindo" id="bemvindo" style="display:none">
+  <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#f5c518" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M21 20H3"/>
+  </svg>
+  <h1>Painel de PCM</h1>
+  <p class="sub">Indicadores da Manutenção</p>
+  <p class="desc">Nenhum dado carregado. Envie as planilhas Excel para gerar os indicadores do painel.</p>
+  <button class="btn-carregar" id="btn-bemvindo">Carregar dados</button>
+</div>
+
 <div class="app">
   <header class="topo">
     <div id="cab"></div>
@@ -481,28 +515,14 @@ async function iniciarPainel() {
   const ok = await carregarDados();
   document.getElementById("carregando").classList.add("fim");
   if (!ok) {
-    document.querySelector(".app").innerHTML = `
-      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:24px;text-align:center;padding:32px">
-        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="var(--maroni)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M21 20H3"/>
-        </svg>
-        <div style="display:flex;flex-direction:column;gap:8px">
-          <h2 style="margin:0;font-size:1.4rem;color:var(--tinta);font-weight:700">Painel de PCM</h2>
-          <p style="margin:0;font-size:.95rem;color:var(--tinta-2)">Indicadores da Manutenção · Transmaroni</p>
-        </div>
-        <p style="margin:0;font-size:.88rem;color:var(--tinta-3);max-width:380px;line-height:1.6">
-          Nenhum dado carregado. Clique no botão abaixo para enviar as planilhas e calcular os indicadores.
-        </p>
-        <button onclick="document.getElementById('dev-btn').click()" style="
-          font:inherit;font-size:.95rem;font-weight:700;cursor:pointer;
-          background:var(--maroni);color:#16171a;border:none;border-radius:10px;
-          padding:.75rem 2rem;transition:opacity .15s
-        " onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">
-          Carregar dados
-        </button>
-      </div>`;
+    document.querySelector(".app").style.display = "none";
+    document.getElementById("bemvindo").style.display = "flex";
+    document.getElementById("btn-bemvindo").addEventListener("click", () => {
+      document.getElementById("dev-btn").click();
+    });
     return;
   }
+  document.getElementById("bemvindo").style.display = "none";
   renderizarDashboard();
 }
 
@@ -1948,7 +1968,12 @@ async function recalcularPainel() {
     D = resultado;
     await gravarPCM("dados-calculados", resultado);
     status.textContent = "Painel atualizado: " + resultado.mes + ", dados até " + resultado.ate + ".";
-    setTimeout(() => { fecharDev(); renderizarDashboard(); }, 1200);
+    setTimeout(() => {
+      fecharDev();
+      document.getElementById("bemvindo").style.display = "none";
+      document.querySelector(".app").style.display = "";
+      renderizarDashboard();
+    }, 1200);
   } catch (e) {
     status.textContent = "Erro: " + (e.message || e);
     btn.disabled = false;
