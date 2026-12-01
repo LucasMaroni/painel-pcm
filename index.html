@@ -1429,22 +1429,28 @@ const TELAS = {
           { nome: "tacógrafos", titulo: "Tacógrafos por operação", rola: true, desenha: porOperacao(pd.ops["Tacógrafo"]) },
           { nome: "thermo king", titulo: "Thermo King por operação", rola: true, desenha: porOperacao(pd.ops["Thermo King"]) },
         ])],
-        ...[["Revisão", "Revisões preventivas"], ["Tacógrafo", "Tacógrafos"], ["Thermo King", "Thermo King"]].map(([chave, nome]) => {
+        ["Agendamentos por tipo", null, b => {
+          const tipos = [["Revisão", "Revisões preventivas"], ["Tacógrafo", "Tacógrafos"], ["Thermo King", "Thermo King"]];
           const COR_SIT = ["var(--go1)", "var(--o1)", "var(--go2)", "var(--go3)", "var(--ruim)", "var(--s2)"];
-          const v = vc.por_tipo[chave] || { n: 0, ag: 0, situacao: [] };
-          const pctAg = v.n ? pct(100 * v.ag / v.n) : "—";
-          return ["Agend. " + nome, inteiro(v.ag) + " agendadas · " + pctAg + " das vencidas", b => {
+          for (const [chave, nome] of tipos) {
+            const v = vc.por_tipo[chave] || { n: 0, ag: 0, situacao: [] };
+            const pctAg = v.n ? pct(100 * v.ag / v.n) : "—";
+            const sec = el("div", ""); sec.style.cssText = "padding:10px 12px;border:1px solid var(--hairline);border-radius:var(--r);margin-bottom:10px";
+            const tit = el("div", ""); tit.style.cssText = "font-size:.8rem;font-weight:600;color:var(--tinta-2);margin-bottom:8px;display:flex;justify-content:space-between;text-transform:uppercase;letter-spacing:.04em";
+            tit.innerHTML = nome + '<span style="color:var(--tinta-3);font-weight:400">' + inteiro(v.ag) + ' agendadas · ' + pctAg + ' das vencidas</span>';
+            sec.append(tit);
             if (v.situacao.length) {
-              barras(b, v.situacao.map((s, i) => ({
+              const bDiv = el("div", "");
+              barras(bDiv, v.situacao.map((s, i) => ({
                 rot: s.rot, txt: inteiro(s.n), sub: v.n ? pct(100 * s.n / v.n) : "",
                 partes: [{ v: s.n, cor: COR_SIT[i % COR_SIT.length] }],
                 dica: [s.rot + ": " + inteiro(s.n) + " veículo(s)"],
               })));
-            } else {
-              b.append(el("p", "bloco__nota", "Nenhuma vencida."));
-            }
-          }];
-        }),
+              sec.append(bDiv);
+            } else { sec.append(el("p", "bloco__nota", "Nenhuma vencida.")); }
+            b.append(sec);
+          }
+        }],
       ],
     }, secaoProjetos] };
   },
