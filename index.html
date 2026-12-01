@@ -1052,7 +1052,6 @@ const TELAS = {
           sub: v.sem ? [el("b", null, inteiro(v.sem)), " O.S encerradas sem colaborador no 706 (fora da conta)"] : "O.S encerradas no período" },
       ],
       blocos: (() => {
-        // Estado compartilhado: o gráfico diário atualiza os blocos de Eletricistas/Mecânicos
         let atualizaElet = null, atualizaMec = null;
         const renderBarras = (b, lista, cor) => {
           b.innerHTML = "";
@@ -1067,19 +1066,10 @@ const TELAS = {
           }));
         };
         return [
-        ["Eletricistas", null, b => {
-          renderBarras(b, a.mecs_elet[pid] || [], "var(--g1)");
-          atualizaElet = (lista) => renderBarras(b, lista, "var(--g1)");
-        }],
-        ["Mecânicos", null, b => {
-          renderBarras(b, a.mecs_mec[pid] || [], "var(--o1)");
-          atualizaMec = (lista) => renderBarras(b, lista, "var(--o1)");
-        }],
         ["Atendimentos por dia", null, b => {
           const dias = (a.dias_rv || {})[pid] || [];
           const desistTotal = (a.desist || {})[pid] || 0;
           if (!dias.length) { b.append(el("p", "bloco__nota", "Sem dados diários.")); return; }
-          // Legenda + botão "Ver todos"
           const cabLeg = el("div", ""); cabLeg.style.cssText = "display:flex;align-items:center;justify-content:space-between;margin-bottom:4px";
           cabLeg.append(legenda([["Atendimentos", "var(--o1)"], ["Desistências", "var(--ruim)"]]));
           const btnTodos = el("button", "");
@@ -1087,11 +1077,13 @@ const TELAS = {
           btnTodos.style.cssText = "font-size:.72rem;color:var(--tinta-3);background:none;border:none;cursor:pointer;padding:0;text-decoration:underline";
           cabLeg.append(btnTodos);
           b.append(cabLeg);
+          b.querySelector(".colunas") && (b.querySelector(".colunas").style.minHeight = "120px");
           colunas(b, dias.map(d => ({
             rot: d.d, txt: d.total ? inteiro(d.total) : (d.desist ? "" : ""),
             partes: [{ v: d.total, cor: "var(--o1)" }, { v: d.desist, cor: "var(--ruim)" }],
             dica: [inteiro(d.total) + " atend." + (d.desist ? " · " + inteiro(d.desist) + " desistência(s)" : "")],
           })), { densa: true });
+          b.querySelector(".colunas").style.minHeight = "120px";
           if (desistTotal) {
             const nota = el("p", "bloco__nota"); nota.style.cssText = "margin:4px 0 0;font-size:.74rem";
             nota.textContent = inteiro(desistTotal) + " desistência(s) no período";
@@ -1120,6 +1112,14 @@ const TELAS = {
           });
           btnTodos.addEventListener("click", limparSelecao);
         }, null, { larga: true }],
+        ["Eletricistas", null, b => {
+          renderBarras(b, a.mecs_elet[pid] || [], "var(--g1)");
+          atualizaElet = (lista) => renderBarras(b, lista, "var(--g1)");
+        }],
+        ["Mecânicos", null, b => {
+          renderBarras(b, a.mecs_mec[pid] || [], "var(--o1)");
+          atualizaMec = (lista) => renderBarras(b, lista, "var(--o1)");
+        }],
       ]; })(),
     };
   },
