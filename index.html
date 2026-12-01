@@ -1080,44 +1080,45 @@ const TELAS = {
           const dias = (a.dias_rv || {})[pid] || [];
           const desistTotal = (a.desist || {})[pid] || 0;
           if (!dias.length) { b.append(el("p", "bloco__nota", "Sem dados diários.")); return; }
-          // Área superior: colunas por dia
-          const areaCol = el("div", ""); areaCol.style.cssText = "flex:0 0 auto";
-          b.append(areaCol);
-          // Área inferior: barras do dia selecionado
-          const areaDetalhe = el("div", ""); areaDetalhe.style.cssText = "flex:1;min-height:0;overflow-y:auto;margin-top:10px";
-          b.append(areaDetalhe);
-          b.style.display = "flex"; b.style.flexDirection = "column";
-          const titulo = el("p", "bloco__nota"); titulo.style.cssText = "margin:0 0 6px;font-size:.75rem;color:var(--tinta-3)";
-          if (desistTotal) titulo.textContent = inteiro(desistTotal) + " desistência(s) no período (não contam nos atendimentos)";
-          areaDetalhe.append(titulo);
-          const detalheBarras = el("div", "");
-          areaDetalhe.append(detalheBarras);
-          const mostrarDia = (slot) => {
-            detalheBarras.innerHTML = "";
-            const tit2 = el("p", "bloco__nota"); tit2.style.cssText = "margin:0 0 6px;font-size:.8rem;font-weight:600;color:var(--tinta-2)";
-            tit2.textContent = slot.d + " — " + inteiro(slot.total) + " atend." + (slot.desist ? " · " + inteiro(slot.desist) + " desistência(s)" : "");
-            detalheBarras.append(tit2);
-            const todos = [...slot.mecs_elet.map(m => ({...m, cor:"var(--g1)"})), ...slot.mecs_mec.map(m => ({...m, cor:"var(--o1)"}))];
-            todos.sort((a, b) => b.n - a.n);
-            if (!todos.length) { detalheBarras.append(el("p", "bloco__nota", "Nenhum colaborador identificado.")); return; }
-            barras(detalheBarras, todos.map(m => ({ rot: m.rot, txt: inteiro(m.n), sub: "atend.", partes: [{ v: m.n, cor: m.cor }], dica: [inteiro(m.n) + " atendimento(s)"] })));
-          };
-          // Dia mais recente com dados como padrão
-          const padrao = [...dias].reverse().find(d => d.total > 0) || dias[dias.length - 1];
-          if (padrao) mostrarDia(padrao);
-          const max = Math.max(1, ...dias.map(d => d.total + d.desist));
-          colunas(areaCol, dias.map(d => ({
-            rot: d.d, atual: d.ts === padrao?.ts,
-            txt: d.total ? inteiro(d.total) : (d.desist ? "—" : ""),
+          // Legenda
+          b.append(legenda([["Atendimentos", "var(--g1)"], ["Desistências", "var(--ruim)"]]));
+          // Gráfico de colunas (igual ao do Tiago)
+          const divCol = el("div", "");
+          colunas(divCol, dias.map(d => ({
+            rot: d.d, txt: d.total ? inteiro(d.total) : (d.desist ? "" : ""),
             partes: [{ v: d.total, cor: "var(--g1)" }, { v: d.desist, cor: "var(--ruim)" }],
-            dica: [inteiro(d.total) + " atend.", d.desist ? inteiro(d.desist) + " desistência(s)" : "sem desistências"],
-          })), { max });
-          // Clique na coluna → atualiza barras
-          areaCol.querySelectorAll(".coluna").forEach((col, i) => {
+            dica: [inteiro(d.total) + " atend." + (d.desist ? " · " + inteiro(d.desist) + " desistência(s)" : "")],
+          })), { densa: true });
+          b.append(divCol);
+          // Separador + painel de detalhe
+          const sep = el("hr", ""); sep.style.cssText = "border:none;border-top:1px solid var(--hairline);margin:10px 0";
+          b.append(sep);
+          const detalheLabel = el("p", "bloco__nota"); detalheLabel.style.cssText = "margin:0 0 8px;font-size:.8rem";
+          detalheLabel.textContent = desistTotal ? inteiro(desistTotal) + " desistência(s) no período · clique em um dia para ver os colaboradores" : "Clique em um dia para ver os colaboradores";
+          b.append(detalheLabel);
+          const detalheArea = el("div", "rola"); detalheArea.style.maxHeight = "260px";
+          b.append(detalheArea);
+          const mostrarDia = (slot, cols) => {
+            detalheArea.innerHTML = "";
+            const tit = el("p", "bloco__nota"); tit.style.cssText = "margin:0 0 8px;font-size:.82rem;font-weight:600;color:var(--tinta-2)";
+            tit.textContent = slot.d + " — " + inteiro(slot.total) + " atend." + (slot.desist ? " · " + inteiro(slot.desist) + " desistência(s)" : "");
+            detalheArea.append(tit);
+            const todos = [...slot.mecs_elet.map(m => ({...m, cor:"var(--g1)"})), ...slot.mecs_mec.map(m => ({...m, cor:"var(--o1)"}))].sort((a, b) => b.n - a.n);
+            if (!todos.length) { detalheArea.append(el("p", "bloco__nota", "Nenhum colaborador identificado neste dia.")); }
+            else barras(detalheArea, todos.map(m => ({ rot: m.rot, txt: inteiro(m.n), sub: "atend.", partes: [{ v: m.n, cor: m.cor }], dica: [inteiro(m.n) + " atendimento(s)"] })));
+            // Marca coluna selecionada
+            cols.forEach(c => delete c.dataset.atual);
+          };
+          // Clique nas colunas
+          const colEls = divCol.querySelectorAll(".coluna");
+          const padrao = [...dias].map((d, i) => ({d, i})).reverse().find(x => x.d.total > 0);
+          colEls.forEach((col, i) => {
             col.style.cursor = "pointer";
-            col.addEventListener("click", () => { mostrarDia(dias[i]); areaCol.querySelectorAll(".coluna").forEach(c => delete c.dataset.atual); col.dataset.atual = ""; });
+            col.addEventListener("click", () => { mostrarDia(dias[i], [...colEls]); col.dataset.atual = ""; });
           });
-        }, "Clique em um dia para ver o breakdown por colaborador. Desistências em vermelho."],
+          // Mostra dia padrão (mais recente com dados)
+          if (padrao) { mostrarDia(padrao.d, [...colEls]); colEls[padrao.i] && (colEls[padrao.i].dataset.atual = ""); }
+        }, null, { larga: true }],
       ],
     };
   },
