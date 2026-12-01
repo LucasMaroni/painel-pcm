@@ -36,7 +36,7 @@
       status: "Entregue", prazo: null },
     { projeto: "Mapa inteligente de busca por prestador",
       finalidade: "Informar o local do veículo, vincular o parceiro comercial ao caso de manutenção e ver a previsão de deslocamento até o prestador mais próximo.",
-      status: "", prazo: null },
+      status: "Em testes finais", prazo: null },
     { projeto: "Módulo de solicitação de manobra",
       finalidade: "Solicitação de manobras, deslocamentos e todo o suporte geral do veículo.",
       status: "Em desenvolvimento", prazo: "2026-12-02" },
@@ -715,11 +715,37 @@
     return { aceite, mttr, departamentos, sosCarretas, slaMin: SLA_ACEITE_MIN, embutido: false };
   }
 
+  // O.S em aberto do Power BI (01/12, José Marcos): Export com colunas DATA, PLACA, DEPARTAMENTO,
+  // ORDEM DE SERVIÇO, DIAS PARADOS, OPERAÇÃO. Agrupa por departamento e por faixas de dias parados.
+  function lerOsPowerBI(arq) {
+    if (!arq) return null;
+    const rows = (arq.linhas || []).slice(1);   // pula cabeçalho
+    if (!rows.length) return null;
+    const CAB = (arq.linhas[0] || []).map(c => String(c ?? "").trim());
+    const ci = k => CAB.indexOf(k);
+    const iDep = ci("DEPARTAMENTO"), iDias = ci("DIAS PARADOS"), iOp = ci("OPERAÇÃO"), iOS = ci("ORDEM DE SERVIÇO");
+    const lista = rows.map(r => ({
+      dep: String(r[iDep] ?? "").trim() || "(sem departamento)",
+      dias: Number(r[iDias]) || 0,
+      op: String(r[iOp] ?? "").trim() || null,
+      os: r[iOS] != null ? String(r[iOS]).trim() : null,
+    })).filter(r => r.os);
+    const FAIXAS = [[0, 1], [1, 7], [7, 30], [30, Infinity]];
+    const FAIXAS_ROT = ["Até 1 dia", "1 a 7 dias", "7 a 30 dias", "Mais de 30 dias"];
+    const depMap = new Map();
+    for (const r of lista) {
+      depMap.set(r.dep, (depMap.get(r.dep) || 0) + 1);
+    }
+    const areas = [...depMap.entries()].sort((a, b) => b[1] - a[1]).map(([rot, n]) => ({ rot, n }));
+    const faixas = FAIXAS.map(([a, b], i) => ({ rot: FAIXAS_ROT[i], n: lista.filter(r => r.dias >= a && r.dias < b).length }));
+    return { n: lista.length, areas, faixas, geradoEm: arq.mtime || null };
+  }
+
   /**
    * O cálculo inteiro (main() do Python).
    * @param {Object} b  { o706: [{nome, mtime, linhas}], b141: {nome, linhas}|null, caixinha: [...], carlos: {nome, abas}|null,
    *                      abastecimentos: [...], perifericos: {nome, linhas}|null, cameras: [...], camerasHist: [...],
-   *                      historico: {nome, linhas}|null, agora: Date }
+   *                      historico: {nome, linhas}|null, osPowerBI: {nome, linhas}|null, agora: Date }
    */
   function calcular(b) {
     const o0 = ler706(b.o706, b.oficina);
@@ -917,7 +943,7 @@
     areas.ruberval = rv;
 
     // ---- José Marcos: O.S em aberto, MTTR, reincidência ----
-    const jm = { abertas: {}, reinc: {} };
+    const jm = { abertas: {}, reinc: {}, osPowerBI: lerOsPowerBI(b.osPowerBI) };
     [jm.mttr, jm.mttr_serie] = trArea((x) => x.setor !== SETOR.lavagem);
     periodos.forEach((p, i) => {
       const momento = Math.min(p.fim - 60000, momentoExtracao);
@@ -1006,6 +1032,7 @@
     { id: "perifericos", rotulo: "Custo Periféricos (Mirella)", re: /^custo perif/i, exemplo: "Custo Periféricos.xlsx" },
     { id: "cameras", rotulo: "Câmeras com problemas (Mirella)", re: /^cameras com problema/i, varios: true, exemplo: "CAMERAS COM PROBLEMAS.xlsx" },
     { id: "historico", rotulo: "Histórico do Portal (aceite e MTTR)", re: /^disponibilidade_ocorrencias/i, exemplo: "Disponibilidade_Ocorrencias.xlsx" },
+    { id: "osPowerBI", rotulo: "O.S em aberto · Power BI (José Marcos)", re: /^ordem de servi/i, exemplo: "Ordem de Serviço Power BI.xlsx" },
   ];
   /**
    * Só as colunas que o cálculo usa de cada base grande, na mesma posição de cabeçalho. É o que o navegador guarda

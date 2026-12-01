@@ -1173,6 +1173,8 @@ const TELAS = {
      área e por tempo em aberto. Item 5 (status de projetos): concluído fora do painel (Tiago, 17/11). */
   jose_marcos(a, pid) {
     const ab = a.abertas[pid], m = a.mttr[pid];
+    /* O.S em aberto do Power BI (01/12): quando o arquivo foi importado, substitui o número do 706. */
+    const pbi = a.osPowerBI || null;
     const of = PORTAL && PORTAL.osFechar && PORTAL.osFechar.jose_marcos ? PORTAL.osFechar.jose_marcos[pid] || null : null;
     /* Reincidência do PORTAL desde 18/11 (pedido do Tiago): a mesma conta da tela Indicadores — casos de manutenção
        de cavalo abertos no período cuja placa teve outro caso encerrado até 30 dias antes (PORTAL.reincidencia). */
@@ -1180,15 +1182,19 @@ const TELAS = {
     const mp = PORTAL && PORTAL.mttr && PORTAL.mttr.jose_marcos ? PORTAL.mttr.jose_marcos[pid] || null : null;
     const hMp = mp && mp.mediaMs != null ? mp.mediaMs / 36e5 : null;
     const fechar = new Map(((of && of.porArea) || []).map(x => [x.rot, x.n]));
-    const areas = ab.areas.map(x => ({ ...x, f: fechar.get(x.rot) || 0 }));   /* todas as áreas, sem "Outras" (17/11) */
+    const areas = (pbi ? pbi.areas : ab.areas).map(x => ({ ...x, f: fechar.get(x.rot) || 0 }));
     const COR_ABERTA = ["var(--go1)", "var(--go2)", "var(--go3)", "var(--go4)", "var(--s2)", "var(--ruim)"];
-    const tempo = h => h < 48 ? "há " + inteiro(h) + " h" : "há " + inteiro(Math.floor(h / 24)) + " dias";   /* a meta é em horas */
+    const tempo = h => h < 48 ? "há " + inteiro(h) + " h" : "há " + inteiro(Math.floor(h / 24)) + " dias";
+    const nAberto = pbi ? pbi.n : ab.n;
+    const dtPbi = pbi && pbi.geradoEm ? new Date(pbi.geradoEm).toLocaleString("pt-BR", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" }) : null;
     return { secoes: [{
       resumo: [
-        { rot: "OS em aberto", extra: "▼ menor é melhor", v: ab.n, fmt: inteiro, cor: "var(--s1)",
-          sub: ["no fechamento · ", el("b", null, ab.momento)], chip: chip(ab.var, "menor", rotAnterior(pid)) },
+        { rot: "OS em aberto", extra: "▼ menor é melhor", v: nAberto, fmt: inteiro, cor: "var(--s1)",
+          sub: pbi ? ["Power BI · exportado em ", el("b", null, dtPbi)]
+                   : ["no fechamento · ", el("b", null, ab.momento)],
+          chip: pbi ? null : chip(ab.var, "menor", rotAnterior(pid)) },
         { rot: "Deveriam estar fechadas", extra: "meta: fechar até 4 h após o serviço", v: of ? of.total : null, fmt: inteiro, cor: "var(--s2)",
-          sub: of ? ["serviço entregue no portal há mais de 4 h · ", el("b", null, inteiro(of.comCaso)), " de ", inteiro(ab.n), " O.S têm caso no portal"]
+          sub: of ? ["serviço entregue no portal há mais de 4 h · ", el("b", null, inteiro(of.comCaso)), " de ", inteiro(nAberto), " O.S têm caso no portal"]
                   : "calculado com os casos do Portal de Disponibilidade" },
         /* MTTR (18/11): principal pela O.S (706); o ⇄ vira para o cálculo do portal (Visão Geral da tela Indicadores:
            casos de cavalo, da abertura à entrega). O quadro de faixas troca junto. */
@@ -1223,16 +1229,17 @@ const TELAS = {
       ] }, {
       titulo: "OS em aberto", cols: 3,
       blocos: [
-        ["Por área", "no fechamento do período", b => {
+        ["Por área", pbi ? "Power BI" : "no fechamento do período", b => {
           b.classList.add("rola");
-          if (of) b.append(legenda([["Deveriam estar fechadas", "var(--s2)"], ["Demais em aberto", "var(--g2)"]]));
+          if (of && !pbi) b.append(legenda([["Deveriam estar fechadas", "var(--s2)"], ["Demais em aberto", "var(--g2)"]]));
           barras(b, areas.map(x => ({ rot: x.rot, txt: inteiro(x.n),
-            partes: of ? [{ v: x.f, cor: "var(--s2)" }, { v: x.n - x.f, cor: "var(--g2)" }] : [{ v: x.n, cor: "var(--g1)" }],
-            dica: [inteiro(x.n) + " OS em aberto"].concat(of ? [inteiro(x.f) + " deveriam estar fechadas"] : []) })));
-        }, "Só O.S abertas a partir de 01/10 (início das extrações)."],
-        ["Por tempo em aberto", "desde a abertura da O.S", b => {
-          const t = (ab.faixas || []).reduce((s, f) => s + f.n, 0) || 1;
-          barras(b, (ab.faixas || []).map((f, i) => ({ rot: f.rot, partes: [{ v: f.n, cor: COR_ABERTA[i] }], txt: inteiro(f.n),
+            partes: of && !pbi ? [{ v: x.f, cor: "var(--s2)" }, { v: x.n - x.f, cor: "var(--g2)" }] : [{ v: x.n, cor: "var(--g1)" }],
+            dica: [inteiro(x.n) + " OS em aberto"].concat(of && !pbi ? [inteiro(x.f) + " deveriam estar fechadas"] : []) })));
+        }, pbi ? "Exportado do Power BI pelo José Marcos." : "Só O.S abertas a partir de 01/10 (início das extrações)."],
+        ["Por tempo em aberto", "dias parados", b => {
+          const faixas = pbi ? pbi.faixas : ab.faixas;
+          const t = (faixas || []).reduce((s, f) => s + f.n, 0) || 1;
+          barras(b, (faixas || []).map((f, i) => ({ rot: f.rot, partes: [{ v: f.n, cor: COR_ABERTA[i] }], txt: inteiro(f.n),
             sub: pct(100 * f.n / t), dica: [inteiro(f.n) + " OS em aberto", pct(100 * f.n / t) + " do total"] })));
         }],
         ["Deveriam estar fechadas", "entrega mais antiga primeiro", b => {
@@ -1331,6 +1338,12 @@ const TELAS = {
     const vAtual = tA ? tk(tA.v, tA.n) : null, vAnt = tAnt ? tk(tAnt.v, tAnt.n) : null;
     const varia = vAtual != null && vAnt ? Math.round(1000 * (vAtual - vAnt) / vAnt) / 10 : null;
     const falta = "aguardando " + nomeDoMes(a.mes_atual) + " na planilha da Mirella";
+    const mediaTodos = ms.length ? (() => {
+      const tots = ms.map(m => tot(m)).filter(t => t.n > 0);
+      if (!tots.length) return null;
+      const totalV = tots.reduce((s, t) => s + t.v, 0), totalN = tots.reduce((s, t) => s + t.n, 0);
+      return totalN ? totalV / totalN : null;
+    })() : null;
     /* Item 4 desde 18/11: a relação mensal de câmeras com problema que a Mirella manda no início do mês (o último
        mês recebido; compara com o anterior quando houver). */
     const cams = a.cameras || [];
@@ -1339,8 +1352,10 @@ const TELAS = {
     return {
       resumo: [
         { rot: "Custo por veículo atendido", extra: "mês · ▼ menor é melhor", v: vAtual, fmt: moeda2,
-          sub: atual ? [el("b", null, moeda(tA.v)), " ÷ ", el("b", null, inteiro(tA.n)), " veículos atendidos"]
-            : ultimo ? [falta + " · " + nomeDoMes(ultimo.mes) + ": ", el("b", null, moeda2(tk(tU.v, tU.n)))]
+          sub: atual ? [el("b", null, moeda(tA.v)), " ÷ ", el("b", null, inteiro(tA.n)), " veículos atendidos",
+            ...(mediaTodos != null ? [el("br"), "média de todos os meses: ", el("b", null, moeda2(mediaTodos))] : [])]
+            : ultimo ? [falta + " · " + nomeDoMes(ultimo.mes) + ": ", el("b", null, moeda2(tk(tU.v, tU.n))),
+            ...(mediaTodos != null ? [el("br"), "média de todos os meses: ", el("b", null, moeda2(mediaTodos))] : [])]
             : "Nenhuma fonte de dados fornecida",
           chip: chip(varia, "menor", ant ? nomeDoMes(ant.mes) : null) },
         { rot: "S.O.S", extra: "custo por atendimento", v: atual ? tk(atual.sos_v, atual.sos_n) : null, fmt: moeda2, cor: "var(--o2)",
@@ -2058,7 +2073,7 @@ async function abrirGerenciador() {
     + '<div class="dev-painel__cab"><div><h2>Gerenciador de arquivos</h2><small>Bases do Painel de Indicadores</small></div>'
     + '<button class="fechar" id="dev-fechar" aria-label="Fechar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
     + '<div class="dev-painel__corpo">'
-    + '<p>Envie as planilhas do Painel de Indicadores (706, 141, Caixinha, Revisões do Carlos, Abastecimentos, Custo Periféricos, Câmeras). '
+    + '<p>Envie as planilhas do Painel de Indicadores (706, 141, Caixinha, Revisões do Carlos, Abastecimentos, Custo Periféricos, Câmeras, O.S Power BI). '
     + 'Depois clique em <b>Recalcular</b> para gerar o painel a partir das bases.</p>'
     + (bases.length
       ? '<table class="dev-arq-tabela"><thead><tr><th>Arquivo</th><th>Tamanho</th><th>Enviado</th><th></th></tr></thead><tbody>' + linhas + '</tbody></table>'
@@ -2143,7 +2158,7 @@ async function recalcularPainel() {
     const bases = await listarBases();
     if (!bases.length) { if (status) status.textContent = "Nenhum arquivo para calcular."; if (btn) btn.disabled = false; return; }
     if (typeof PAINEL_CALCULO === "undefined") { if (status) status.textContent = "painel-calculo.js não carregado. Coloque-o ao lado do index.html."; if (btn) btn.disabled = false; return; }
-    const entrada = { o706: [], oficina: null, b141: null, caixinha: [], carlos: null, abastecimentos: [], perifericos: null, cameras: [], camerasHist: [], historico: null };
+    const entrada = { o706: [], oficina: null, b141: null, caixinha: [], carlos: null, abastecimentos: [], perifericos: null, cameras: [], camerasHist: [], historico: null, osPowerBI: null };
     for (const b of bases) {
       if (status) status.textContent = "Lendo " + b.nome + "…";
       const buf = await lerPCM(b.id);
