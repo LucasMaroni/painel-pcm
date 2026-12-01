@@ -799,7 +799,7 @@ function tabela(alvo, colunas, linhas) {
   const tb = el("tbody");
   linhas.forEach(l => {
     const tr = el("tr"); if (l.total) tr.dataset.total = "";
-    l.celulas.forEach(c => { const td = el("td", null, typeof c === "object" && c ? c.t : c); if (c && c.tom) td.dataset.tom = c.tom; tr.append(td); });
+    l.celulas.forEach(c => { const td = el("td"); if (c instanceof Node) td.append(c); else { td.textContent = typeof c === "object" && c ? c.t : (c ?? "—"); } if (c && c.tom) td.dataset.tom = c.tom; tr.append(td); });
     tb.append(tr);
   });
   t.append(thead, tb); alvo.append(t);
@@ -1334,8 +1334,14 @@ const TELAS = {
     const secaoProjetos = { titulo: "Projetos do PCM", cols: 1, blocos: [
       ["Andamento dos projetos", inteiro(projetos.length) + (projetos.length === 1 ? " projeto" : " projetos"), b => {
         if (!projetos.length) { b.append(el("p", "bloco__nota", "Nenhum projeto cadastrado.")); return; }
+        const statusEl = s => {
+          const sp = el("span", null, s || "—");
+          if (s === "Entregue") sp.style.cssText = "color:var(--go1);font-weight:700";
+          else if (s === "Em desenvolvimento") sp.style.color = "var(--maroni)";
+          return sp;
+        };
         tabela(b, ["Projeto", "Finalidade", "Status", "Prazo"],
-          projetos.map(p => ({ celulas: [p.projeto, p.finalidade, p.status || "—", prazoTxt(p.prazo)] })));
+          projetos.map(p => ({ celulas: [p.projeto, p.finalidade, statusEl(p.status), p.prazo ? prazoTxt(p.prazo) : { t: "Sem prazo", tom: null }] })));
         b.querySelector("table").classList.add("tabela--texto");
       }],
     ] };
