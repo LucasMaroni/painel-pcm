@@ -577,6 +577,7 @@
     const iTipo = cab.indexOf("TipoVeiculo");
     const iAceite = cab.indexOf("TempoAteAceite");
     const iDur = cab.indexOf("Duracao");
+    const iDurDep = cab.indexOf("DuracaoNoDepartamento");
     const iAberta = cab.indexOf("CasoAbertoEm");
     const iFechada = cab.indexOf("FechadaEm");
     const iSit = cab.indexOf("Situacao");
@@ -594,6 +595,7 @@
         fechada: iFechada >= 0 ? data(l[iFechada]) : null,
         aceiteMs: iAceite >= 0 ? parseDHM(String(l[iAceite] ?? "")) : null,
         duracaoMs: iDur >= 0 ? parseDHM(String(l[iDur] ?? "")) : null,
+        duracaoDepMs: iDurDep >= 0 ? parseDHM(String(l[iDurDep] ?? "")) : null,
         situacao: iSit >= 0 ? String(l[iSit] ?? "").trim() : "",
         tipoVeiculo: iTipo >= 0 ? String(l[iTipo] ?? "").trim() : "",
       });
@@ -678,9 +680,9 @@
       const out = {};
       for (const p of intv) {
         const noP = lista.filter((c) => c.fechada !== null && c.fechada >= p.ini && c.fechada < p.fim
-          && c.duracaoMs !== null && c.situacao === "ENCERRADA");
+          && (c.duracaoDepMs ?? c.duracaoMs) !== null && c.situacao === "ENCERRADA");
         const n = noP.length;
-        const tempos = noP.map((c) => c.duracaoMs).sort((a, b2) => a - b2);
+        const tempos = noP.map((c) => c.duracaoDepMs ?? c.duracaoMs).sort((a, b2) => a - b2);
         const mediaMs = n ? Math.round(tempos.reduce((s, t) => s + t, 0) / n) : null;
         const meio = Math.floor(n / 2);
         const medianaMs = n ? (n % 2 ? tempos[meio] : Math.round((tempos[meio - 1] + tempos[meio]) / 2)) : null;
@@ -689,8 +691,8 @@
         let antMediaMs = null, varPct = null;
         if (p.ant) {
           const noAnt = lista.filter((c) => c.fechada !== null && c.fechada >= p.ant.ini && c.fechada < p.ant.fim
-            && c.duracaoMs !== null && c.situacao === "ENCERRADA");
-          antMediaMs = noAnt.length ? Math.round(noAnt.map((c) => c.duracaoMs).reduce((s, t) => s + t, 0) / noAnt.length) : null;
+            && (c.duracaoDepMs ?? c.duracaoMs) !== null && c.situacao === "ENCERRADA");
+          antMediaMs = noAnt.length ? Math.round(noAnt.map((c) => c.duracaoDepMs ?? c.duracaoMs).reduce((s, t) => s + t, 0) / noAnt.length) : null;
           if (mediaMs != null && antMediaMs != null && antMediaMs > 0) varPct = r2(100 * (mediaMs - antMediaMs) / antMediaMs);
         }
         out[p.id] = { mediaMs, medianaMs, n, faixas, antMediaMs, var: varPct };
@@ -1045,7 +1047,7 @@
     b141: ["FORNECEDOR", "Nº DOCTO.", "SERIE", "QTD", "VL UNIT", "VR. NOTA", "OS"],
     caixinha: ["ID", "Criado", "Status", "Classificação", "Finalidade", "Valor", "Gestor", "Solicitante"],
     abastecimentos: ["Cod Abastecimento", "Placa", "Data", "Diferença Km"],
-    historico: ["Departamento", "TipoVeiculo", "TempoAteAceite", "Duracao", "CasoAbertoEm", "FechadaEm", "Situacao"],
+    historico: ["Departamento", "TipoVeiculo", "TempoAteAceite", "Duracao", "CasoAbertoEm", "FechadaEm", "Situacao", "DuracaoNoDepartamento"],
   };
   COLUNAS.oficina = COLUNAS.o706;
   function reduzir(baseId, abas) {
