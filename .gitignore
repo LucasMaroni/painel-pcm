@@ -1,6 +1,5 @@
 # Dados e modelos (Excel)
 modelos/
-dados.json
 *.xls
 *.xlsx
 *.xlsm

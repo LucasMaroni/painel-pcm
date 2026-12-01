@@ -118,20 +118,24 @@ body {
 .cel {
   background: var(--vidro); backdrop-filter: blur(6px); border: 1px solid var(--hairline); border-radius: var(--r);
   border-left: 4px solid var(--maroni);
-  padding: 10px 14px 11px; display: flex; flex-direction: column; gap: 2px; min-width: 0;
+  padding: 7px 14px 8px; display: flex; flex-direction: column; gap: 2px; min-width: 0;
 }
 .cel__rot { font-size: .64rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--tinta-2); display: flex; flex-wrap: wrap; gap: 0 .5rem; align-items: baseline; }
 .cel__rot i { white-space: nowrap; }
 .bloco__corpo .barras { gap: clamp(8px, 2vh, 20px); }
 .bloco__corpo .barra__trilho { height: 16px; }
 .cel__rot i { font-style: normal; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--tinta-3); }
-.cel__v { font-size: clamp(1.3rem, 1.9vw, 1.85rem); font-weight: 700; line-height: 1.1; white-space: nowrap; }
+.cel__v { font-size: clamp(1.3rem, 1.9vw, 1.85rem); font-weight: 700; line-height: 1.1; white-space: nowrap; margin-top: auto; }
 .cel__sub { font-size: .72rem; color: var(--tinta-3); }
 /* Rodapé do cartão (17/11): o texto ocupa a largura e a comparação desce para a linha de baixo quando não cabe
    ao lado. Antes a comparação não encolhia e espremia o texto numa coluna de uma palavra, esticando a linha. */
 .cel__pe { margin-top: auto; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 4px 10px; min-height: 1.4rem; }
 .cel__pe .cel__sub { flex: 1 1 12rem; min-width: 0; }
 .cel__pe .chip { margin-top: 0; flex: none; margin-left: auto; }
+.cel--central { align-items: center; text-align: center; justify-content: flex-end; }
+.cel--central .cel__rot { font-size: .78rem; }
+.cel--central .cel__v { font-size: clamp(1.6rem, 2.2vw, 2.2rem); margin-top: auto; }
+.cel--central .cel__pe { justify-content: flex-end; min-height: 0; }
 .cel__sub b { color: var(--tinta-2); font-weight: 600; }
 .chip {
   align-self: flex-start; margin-top: 3px; font-size: .66rem; font-weight: 700; padding: .14rem .55rem; border-radius: 999px;
@@ -150,7 +154,7 @@ body {
 .bloco__corpo { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; margin-top: 10px; }
 .bloco__nota { margin: 8px 0 0; font-size: .74rem; color: var(--tinta-3); }
 .bloco.tem-troca { position: relative; }
-.bloco__corpo.rola { justify-content: flex-start; overflow-y: auto; max-height: 320px; padding-right: 8px; scrollbar-width: thin; scrollbar-color: #5a606b transparent; }
+.bloco__corpo.rola { justify-content: flex-start; overflow-y: auto; max-height: 520px; padding-right: 8px; scrollbar-width: thin; scrollbar-color: #5a606b transparent; }
 .bloco__corpo.rola .barras { gap: 14px; }
 .bloco__corpo.rola::-webkit-scrollbar { width: 6px; }
 .bloco__corpo.rola::-webkit-scrollbar-thumb { background: #5a606b; border-radius: 3px; }
@@ -233,6 +237,10 @@ body {
 .barra__fatia:only-child { border-radius: 4px; }
 .barra__v { font-size: .86rem; font-weight: 700; text-align: right; min-width: 3.2rem; white-space: nowrap; }
 .barra__v small { font-weight: 500; color: var(--tinta-3); margin-left: 4px; }
+.barras--alta .barra__trilho { height: 26px; }
+.barras--alta .barra__fatia span { font-size: .95rem; color: #fff; }
+.barras--alta .barra__v { font-size: .95rem; }
+.barras--alta .barra__rot { text-transform: uppercase; font-size: .75rem; letter-spacing: .03em; }
 
 /* Colunas */
 .colunas { flex: 1; min-height: 150px; display: flex; align-items: stretch; gap: clamp(10px, 3vw, 34px); padding: 0 6px; border-bottom: 1px solid #4a505b; }
@@ -316,15 +324,6 @@ body {
 .pagina.sai { animation: sai .18s ease forwards; }
 @keyframes sai { to { opacity: 0; transform: translateY(-6px); } }
 
-.carregando {
-  position: fixed; inset: 0; z-index: 100; background: var(--plano);
-  display: grid; place-content: center; justify-items: center; gap: 16px; transition: opacity .45s, visibility .45s;
-}
-.carregando.fim { opacity: 0; visibility: hidden; }
-.anel { width: 46px; height: 46px; border-radius: 50%; border: 4px solid var(--hairline); border-top-color: var(--maroni); animation: gira .8s linear infinite; }
-@keyframes gira { to { transform: rotate(360deg); } }
-.carregando p { margin: 0; color: var(--tinta-2); font-size: .9rem; letter-spacing: .04em; }
-.carregando p b { color: var(--tinta); }
 
 @media (prefers-reduced-motion: reduce) {
   .entra, .pagina.sai { animation: none; opacity: 1; transform: none; }
@@ -348,13 +347,14 @@ body {
   position: fixed; bottom: 12px; right: 12px; z-index: 60;
   width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--hairline);
   background: var(--superficie); color: var(--tinta-3); cursor: pointer;
-  display: grid; place-items: center; opacity: .3; transition: opacity .2s, color .2s, border-color .2s;
+  display: grid; place-items: center; opacity: .55; transition: opacity .2s, color .2s, border-color .2s;
 }
 .dev-btn:hover { opacity: 1; color: var(--maroni); border-color: var(--maroni); }
 .dev-overlay {
   position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,.7); backdrop-filter: blur(4px);
-  display: grid; place-items: center; animation: filtroAbre .18s ease-out;
+  place-items: center; animation: filtroAbre .18s ease-out;
 }
+.dev-overlay:not([hidden]) { display: grid; }
 .dev-modal {
   background: var(--superficie); border: 1px solid var(--hairline); border-radius: 14px;
   padding: 28px 32px; min-width: 320px; max-width: 90vw; display: flex; flex-direction: column; gap: 16px;
@@ -418,8 +418,6 @@ body {
 </style>
 </head>
 <body>
-<div class="carregando" id="carregando"><div class="anel"></div><p>Carregando <b>indicadores</b>…</p></div>
-
 <div class="app">
   <header class="topo">
     <div id="cab"></div>
@@ -438,7 +436,7 @@ body {
 <div class="dica" id="dica" role="tooltip"></div>
 
 <!-- Developer tools button -->
-<button class="dev-btn" id="dev-btn" title="Ferramentas do desenvolvedor" aria-label="Ferramentas do desenvolvedor">
+<button class="dev-btn" id="dev-btn" title="Gerenciar arquivos" aria-label="Gerenciar arquivos">
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
 </button>
 
@@ -472,23 +470,63 @@ async function gravarPCM(chave, valor) { try { const db = await abrirPCMDB(); db
 async function apagarPCM(chave) { try { const db = await abrirPCMDB(); db.transaction("store","readwrite").objectStore("store").delete(chave); } catch {} }
 
 async function carregarDados() {
-  try { const r = await fetch("dados.json"); if (r.ok) { D = await r.json(); return true; } } catch {}
-  try { const d = await lerPCM("dados-calculados"); if (d) { D = d; return true; } } catch {}
+  try { const r = await fetch("dados.json"); if (r.ok) { D = await r.json(); PORTAL = D.portal || null; return true; } } catch {}
+  try { const d = await lerPCM("dados-calculados"); if (d) { D = d; PORTAL = D.portal || null; return true; } } catch {}
   return false;
 }
 
+const APP_HTML_ORIGINAL = document.querySelector(".app").innerHTML;
+
 async function iniciarPainel() {
   const ok = await carregarDados();
-  document.getElementById("carregando").classList.add("fim");
   if (!ok) {
-    document.querySelector(".app").innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:16px;text-align:center;padding:20px">'
-      + '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--maroni)" stroke-width="2" stroke-linecap="round"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M21 20H3"/></svg>'
-      + '<h2 style="margin:0;color:var(--tinta)">Painel de Indicadores</h2>'
-      + '<p style="margin:0;color:var(--tinta-3);max-width:460px">Nenhum dado disponível. Use as ferramentas do desenvolvedor (ícone ⚙ no canto inferior direito, senha <b>pcm2026</b>) para enviar as planilhas <b>706</b> e <b>141</b> e calcular os indicadores.</p>'
-      + '</div>';
+    mostrarTelaUpload();
     return;
   }
   renderizarDashboard();
+}
+
+function mostrarTelaUpload() {
+  document.querySelector(".app").innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:24px;text-align:center;padding:20px">'
+    + '<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="var(--maroni)" stroke-width="2" stroke-linecap="round"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M21 20H3"/></svg>'
+    + '<h2 style="margin:0;color:var(--tinta);font-size:1.5rem">Painel de Indicadores</h2>'
+    + '<p style="margin:0;color:var(--tinta-3);max-width:500px;line-height:1.6">Envie as planilhas exportadas do TMS para calcular os indicadores.</p>'
+    + '<div id="upload-area" style="border:2px dashed var(--hairline);border-radius:var(--r);padding:32px 40px;cursor:pointer;transition:border-color .2s,background .2s;max-width:480px;width:100%">'
+    +   '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--tinta-3)" stroke-width="1.5" stroke-linecap="round" style="margin-bottom:8px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>'
+    +   '<p style="margin:0;color:var(--tinta-2);font-size:.95rem"><b>Clique aqui</b> ou arraste os arquivos</p>'
+    +   '<p style="margin:4px 0 0;color:var(--tinta-3);font-size:.8rem">706, 141, Caixinha, Revisões, Abastecimentos, Periféricos, Câmeras, Histórico do Portal</p>'
+    +   '<input id="upload-input" type="file" multiple accept=".xls,.xlsx,.xlsm" hidden>'
+    + '</div>'
+    + '<p id="upload-status" style="margin:0;color:var(--maroni);font-size:.9rem;min-height:1.4em"></p>'
+    + '</div>';
+  const area = document.getElementById("upload-area");
+  const inp = document.getElementById("upload-input");
+  area.addEventListener("click", () => inp.click());
+  area.addEventListener("dragover", e => { e.preventDefault(); area.style.borderColor = "var(--maroni)"; area.style.background = "rgba(245,197,24,.06)"; });
+  area.addEventListener("dragleave", () => { area.style.borderColor = "var(--hairline)"; area.style.background = ""; });
+  area.addEventListener("drop", e => { e.preventDefault(); area.style.borderColor = "var(--hairline)"; area.style.background = ""; processarArquivosDireto(e.dataTransfer.files); });
+  inp.addEventListener("change", () => { processarArquivosDireto(inp.files); inp.value = ""; });
+}
+
+async function processarArquivosDireto(fileList) {
+  const files = [...fileList].filter(f => !f.name.startsWith("~$"));
+  if (!files.length) return;
+  const status = document.getElementById("upload-status");
+  try {
+    const bases = await listarBases();
+    for (const f of files) {
+      status.textContent = "Lendo " + f.name + "…";
+      const buf = await f.arrayBuffer();
+      const id = "base-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+      await gravarPCM(id, buf);
+      bases.push({ id, nome: f.name, tamanho: f.size, data: Date.now() });
+    }
+    await gravarPCM("bases-lista", bases);
+    status.textContent = files.length + " arquivo(s) recebido(s). Calculando…";
+    await recalcularPainel();
+  } catch (e) {
+    status.textContent = "Erro: " + (e.message || e);
+  }
 }
 
 function renderizarDashboard() {
@@ -558,8 +596,8 @@ function chip(varia, melhor, rotulo, pp) {
 }
 function celula(cfg) {
   if (cfg.visoes) return celulaComVisoes(cfg.visoes);
-  const { rot, extra, v, fmt, sub, chip: ch, cor } = cfg;
-  const c = el("div", "cel entra");
+  const { rot, extra, v, fmt, sub, chip: ch, cor, centralizar } = cfg;
+  const c = el("div", "cel entra" + (centralizar ? " cel--central" : ""));
   if (cor) c.style.setProperty("--c", cor);
   const r = el("div", "cel__rot", rot);
   if (extra) r.append(el("i", null, extra));
@@ -982,9 +1020,6 @@ const TELAS = {
             partes: [{ v: x.pct || 0, cor: "var(--g1)" }],
             dica: [inteiro(x.carretas) + " de " + inteiro(x.total) + " S.O.S foram de carreta"].concat(x.atual ? ["mês em andamento"] : []) })));
         }, "Atendimentos aceitos pelo S.O.S no portal; carreta pela tração do veículo no cadastro."],
-        ["MTTR por semana", "só semirreboques", b => colunas(b, a.tend.map(w => ({
-          rot: w.rot, atual: semana(w), txt: horas(w.reparo), partes: [{ v: w.reparo || 0, cor: "var(--g1)" }],
-          dica: [w.faixa, "Média: " + horas(w.reparo), inteiro(w.n) + " O.S encerradas"] })))],
         ["Tempo de reparo por faixa", null, b => faixasTempo(b, t)],
       ],
     };
@@ -1017,15 +1052,29 @@ const TELAS = {
           sub: v.sem ? [el("b", null, inteiro(v.sem)), " O.S encerradas sem colaborador no 706 (fora da conta)"] : "O.S encerradas no período" },
       ],
       blocos: [
-        ["Atendimentos por colaborador", null, b => {
-          const lista = a.mecs[pid] || [];
-          if (!lista.length) { b.append(el("p", "bloco__nota", "Nenhum atendimento com colaborador no período.")); return; }
+        ["Eletricistas", null, b => {
+          const lista = a.mecs_elet[pid] || [];
+          if (!lista.length) { b.append(el("p", "bloco__nota", "Nenhum atendimento de eletricista no período.")); return; }
           b.classList.add("rola");
-          barras(b, lista.map(m => ({
-            rot: m.rot, txt: inteiro(m.n), sub: "atend.", partes: [{ v: m.n, cor: "var(--g1)" }],
-            dica: [inteiro(m.n) + (m.n === 1 ? " atendimento" : " atendimentos")].concat(m.ant == null ? [] :
-                  [rotAnterior(pid) + ": " + inteiro(m.ant) + " (" + (m.n - m.ant >= 0 ? "+" : "") + inteiro(m.n - m.ant) + ")"]),
-          })));
+          barras(b, lista.map(m => {
+            const med = m.dias ? nf1.format(m.n / m.dias) : null;
+            return { rot: m.rot, txt: inteiro(m.n), sub: med ? med + "/dia" : "atend.", partes: [{ v: m.n, cor: "var(--g1)" }],
+              dica: [inteiro(m.n) + (m.n === 1 ? " atendimento" : " atendimentos")]
+                .concat(med ? ["média " + med + " atend./dia"] : [])
+                .concat(m.ant == null ? [] : [rotAnterior(pid) + ": " + inteiro(m.ant) + " (" + (m.n - m.ant >= 0 ? "+" : "") + inteiro(m.n - m.ant) + ")"]) };
+          }));
+        }, "Atendimento = O.S da Oficina Interna encerrada no período, sem as canceladas."],
+        ["Mecânicos", null, b => {
+          const lista = a.mecs_mec[pid] || [];
+          if (!lista.length) { b.append(el("p", "bloco__nota", "Nenhum atendimento de mecânico no período.")); return; }
+          b.classList.add("rola");
+          barras(b, lista.map(m => {
+            const med = m.dias ? nf1.format(m.n / m.dias) : null;
+            return { rot: m.rot, txt: inteiro(m.n), sub: med ? med + "/dia" : "atend.", partes: [{ v: m.n, cor: "var(--o1)" }],
+              dica: [inteiro(m.n) + (m.n === 1 ? " atendimento" : " atendimentos")]
+                .concat(med ? ["média " + med + " atend./dia"] : [])
+                .concat(m.ant == null ? [] : [rotAnterior(pid) + ": " + inteiro(m.ant) + " (" + (m.n - m.ant >= 0 ? "+" : "") + inteiro(m.n - m.ant) + ")"]) };
+          }));
         }, "Atendimento = O.S da Oficina Interna encerrada no período, sem as canceladas."],
       ],
     };
@@ -1248,17 +1297,30 @@ const TELAS = {
     const pctAg = vc.n ? 100 * vc.agendadas / vc.n : null;
     /* Nomes e ordem do documento oficial (17/11): antecipadas, vencidas e críticas
        (na planilha do Carlos: ANTECIPAÇÃO, EM ATRASO e CRÍTICO). */
-    const ST = [["Antecipadas", "ant", "var(--go1)"], ["Vencidas", "atr", "var(--go2)"], ["Críticas", "cri", "var(--go3)"]];
+    const ST     = [["Antecipadas", "ant", "var(--go1)"], ["Vencidas", "atr", "var(--go2)"], ["Críticas", "cri", "var(--go3)"]];
+    const ST_OPS = [["Antecipadas", "ant", "#27ae60"],   ["Vencidas", "atr", "#d4a017"],    ["Críticas", "cri", "#c0392b"]];
     const porOperacao = lista => c => {
       if (!lista.length) { c.append(el("p", "bloco__nota", "Nenhuma pendência.")); return; }
-      c.append(legenda(ST.map(([n, , cor]) => [n, cor])));
-      /* cada barra = 100% das preventivas da operação, dividida por status */
-      barras(c, lista.map(o => {
-        const t = o.cri + o.atr + o.ant, p = k => t ? 100 * o[k] / t : 0;
-        return { rot: o.rot, txt: inteiro(t), sub: "veíc.",
-                 partes: ST.map(([, k, cor]) => ({ v: p(k), cor, txt: Math.round(p(k)) + "%" })),
-                 dica: ST.map(([n, k]) => n + ": " + pct(p(k)) + " (" + inteiro(o[k]) + ")").concat(["Total: " + inteiro(t) + " veículos"]) };
-      }), 100);
+      c.append(legenda(ST_OPS.map(([n, , cor]) => [n, cor])));
+      const wrap = el("div", "barras barras--alta");
+      lista.forEach((o, k) => {
+        const t = o.cri + o.atr + o.ant;
+        const linha = el("div", "barra");
+        const tr = el("div", "barra__trilho");
+        ST_OPS.forEach(([, sk, cor]) => {
+          const v = o[sk]; if (!v) return;
+          const pv = t ? 100 * v / t : 0;
+          const f = el("div", "barra__fatia"); f.style.setProperty("--c", cor); f.style.transitionDelay = (250 + k * 70) + "ms";
+          if (pv >= 9) f.append(el("span", null, inteiro(v)));
+          f._w = pv + "%"; tr.append(f);
+          setTimeout(() => f.style.width = f._w, 60);
+        });
+        const vEl = el("div", "barra__v", inteiro(t)); vEl.append(el("small", null, "veíc."));
+        linha.append(el("div", "barra__rot", o.rot), tr, vEl);
+        comDica(linha, o.rot, ST_OPS.map(([n, sk]) => n + ": " + inteiro(o[sk])).concat(["Total: " + inteiro(t) + " veículos"]));
+        wrap.append(linha);
+      });
+      c.append(wrap);
     };
     /* Projetos do PCM (17/11, Tiago): tabela simples, não depende do período. Prazo vencido em vermelho. */
     const projetos = D.projetos || [];
@@ -1279,31 +1341,44 @@ const TELAS = {
     ] };
     return { secoes: [{
       resumo: [
-        ...[["Revisão", "Revisão · cavalos"], ["Tacógrafo", "Tacógrafo"], ["Thermo King", "Thermo King"]].map(([k, nome]) => {
+        ...[["Revisão", "Revisões preventivas"], ["Tacógrafo", "Tacógrafos"], ["Thermo King", "Thermo King"]].map(([k, nome]) => {
           const x = pd.tipos[k];
-          const tag = k === "Thermo King" ? null : el("span", "chip", "✓ " + inteiro(x.ag) + " agendadas");
-          return { rot: nome, extra: "em aberto", v: x.n, fmt: inteiro,
-                   sub: [el("b", null, inteiro(x.ant)), " antecipadas · ", el("b", null, inteiro(x.atr)), " vencidas · ",
-                         el("b", null, inteiro(x.cri)), " críticas"], chip: tag };
+          const pctFrota = x.n != null ? pct(100 * x.n / 1900) : null;
+          return { rot: nome, extra: null, v: x.n, fmt: inteiro, centralizar: true,
+            chip: pctFrota != null ? el("span", "chip", pctFrota + " da frota") : null };
         }),
-        { rot: "Vencidas com agendamento", extra: "▲ maior é melhor", v: vc.agendadas, fmt: inteiro,
-          sub: ["de ", el("b", null, inteiro(vc.n)), " vencidas · agendado ou em serviço"],
+        { rot: "Vencidas com agendamento", extra: "▲ maior é melhor", v: vc.agendadas, fmt: inteiro, centralizar: true,
           chip: el("span", "chip", pct(pctAg) + " das vencidas") },
       ],
       blocos: [
-        ["Pendências por operação", null, b => alternavel(b, "carlos-ops", [
-          { nome: "todas as pendências", titulo: "Preventivas por operação (%)", rola: true, desenha: porOperacao(pd.ops.todas) },
-          { nome: "só revisão", titulo: "Revisão por operação (%)", rola: true, desenha: porOperacao(pd.ops["Revisão"]) },
-          { nome: "só tacógrafo", titulo: "Tacógrafo por operação (%)", rola: true, desenha: porOperacao(pd.ops["Tacógrafo"]) },
-          { nome: "só Thermo King", titulo: "Thermo King por operação (%)", rola: true, desenha: porOperacao(pd.ops["Thermo King"]) },
-        ])],
-        ["Vencidas · agendamento", null, b => {
-          barras(b, vc.situacao.map(s => ({
-            rot: s.rot, txt: inteiro(s.n), sub: pct(vc.n ? 100 * s.n / vc.n : null), partes: [{ v: s.n, cor: "var(--g1)" }],
-            dica: [inteiro(s.n) + " vencidas", pct(vc.n ? 100 * s.n / vc.n : null) + " das vencidas"],
-          })));
+        ["Pendências por tipo", null, b => {
+          const tipos = [["Revisão", "Revisões preventivas"], ["Tacógrafo", "Tacógrafos"], ["Thermo King", "Thermo King"]];
+          const wrap = el("div", ""); wrap.style.cssText = "display:flex;flex-direction:column;justify-content:space-between;height:100%";
+          for (const [chave, nome] of tipos) {
+            const x = pd.tipos[chave];
+            const sec = el("div", ""); sec.style.cssText = "flex:1;display:flex;flex-direction:column;justify-content:center";
+            const tit = el("div", ""); tit.style.cssText = "font-size:.8rem;font-weight:600;color:var(--tinta-2);margin-bottom:10px;display:flex;justify-content:space-between;text-transform:uppercase;letter-spacing:.04em";
+            tit.innerHTML = nome + '<span style="color:var(--tinta-3);font-weight:400">' + inteiro(x.n) + ' pendências</span>';
+            sec.append(tit);
+            const grade = el("div", ""); grade.style.cssText = "display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center";
+            for (const [rot, k, cor] of ST) {
+              const c = el("div", "");
+              c.style.cssText = "padding:14px 6px;border-radius:var(--r);background:color-mix(in srgb," + cor + " 10%,transparent)";
+              const num = el("div", ""); num.style.cssText = "font-size:1.7rem;font-weight:700;color:" + cor; num.textContent = inteiro(x[k]);
+              const lbl = el("div", ""); lbl.style.cssText = "font-size:.72rem;color:var(--tinta-3);margin-top:4px"; lbl.textContent = rot;
+              c.append(num, lbl);
+              grade.append(c);
+            }
+            sec.append(grade);
+            wrap.append(sec);
+          }
+          b.append(wrap);
         }],
-        /* "Realizadas por local / por semana" saiu em 19/11: o documento não pede. */
+        ["Pendências por operação", null, b => alternavel(b, "carlos-ops", [
+          { nome: "revisões preventivas", titulo: "Revisões preventivas por operação", rola: true, desenha: porOperacao(pd.ops["Revisão"]) },
+          { nome: "tacógrafos", titulo: "Tacógrafos por operação", rola: true, desenha: porOperacao(pd.ops["Tacógrafo"]) },
+          { nome: "thermo king", titulo: "Thermo King por operação", rola: true, desenha: porOperacao(pd.ops["Thermo King"]) },
+        ])],
       ],
     }, secaoProjetos] };
   },
@@ -1800,7 +1875,7 @@ render();
 
 /* ───────── Ferramentas do desenvolvedor ───────── */
 const DEV_SENHA = "pcm2026";
-let devAuth = false;
+let devAuth = true;
 
 document.getElementById("dev-btn").addEventListener("click", () => {
   if (devAuth) return abrirGerenciador();
@@ -1863,6 +1938,8 @@ async function abrirGerenciador() {
     + '<p class="dev-status" id="dev-status"></p>'
     + '</div>'
     + '<div class="dev-painel__acoes">'
+    + '<button id="dev-limpar" style="background:var(--perigo,#c0392b);color:#fff;border:none;padding:6px 14px;border-radius:var(--r);cursor:pointer;font-size:.85rem">Limpar tudo</button>'
+    + '<button id="dev-exportar"' + (D ? '' : ' disabled') + ' title="Baixa dados.json para publicar no GitHub Pages">Exportar dados.json</button>'
     + '<button id="dev-recalcular"' + (bases.length ? '' : ' disabled') + '>Recalcular</button>'
     + '<label class="ok">Enviar arquivos<input id="dev-upload" type="file" multiple accept=".xls,.xlsx,.xlsm" hidden></label>'
     + '</div></div>';
@@ -1871,6 +1948,8 @@ async function abrirGerenciador() {
   ov.addEventListener("click", e => { if (e.target === ov) fecharDev(); });
   document.getElementById("dev-upload").addEventListener("change", enviarArquivos);
   document.getElementById("dev-recalcular").addEventListener("click", recalcularPainel);
+  document.getElementById("dev-limpar").addEventListener("click", limparTudo);
+  document.getElementById("dev-exportar").addEventListener("click", exportarDados);
   ov.querySelectorAll(".apagar").forEach(btn => btn.addEventListener("click", () => apagarArquivo(Number(btn.dataset.idx))));
 }
 
@@ -1902,24 +1981,49 @@ async function apagarArquivo(idx) {
   abrirGerenciador();
 }
 
-async function recalcularPainel() {
-  const status = document.getElementById("dev-status");
-  const btn = document.getElementById("dev-recalcular");
-  btn.disabled = true;
-  status.textContent = "Preparando o cálculo…";
+async function limparTudo() {
+  if (!confirm("Apagar todos os arquivos e dados calculados?")) return;
   try {
     const bases = await listarBases();
-    if (!bases.length) { status.textContent = "Nenhum arquivo para calcular."; btn.disabled = false; return; }
-    if (typeof PAINEL_CALCULO === "undefined") { status.textContent = "painel-calculo.js não carregado. Coloque-o ao lado do index.html."; btn.disabled = false; return; }
-    const entrada = { o706: [], oficina: null, b141: null, caixinha: [], carlos: null, abastecimentos: [], perifericos: null, cameras: [], camerasHist: [] };
+    for (const b of bases) await apagarPCM(b.id);
+    await apagarPCM("bases-lista");
+    await apagarPCM("dados-calculados");
+  } catch {}
+  D = null; PORTAL = null;
+  fecharDev();
+  document.querySelector(".app").innerHTML = APP_HTML_ORIGINAL;
+  mostrarTelaUpload();
+}
+
+function exportarDados() {
+  if (!D) return alert("Nenhum dado calculado. Importe os arquivos primeiro.");
+  const json = JSON.stringify(D);
+  const blob = new Blob([json], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "dados.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+async function recalcularPainel() {
+  const status = document.getElementById("dev-status") || document.getElementById("upload-status");
+  const btn = document.getElementById("dev-recalcular");
+  if (btn) btn.disabled = true;
+  if (status) status.textContent = "Preparando o cálculo…";
+  try {
+    const bases = await listarBases();
+    if (!bases.length) { if (status) status.textContent = "Nenhum arquivo para calcular."; if (btn) btn.disabled = false; return; }
+    if (typeof PAINEL_CALCULO === "undefined") { if (status) status.textContent = "painel-calculo.js não carregado. Coloque-o ao lado do index.html."; if (btn) btn.disabled = false; return; }
+    const entrada = { o706: [], oficina: null, b141: null, caixinha: [], carlos: null, abastecimentos: [], perifericos: null, cameras: [], camerasHist: [], historico: null };
     for (const b of bases) {
-      status.textContent = "Lendo " + b.nome + "…";
+      if (status) status.textContent = "Lendo " + b.nome + "…";
       const buf = await lerPCM(b.id);
       if (!buf) continue;
       const baseInfo = PAINEL_CALCULO.baseDoArquivo(b.nome);
-      if (!baseInfo) { status.textContent = "Não reconheço " + b.nome + " — ignorando."; continue; }
+      if (!baseInfo) { if (status) status.textContent = "Não reconheço " + b.nome + " — ignorando."; continue; }
       const X = window.XLSXLib;
-      if (!X) { status.textContent = "xlsx-bundle.js não carregado."; btn.disabled = false; return; }
+      if (!X) { if (status) status.textContent = "xlsx-bundle.js não carregado."; if (btn) btn.disabled = false; return; }
       const livro = X.read(new Uint8Array(buf), { type: "array", cellDates: false, dense: true });
       const abas = {};
       for (const n of livro.SheetNames) abas[n] = X.utils.sheet_to_json(livro.Sheets[n], { header: 1, raw: true, defval: null, blankrows: false });
@@ -1927,16 +2031,18 @@ async function recalcularPainel() {
       const arq = { nome: b.nome, mtime: b.data, ...red };
       if (baseInfo.varios) entrada[baseInfo.id].push(arq); else entrada[baseInfo.id] = arq;
     }
-    status.textContent = "Calculando os indicadores…";
+    if (status) status.textContent = "Calculando os indicadores…";
     await new Promise(r => setTimeout(r, 50));
     const resultado = PAINEL_CALCULO.calcular({ ...entrada, agora: new Date() });
     D = resultado;
+    PORTAL = resultado.portal || null;
     await gravarPCM("dados-calculados", resultado);
-    status.textContent = "Painel atualizado: " + resultado.mes + ", dados até " + resultado.ate + ".";
-    setTimeout(() => { fecharDev(); renderizarDashboard(); }, 1200);
+    fecharDev();
+    document.querySelector(".app").innerHTML = APP_HTML_ORIGINAL;
+    renderizarDashboard();
   } catch (e) {
-    status.textContent = "Erro: " + (e.message || e);
-    btn.disabled = false;
+    if (status) status.textContent = "Erro: " + (e.message || e);
+    if (btn) btn.disabled = false;
   }
 }
 

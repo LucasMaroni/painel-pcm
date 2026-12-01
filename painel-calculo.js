@@ -50,10 +50,15 @@
   const MARCAS_CAMINHAO = new Set(["SCANIA", "VOLVO", "VOLKSWAGEN", "MERCEDES BENZ", "IVECO", "FIAT", "RENAULT", "DAF", "FORD", "INTERNATIONAL"]);
   const SETOR = {
     sos: "MANUTENÇÃO EXTERNA S.O.S", oficina: "OFICINA INTERNA", carretas: "MANUTENÇÃO CARRETAS",
-    concessionarias: "MANUTENÇÃO EXTERNA CONCESSIONÁRIAS", sinistro: "SINISTRO", perifericos: "PERIFÉRICOS", lavagem: "LAVAGEM",
+    concessionarias: "MANUTENÇÃO EXTERNA CONCESSIONÁRIAS", sinistro: "SINISTRO", perifericos: "PERIFÉRICOS",
   };
-  const SETORES_FORA_CUSTO = new Set(["LOCACAO", "CONDUCAO DA FROTA"]);   // fora do custo do Tiago (16/11)
-  const SETORES_FORA_TUDO = new Set(["locacao"]);                          // fora de tudo (17/11), comparado com norm()
+  const SETORES_BI = new Set([
+    "check list", "cws scania", "manutencao carretas", "manutencao de thermo king",
+    "manutencao externa concessionarias", "manutencao externa outras oficinas",
+    "manutencao externa s.o.s", "manutencao tacografos", "oficina interna",
+    "perifericos", "revisoes caminhoes concessionarias", "sinistro",
+    "tenda mercedes", "semi-novos",
+  ]);
   const FAIXAS = [["Até 4 h", 0, 4], ["4 a 24 h", 4, 24], ["1 a 3 dias", 24, 72], ["Mais de 3 dias", 72, 1e9]];
   const FAIXAS_ABERTA = [["Até 1 dia", 24], ["1 a 3 dias", 72], ["3 a 7 dias", 168], ["7 a 15 dias", 360],
     ["15 a 30 dias", 720], ["Mais de 30 dias", Infinity]];
@@ -181,8 +186,8 @@
    */
   function ler706(arqs, oficina) {
     if ((!arqs || !arqs.length) && !oficina) throw new Error("Nenhum arquivo 706 na pasta Arquivos Painel.");
-    const listas = porData(arqs || []).map((a) => objetos(a.linhas, 1));
-    if (oficina) listas.push(objetos(oficina.linhas, 1).filter((x) => str(x["Setor OS"]).trim() === SETOR.oficina));
+    const listas = porData(arqs || []).map((a) => objetos(a.linhas, 1).filter((x) => num(x["Filial OS"]) === 1));
+    if (oficina) listas.push(objetos(oficina.linhas, 1).filter((x) => num(x["Filial OS"]) === 1 && str(x["Setor OS"]).trim() === SETOR.oficina));
     return semRepetir(listas, (x) => str(x.OS)).map((x) => {
       const abertura = data(x["Data/Hora Entrada"]), enc = data(x["Data Encerramento"]);
       const marca = str(x.Marca).toUpperCase().trim(), modelo = str(x.Modelo).toUpperCase();
@@ -192,6 +197,7 @@
         semirreboque: !MARCAS_CAMINHAO.has(marca) && (x["Tipo Veiculo"] === "CARRETA" || /\bSR|SEMI|REBOQUE/.test(modelo)),
         horas: abertura !== null && enc !== null ? (enc - abertura) / 3600000 : null,
         mec: ["", "NAN", "NONE"].includes(mecTxt) ? null : mecTxt,
+        servico: str(x["Servicos Solicitados"]).trim(),
         Classificacao: vazio(x.Classificacao) ? null : x.Classificacao, Total: x.Total,
         Placa: vazio(x.Placa) ? null : x.Placa, Conjunto: x.Conjunto,
       };
@@ -293,7 +299,6 @@
     }
     // Grafias da planilha nova ("SEM PREVISÃP", "SEM PREVIÇO") contam como SEM PREVISÃO.
     d.forEach((x) => { if (/^SEM PREVI/.test(x.STATUS || "")) x.STATUS = "SEM PREVISÃO"; });
-    if (cab.has("OPERAÇÃO")) d = d.filter((x) => !SETORES_FORA_TUDO.has(norm(x["OPERAÇÃO"])));
     const colData = cab.has("DATA ENTRADA") ? "DATA ENTRADA" : "DATA ENTRA";
     const mapa = { "REVISÃO": "Revisão", "TACÓGRAFO": "Tacógrafo", "THERMO KING": "Thermo King" };
     d.forEach((x) => { x.entrada = data(x[colData]); x.tipo = tipo || mapa[x["SERVIÇOS A REALIZAR"]] || "Outros"; });
@@ -323,7 +328,6 @@
       for (const c of ["OPERAÇÃO", "STATUS ATUAL", "STATUS", "SERVIÇOS A REALIZAR", "LOCAL PARA REVISÃO", "LOCAL"]) {
         if (cab.has(c)) d.forEach((x) => { x[c] = txt(x[c]); });
       }
-      if (cab.has("OPERAÇÃO")) d = d.filter((x) => !SETORES_FORA_TUDO.has(norm(x["OPERAÇÃO"])));
       const colData = cab.has("DATA ENTRADA") ? "DATA ENTRADA" : "DATA ENTRA";
       const mapa = { "REVISÃO": "Revisão", "TACÓGRAFO": "Tacógrafo", "THERMO KING": "Thermo King" };
       d.forEach((x) => { x.entrada = data(x[colData]); x.tipo = tipo || mapa[x["SERVIÇOS A REALIZAR"]] || "Outros"; });
@@ -535,10 +539,178 @@
     return out;
   }
 
+  /* ───────── Histórico do Portal → objeto PORTAL (aceite + MTTR) ───────── */
+  const SLA_ACEITE_MIN = 10;
+  const DEP_AREA = {
+    OFICINA_INTERNA: "ruberval", SOS_EXTERNO: "dilton", CONCESSIONARIAS: "flavio",
+    SINISTROS: "wesley", MANUTENCAO_CARRETAS: "carlao", PERIFERICOS: "mirella",
+    REVISAO_EXTERNA: "carlos", CWS_SCANIA: "carlos",
+  };
+  const DEP_ROTULO = {
+    OFICINA_INTERNA: "Oficina Interna", SOS_EXTERNO: "S.O.S Externo", CONCESSIONARIAS: "Concessionárias",
+    SINISTROS: "Sinistros", MANUTENCAO_CARRETAS: "Manutenção Carretas", PERIFERICOS: "Periféricos",
+    REVISAO_EXTERNA: "Revisão Externa", CWS_SCANIA: "CWS Scania",
+  };
+  const AREAS_MTTR = new Set(["ruberval", "jose_marcos", "flavio"]);
+
+  function parseDHM(s) {
+    if (!s || typeof s !== "string") return null;
+    const m = s.match(/(\d+)d\s*(\d+)h(?:\s*(\d+)m)?/);
+    if (!m) return null;
+    return ((+m[1]) * 24 * 60 + (+m[2]) * 60 + (+m[3] || 0)) * 60000;
+  }
+
+  function lerHistorico(arq) {
+    if (!arq || !arq.linhas || arq.linhas.length < 2) return null;
+    const linhas = arq.linhas;
+    const cab = (linhas[0] || []).map((c) => String(c ?? "").trim());
+    const iDep = cab.indexOf("Departamento");
+    const iTipo = cab.indexOf("TipoVeiculo");
+    const iAceite = cab.indexOf("TempoAteAceite");
+    const iDur = cab.indexOf("Duracao");
+    const iAberta = cab.indexOf("CasoAbertoEm");
+    const iFechada = cab.indexOf("FechadaEm");
+    const iSit = cab.indexOf("Situacao");
+    if (iDep < 0 || iAberta < 0) return null;
+    const casos = [];
+    for (let r = 1; r < linhas.length; r++) {
+      const l = linhas[r]; if (!l) continue;
+      const dep = String(l[iDep] ?? "").trim();
+      if (!dep) continue;
+      const abertura = data(l[iAberta]);
+      if (abertura === null) continue;
+      casos.push({
+        dep,
+        abertura,
+        fechada: iFechada >= 0 ? data(l[iFechada]) : null,
+        aceiteMs: iAceite >= 0 ? parseDHM(String(l[iAceite] ?? "")) : null,
+        duracaoMs: iDur >= 0 ? parseDHM(String(l[iDur] ?? "")) : null,
+        situacao: iSit >= 0 ? String(l[iSit] ?? "").trim() : "",
+        tipoVeiculo: iTipo >= 0 ? String(l[iTipo] ?? "").trim() : "",
+      });
+    }
+    return casos.length ? casos : null;
+  }
+
+  function calcSosCarretas(casos, intervalos, iniMes) {
+    const sos = casos.filter((c) => c.dep === "SOS_EXTERNO");
+    if (!sos.length) return null;
+    const ehCarreta = (c) => c.tipoVeiculo === "REBOQUE";
+    const porPeriodo = {};
+    for (const p of intervalos) {
+      const noP = sos.filter((c) => c.abertura >= p.ini && c.abertura < p.fim);
+      const total = noP.length;
+      const carretas = noP.filter(ehCarreta).length;
+      const pct = total ? r2(100 * carretas / total) : null;
+      let var_pp = null;
+      if (p.ant) {
+        const noAnt = sos.filter((c) => c.abertura >= p.ant.ini && c.abertura < p.ant.fim);
+        const pctAnt = noAnt.length ? 100 * noAnt.filter(ehCarreta).length / noAnt.length : null;
+        if (pct != null && pctAnt != null) var_pp = r2(pct - pctAnt);
+      }
+      porPeriodo[p.id] = { total, carretas, pct, var_pp };
+    }
+    const primeiro = inicioMes(Math.max(inicioMes(sos.reduce((m, c) => Math.min(m, c.abertura), Infinity)), somaMeses(iniMes, -11)));
+    const meses = [];
+    for (let m = primeiro; m <= iniMes; m = somaMeses(m, 1)) {
+      const fimM = somaMeses(m, 1);
+      const noM = sos.filter((c) => c.abertura >= m && c.abertura < fimM);
+      const total = noM.length;
+      const carretas = noM.filter(ehCarreta).length;
+      meses.push({ mes: fAM(m), total, carretas, pct: total ? r2(100 * carretas / total) : null, atual: m === iniMes });
+    }
+    return { carlao: { porPeriodo, meses } };
+  }
+
+  function construirPortal(casos, periodos, iniMes) {
+    if (!casos || !casos.length) return null;
+    const slaMs = SLA_ACEITE_MIN * 60000;
+    const intervalos = periodos.map((p, i) => {
+      const ant = p.id === "mes"
+        ? { ini: inicioMes(iniMes - DIA), fim: inicioMes(iniMes - DIA) + (p.fim - p.ini) }
+        : i > 0 ? { ini: periodos[i - 1].ini, fim: periodos[i - 1].fim } : null;
+      return { id: p.id, ini: p.ini, fim: p.fim, ant };
+    });
+
+    const porArea = {};
+    const todosAreas = new Set(Object.values(DEP_AREA));
+    todosAreas.add("jose_marcos");
+    for (const a of todosAreas) porArea[a] = [];
+    for (const c of casos) {
+      const a = DEP_AREA[c.dep];
+      if (a) porArea[a].push(c);
+      porArea.jose_marcos.push(c);
+    }
+
+    const aceite = {};
+    const departamentos = {};
+    const mttr = {};
+
+    function calcAceite(lista, intv) {
+      const out = {};
+      for (const p of intv) {
+        const noP = lista.filter((c) => c.abertura >= p.ini && c.abertura < p.fim && c.aceiteMs !== null);
+        const n = noP.length;
+        const tempos = noP.map((c) => c.aceiteMs);
+        const mediaMs = n ? Math.round(tempos.reduce((s, t) => s + t, 0) / n) : null;
+        const dentro = noP.filter((c) => c.aceiteMs < slaMs).length;
+        let antMediaMs = null, varPct = null;
+        if (p.ant) {
+          const noAnt = lista.filter((c) => c.abertura >= p.ant.ini && c.abertura < p.ant.fim && c.aceiteMs !== null);
+          antMediaMs = noAnt.length ? Math.round(noAnt.map((c) => c.aceiteMs).reduce((s, t) => s + t, 0) / noAnt.length) : null;
+          if (mediaMs != null && antMediaMs != null && antMediaMs > 0) varPct = r2(100 * (mediaMs - antMediaMs) / antMediaMs);
+        }
+        out[p.id] = { mediaMs, n, nAceitos: n, dentro, pctDentro: n ? r2(100 * dentro / n) : null, antMediaMs, var: varPct };
+      }
+      return out;
+    }
+
+    function calcMttr(lista, intv) {
+      const out = {};
+      for (const p of intv) {
+        const noP = lista.filter((c) => c.fechada !== null && c.fechada >= p.ini && c.fechada < p.fim
+          && c.duracaoMs !== null && c.situacao === "ENCERRADA");
+        const n = noP.length;
+        const tempos = noP.map((c) => c.duracaoMs).sort((a, b2) => a - b2);
+        const mediaMs = n ? Math.round(tempos.reduce((s, t) => s + t, 0) / n) : null;
+        const meio = Math.floor(n / 2);
+        const medianaMs = n ? (n % 2 ? tempos[meio] : Math.round((tempos[meio - 1] + tempos[meio]) / 2)) : null;
+        const horas = tempos.map((t) => t / 3600000);
+        const faixas = FAIXAS.map(([rot, a2, b2]) => ({ rot, n: horas.filter((v) => v >= a2 && v < b2).length }));
+        let antMediaMs = null, varPct = null;
+        if (p.ant) {
+          const noAnt = lista.filter((c) => c.fechada !== null && c.fechada >= p.ant.ini && c.fechada < p.ant.fim
+            && c.duracaoMs !== null && c.situacao === "ENCERRADA");
+          antMediaMs = noAnt.length ? Math.round(noAnt.map((c) => c.duracaoMs).reduce((s, t) => s + t, 0) / noAnt.length) : null;
+          if (mediaMs != null && antMediaMs != null && antMediaMs > 0) varPct = r2(100 * (mediaMs - antMediaMs) / antMediaMs);
+        }
+        out[p.id] = { mediaMs, medianaMs, n, faixas, antMediaMs, var: varPct };
+      }
+      return out;
+    }
+
+    for (const [a, lista] of Object.entries(porArea)) {
+      if (a === "tiago") continue;
+      const temAceite = lista.some((c) => c.aceiteMs !== null);
+      if (temAceite) aceite[a] = calcAceite(lista, intervalos);
+      if (AREAS_MTTR.has(a)) mttr[a] = calcMttr(lista, intervalos);
+    }
+
+    for (const [dep, a] of Object.entries(DEP_AREA)) {
+      if (!departamentos[a]) departamentos[a] = DEP_ROTULO[dep] || dep;
+      else if (!departamentos[a].includes(DEP_ROTULO[dep])) departamentos[a] += " + " + (DEP_ROTULO[dep] || dep);
+    }
+
+    const sosCarretas = calcSosCarretas(casos, intervalos, iniMes);
+
+    return { aceite, mttr, departamentos, sosCarretas, slaMin: SLA_ACEITE_MIN, embutido: false };
+  }
+
   /**
    * O cálculo inteiro (main() do Python).
    * @param {Object} b  { o706: [{nome, mtime, linhas}], b141: {nome, linhas}|null, caixinha: [...], carlos: {nome, abas}|null,
-   *                      abastecimentos: [...], perifericos: {nome, linhas}|null, cameras: [...], camerasHist: [...], agora: Date }
+   *                      abastecimentos: [...], perifericos: {nome, linhas}|null, cameras: [...], camerasHist: [...],
+   *                      historico: {nome, linhas}|null, agora: Date }
    */
   function calcular(b) {
     const o0 = ler706(b.o706, b.oficina);
@@ -553,7 +725,7 @@
     const temMesAnt = o0.some((x) => x.abertura !== null && x.abertura < iniMes) && o0.some((x) => x.abertura !== null && x.abertura >= iniAnt);
     const fimAntMesmo = iniAnt + (ultimoDia + DIA - iniMes);
     const oTodas = custoPorOs(o0, n);
-    const o = oTodas.filter((x) => !SETORES_FORA_TUDO.has(norm(x.setor)));
+    const o = oTodas.filter((x) => SETORES_BI.has(norm(x.setor)));
     o.forEach((x) => { x.cat = categoria(x.Classificacao); });
     const doMes = (x) => x.abertura !== null && x.abertura >= iniMes;
     const anterior = (p, i) => (p.id === "mes" ? (temMesAnt ? [iniAnt, fimAntMesmo] : null) : i > 0 ? [periodos[i - 1].ini, periodos[i - 1].fim] : null);
@@ -576,7 +748,7 @@
 
     // ---- Tiago: custo de manutenção e Caixinha ----
     const t = {};
-    const baseCusto = (x) => doMes(x) && !SETORES_FORA_CUSTO.has(x.setor);
+    const baseCusto = (x) => doMes(x);
     const cxEm = (i0, i1) => cx.filter((y) => y.criado !== null && y.criado >= i0 && y.criado < i1);
     const somaV = (l) => soma(l, (y) => y.valor);
     const somaC = (l) => soma(l, (y) => y.custo);
@@ -685,13 +857,34 @@
     rv.out = { reparo: temMesAnt ? tempoReparo(o, mOf, iniAnt, iniMes).media : null };
     rv.tend = tend.map((w) => { const tr2 = tempoReparo(o, mOf, w.ini, w.fim);
       return { ...tendRot(w), reparo: tr2.media, n: tr2.n, ...atendPorColaborador(o, mOf, w.ini, w.fim) }; });
-    const porMecanico = (i0, i1) => new Map(contar(o.filter((x) => mOf(x) && !x.cancelada && x.enc !== null && x.enc >= i0 && x.enc < i1 && x.mec !== null).map((x) => x.mec)));
-    rv.mecs = {};
+    // Classifica cada colaborador como eletricista ou mecânico pelo histórico completo dos serviços
+    const PALAVRAS_ELET = ["eletric", "bateria", "lampada", "partida", "alternador", "tomada", "sirene", "cabo de for", "carga e anali", "transferencia de carga", "cabo de forca", "cabo de fraca"];
+    const normServ = s => String(s).normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    const ehServEletrico = s => PALAVRAS_ELET.some(k => normServ(s).includes(k));
+    const colabTipo = new Map();
+    {
+      const totais = new Map();
+      for (const x of o) {
+        if (x.setor !== SETOR.oficina || !x.mec || x.cancelada) continue;
+        if (!totais.has(x.mec)) totais.set(x.mec, { total: 0, elet: 0 });
+        const t = totais.get(x.mec);
+        t.total++;
+        if (ehServEletrico(x.servico || "")) t.elet++;
+      }
+      for (const [nome, t] of totais)
+        colabTipo.set(nome, t.total > 0 && t.elet / t.total >= 0.35 ? "eletricista" : "mecanico");
+    }
+    const porMecanico = (i0, i1, tipo) => new Map(contar(o.filter((x) => mOf(x) && !x.cancelada && x.enc !== null && x.enc >= i0 && x.enc < i1 && x.mec !== null && (!tipo || colabTipo.get(x.mec) === tipo)).map((x) => x.mec)));
+    rv.mecs = {}; rv.mecs_elet = {}; rv.mecs_mec = {};
     periodos.forEach((p, i) => {
-      const at = porMecanico(p.ini, p.fim);
+      const at = porMecanico(p.ini, p.fim), atEl = porMecanico(p.ini, p.fim, "eletricista"), atMec = porMecanico(p.ini, p.fim, "mecanico");
       const a = p.id !== "mes" ? anterior(p, i) : null;
-      const an = a ? porMecanico(a[0], a[1]) : null;
-      rv.mecs[p.id] = [...at.entries()].map(([k, v]) => ({ rot: nomeMecanico(k), n: v, ant: an ? (an.get(k) || 0) : null }));
+      const an = a ? porMecanico(a[0], a[1]) : null, anEl = a ? porMecanico(a[0], a[1], "eletricista") : null, anMec = a ? porMecanico(a[0], a[1], "mecanico") : null;
+      const dias = r2((p.fim - p.ini) / 86400000);
+      const toRow = (map, ant) => ([k, v]) => ({ rot: nomeMecanico(k), n: v, ant: ant ? (ant.get(k) || 0) : null, dias });
+      rv.mecs[p.id]     = [...at.entries()].map(toRow(at, an));
+      rv.mecs_elet[p.id] = [...atEl.entries()].map(toRow(atEl, anEl));
+      rv.mecs_mec[p.id]  = [...atMec.entries()].map(toRow(atMec, anMec));
     });
     areas.ruberval = rv;
 
@@ -749,14 +942,18 @@
 
     const agora = b.agora instanceof Date ? b.agora : new Date();
     const nomes = (l) => porData(l || []).map((a) => a.nome);            // do mais antigo ao mais novo, como o Python
+    const casosPortal = lerHistorico(b.historico);
+    const portal = construirPortal(casosPortal, periodos, iniMes);
     return {
       mes: `${cap(MESES[mesN(iniMes) - 1])} ${ano(iniMes)}`,
       mes_ant: temMesAnt ? MESES[mesN(iniAnt) - 1] : null,
       ate: fDMA(ultimoDia), ini_iso: fISO(iniMes), fim_iso: fISO(ultimoDia),
       gerado: `${p2(agora.getDate())}/${p2(agora.getMonth() + 1)}/${agora.getFullYear()} ${p2(agora.getHours())}:${p2(agora.getMinutes())}`,
+      portal,
       fontes: { "706": nomes(b.o706), oficina: b.oficina ? b.oficina.nome : null, "141": b.b141 ? b.b141.nome : null, caixinha: nomes(b.caixinha).reverse().join(" + ") || null,
         carlos: b.carlos ? b.carlos.nome : null, perifericos: b.perifericos ? b.perifericos.nome : null,
-        cameras: nomes(b.cameras).join(", ") || null, abastecimentos: nomes(b.abastecimentos).reverse().join(" + ") || null },
+        cameras: nomes(b.cameras).join(", ") || null, abastecimentos: nomes(b.abastecimentos).reverse().join(" + ") || null,
+        historico: b.historico ? b.historico.nome : null },
       periodos: periodos.map((p) => ({ id: p.id, rotulo: p.rotulo, faixa: p.faixa, d1: diaN(p.ini), d2: diaN(Math.min(p.fim - DIA, ultimoDia)) })),
       areas,
       metas: { aceite: { dilton: META_ACEITE_SOS } },
@@ -780,6 +977,7 @@
     { id: "abastecimentos", rotulo: "Relatório de Abastecimentos (km)", re: /bastecimento/i, varios: true, exemplo: "Relatório de Abastecimentos.xlsx" },
     { id: "perifericos", rotulo: "Custo Periféricos (Mirella)", re: /^custo perif/i, exemplo: "Custo Periféricos.xlsx" },
     { id: "cameras", rotulo: "Câmeras com problemas (Mirella)", re: /^cameras com problema/i, varios: true, exemplo: "CAMERAS COM PROBLEMAS.xlsx" },
+    { id: "historico", rotulo: "Histórico do Portal (aceite e MTTR)", re: /^disponibilidade_ocorrencias/i, exemplo: "Disponibilidade_Ocorrencias.xlsx" },
   ];
   /**
    * Só as colunas que o cálculo usa de cada base grande, na mesma posição de cabeçalho. É o que o navegador guarda
@@ -788,10 +986,11 @@
    */
   const COLUNAS = {
     o706: ["OS", "Data/Hora Entrada", "Data Encerramento", "Setor OS", "Situação Item", "Classificacao", "Total", "Placa",
-      "Marca", "Modelo", "Tipo Veiculo", "Conjunto", "Funcionário Cadastro"],
+      "Marca", "Modelo", "Tipo Veiculo", "Conjunto", "Funcionário Cadastro", "Servicos Solicitados", "Filial OS"],
     b141: ["FORNECEDOR", "Nº DOCTO.", "SERIE", "QTD", "VL UNIT", "VR. NOTA", "OS"],
     caixinha: ["ID", "Criado", "Status", "Classificação", "Finalidade", "Valor", "Gestor", "Solicitante"],
     abastecimentos: ["Cod Abastecimento", "Placa", "Data", "Diferença Km"],
+    historico: ["Departamento", "TipoVeiculo", "TempoAteAceite", "Duracao", "CasoAbertoEm", "FechadaEm", "Situacao"],
   };
   COLUNAS.oficina = COLUNAS.o706;
   function reduzir(baseId, abas) {
@@ -817,7 +1016,7 @@
   // Versão das REGRAS deste arquivo. O cálculo guardado no SharePoint só vale com a mesma versão: mudou uma
   // regra (ou o formato do D), suba este número para todos recalcularem. Versão nova do portal sem mudança
   // aqui NÃO obriga a recalcular (quem abrisse primeiro esperaria a leitura das bases).
-  const VERSAO = "2026-11-26.1";   // OS em aberto inclui Locação · Mirella câmeras por operação 1ª · Ruberval sem faixas · rola max-height
+  const VERSAO = "2026-12-01.2";   // leitura do Histórico do Portal (aceite + MTTR por departamento)
 
   const API = { VERSAO, calcular, baseDoArquivo, reduzir, mesDoNome, BASES, r2, montarPeriodos, feriados, nomeClassificacao, nomeMecanico, nomeSetor, data,
     CONFIG: { META_ACEITE_SOS, PROJETOS_PCM, CAIXINHA_DESDE, APROVADORES_CAIXINHA } };
