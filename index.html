@@ -1323,7 +1323,7 @@ const TELAS = {
       c.append(wrap);
     };
     /* Projetos do PCM (17/11, Tiago): tabela simples, não depende do período. Prazo vencido em vermelho. */
-    const projetos = D.projetos || [];
+    const projetos = (PAINEL_CALCULO.CONFIG.PROJETOS_PCM || []).map(p => ({ ...p, status: p.status || (p.prazo ? "Em desenvolvimento" : "") }));
     const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
     const prazoTxt = p => {
       if (!p) return "—";
