@@ -1033,7 +1033,7 @@ const TELAS = {
     const t = a.reparo[pid], v = a.apc[pid];
     const mt = PORTAL && PORTAL.mttr && PORTAL.mttr.ruberval ? PORTAL.mttr.ruberval[pid] || null : null;
     const hM = mt && mt.mediaMs != null ? mt.mediaMs / 36e5 : null;
-    return {
+    return { linhas: 2,
       resumo: [
         { visoes: { id: "ruberval-mttr", opcoes: [
           { nome: "o cálculo pela O.S", rot: "MTTR", extra: "pela O.S · ▼ menor é melhor", v: t.media, fmt: fmtHoras(t.media),
@@ -1509,7 +1509,7 @@ function comPortal(areaId, pid, tela) {
   const si = PORTAL.sinistros && PORTAL.sinistros[areaId];
   const di = PORTAL.disponibilidade && PORTAL.disponibilidade[areaId];
   if (!ac && !vg && !pa && !si && !di) return tela;
-  const secoes = (tela.secoes || [{ resumo: tela.resumo, blocos: tela.blocos }]).slice();
+  const secoes = (tela.secoes || [{ resumo: tela.resumo, blocos: tela.blocos, linhas: tela.linhas, cols: tela.cols }]).slice();
   if (ac) {
     const a = pid === "custom" ? null : ac[pid];
     const dep = PORTAL.departamentos && PORTAL.departamentos[areaId];
@@ -1787,7 +1787,7 @@ function render(anima = true) {
   cab.append(h1);
 
   /* Cada seção ocupa a altura da tela; da segunda em diante, anima quando entra na tela ao rolar */
-  const secoes = tela.secoes || [{ resumo: tela.resumo, blocos: tela.blocos }];
+  const secoes = tela.secoes || [{ resumo: tela.resumo, blocos: tela.blocos, linhas: tela.linhas, cols: tela.cols }];
   if (observador) observador.disconnect();
   observador = new IntersectionObserver(es => es.forEach(e => {
     if (e.isIntersecting) { observador.unobserve(e.target); e.target._inicia(); }
