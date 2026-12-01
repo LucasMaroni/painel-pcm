@@ -1051,62 +1051,52 @@ const TELAS = {
         { rot: "Atendimentos", v: v.atend, fmt: inteiro, cor: "var(--o2)",
           sub: v.sem ? [el("b", null, inteiro(v.sem)), " O.S encerradas sem colaborador no 706 (fora da conta)"] : "O.S encerradas no período" },
       ],
-      blocos: [
+      blocos: (() => {
+        // Estado compartilhado: o gráfico diário atualiza os blocos de Eletricistas/Mecânicos
+        let atualizaElet = null, atualizaMec = null;
+        const renderBarras = (b, lista, cor) => {
+          b.innerHTML = "";
+          if (!lista.length) { b.append(el("p", "bloco__nota", "Nenhum atendimento no período.")); return; }
+          b.classList.add("rola");
+          barras(b, lista.map(m => {
+            const med = m.dias ? nf1.format(m.n / m.dias) : null;
+            return { rot: m.rot, txt: inteiro(m.n), sub: med ? med + "/dia" : "atend.", partes: [{ v: m.n, cor }],
+              dica: [inteiro(m.n) + (m.n === 1 ? " atendimento" : " atendimentos")]
+                .concat(med ? ["média " + med + " atend./dia"] : [])
+                .concat(m.ant == null ? [] : [rotAnterior(pid) + ": " + inteiro(m.ant) + " (" + (m.n - m.ant >= 0 ? "+" : "") + inteiro(m.n - m.ant) + ")"]) };
+          }));
+        };
+        return [
         ["Eletricistas", null, b => {
-          const lista = a.mecs_elet[pid] || [];
-          if (!lista.length) { b.append(el("p", "bloco__nota", "Nenhum atendimento de eletricista no período.")); return; }
-          b.classList.add("rola");
-          barras(b, lista.map(m => {
-            const med = m.dias ? nf1.format(m.n / m.dias) : null;
-            return { rot: m.rot, txt: inteiro(m.n), sub: med ? med + "/dia" : "atend.", partes: [{ v: m.n, cor: "var(--g1)" }],
-              dica: [inteiro(m.n) + (m.n === 1 ? " atendimento" : " atendimentos")]
-                .concat(med ? ["média " + med + " atend./dia"] : [])
-                .concat(m.ant == null ? [] : [rotAnterior(pid) + ": " + inteiro(m.ant) + " (" + (m.n - m.ant >= 0 ? "+" : "") + inteiro(m.n - m.ant) + ")"]) };
-          }));
-        }, "Atendimento = O.S da Oficina Interna encerrada no período, sem as canceladas."],
+          renderBarras(b, a.mecs_elet[pid] || [], "var(--g1)");
+          atualizaElet = (lista) => renderBarras(b, lista, "var(--g1)");
+        }],
         ["Mecânicos", null, b => {
-          const lista = a.mecs_mec[pid] || [];
-          if (!lista.length) { b.append(el("p", "bloco__nota", "Nenhum atendimento de mecânico no período.")); return; }
-          b.classList.add("rola");
-          barras(b, lista.map(m => {
-            const med = m.dias ? nf1.format(m.n / m.dias) : null;
-            return { rot: m.rot, txt: inteiro(m.n), sub: med ? med + "/dia" : "atend.", partes: [{ v: m.n, cor: "var(--o1)" }],
-              dica: [inteiro(m.n) + (m.n === 1 ? " atendimento" : " atendimentos")]
-                .concat(med ? ["média " + med + " atend./dia"] : [])
-                .concat(m.ant == null ? [] : [rotAnterior(pid) + ": " + inteiro(m.ant) + " (" + (m.n - m.ant >= 0 ? "+" : "") + inteiro(m.n - m.ant) + ")"]) };
-          }));
-        }, "Atendimento = O.S da Oficina Interna encerrada no período, sem as canceladas."],
+          renderBarras(b, a.mecs_mec[pid] || [], "var(--o1)");
+          atualizaMec = (lista) => renderBarras(b, lista, "var(--o1)");
+        }],
         ["Atendimentos por dia", null, b => {
           const dias = (a.dias_rv || {})[pid] || [];
           const desistTotal = (a.desist || {})[pid] || 0;
           if (!dias.length) { b.append(el("p", "bloco__nota", "Sem dados diários.")); return; }
-          const padrao = [...dias].map((d, i) => ({d, i})).reverse().find(x => x.d.total > 0);
           // Legenda + botão "Ver todos"
           const cabLeg = el("div", ""); cabLeg.style.cssText = "display:flex;align-items:center;justify-content:space-between;margin-bottom:4px";
-          cabLeg.append(legenda([["Atendimentos", "var(--g1)"], ["Desistências", "var(--ruim)"]]));
+          cabLeg.append(legenda([["Atendimentos", "var(--o1)"], ["Desistências", "var(--ruim)"]]));
           const btnTodos = el("button", "");
           btnTodos.textContent = "Ver todos";
           btnTodos.style.cssText = "font-size:.72rem;color:var(--tinta-3);background:none;border:none;cursor:pointer;padding:0;text-decoration:underline";
           cabLeg.append(btnTodos);
           b.append(cabLeg);
-          // Gráfico de colunas direto em b (como Tiago)
           colunas(b, dias.map(d => ({
-            rot: d.d, atual: padrao ? d.ts === padrao.d.ts : false,
-            txt: d.total ? inteiro(d.total) : (d.desist ? "" : ""),
-            partes: [{ v: d.total, cor: "var(--g1)" }, { v: d.desist, cor: "var(--ruim)" }],
+            rot: d.d, txt: d.total ? inteiro(d.total) : (d.desist ? "" : ""),
+            partes: [{ v: d.total, cor: "var(--o1)" }, { v: d.desist, cor: "var(--ruim)" }],
             dica: [inteiro(d.total) + " atend." + (d.desist ? " · " + inteiro(d.desist) + " desistência(s)" : "")],
           })), { densa: true });
-          // Separador + painel de detalhe
-          const sep = el("hr", ""); sep.style.cssText = "border:none;border-top:1px solid var(--hairline);margin:10px 0 6px";
-          b.append(sep);
           if (desistTotal) {
-            const nota = el("p", "bloco__nota"); nota.style.cssText = "margin:0 0 8px;font-size:.8rem";
-            nota.textContent = inteiro(desistTotal) + " desistência(s) no período (não contam nos atendimentos)";
+            const nota = el("p", "bloco__nota"); nota.style.cssText = "margin:4px 0 0;font-size:.74rem";
+            nota.textContent = inteiro(desistTotal) + " desistência(s) no período";
             b.append(nota);
           }
-          const detalheArea = el("div", "");
-          b.append(detalheArea);
-          // Helpers para seleção de coluna
           const colEls = [...b.querySelectorAll(".coluna")];
           const rotEls = [...b.querySelectorAll(".colunas__rots span")];
           const selecionar = (idx) => {
@@ -1116,27 +1106,21 @@ const TELAS = {
           const limparSelecao = () => {
             colEls.forEach(c => delete c.dataset.apagada);
             rotEls.forEach(s => delete s.dataset.atual);
-            detalheArea.innerHTML = "";
-          };
-          const mostrarDia = (slot, idx) => {
-            detalheArea.innerHTML = "";
-            selecionar(idx);
-            const tit = el("p", "bloco__nota"); tit.style.cssText = "margin:0 0 8px;font-size:.82rem;font-weight:600;color:var(--tinta-2)";
-            tit.textContent = slot.d + " — " + inteiro(slot.total) + " atend." + (slot.desist ? " · " + inteiro(slot.desist) + " desistência(s)" : "");
-            detalheArea.append(tit);
-            const todos = [...slot.mecs_elet.map(m => ({...m, cor:"var(--g1)"})), ...slot.mecs_mec.map(m => ({...m, cor:"var(--o1)"}))].sort((a, b) => b.n - a.n);
-            if (!todos.length) detalheArea.append(el("p", "bloco__nota", "Nenhum colaborador identificado neste dia."));
-            else barras(detalheArea, todos.map(m => ({ rot: m.rot, txt: inteiro(m.n), sub: "atend.", partes: [{ v: m.n, cor: m.cor }], dica: [inteiro(m.n) + " atendimento(s)"] })));
+            if (atualizaElet) atualizaElet(a.mecs_elet[pid] || []);
+            if (atualizaMec) atualizaMec(a.mecs_mec[pid] || []);
           };
           colEls.forEach((col, i) => {
             col.style.cursor = "pointer";
-            col.addEventListener("click", () => mostrarDia(dias[i], i));
+            col.addEventListener("click", () => {
+              selecionar(i);
+              const slot = dias[i];
+              if (atualizaElet) atualizaElet(slot.mecs_elet || []);
+              if (atualizaMec) atualizaMec(slot.mecs_mec || []);
+            });
           });
           btnTodos.addEventListener("click", limparSelecao);
-          // Mostra dia padrão
-          if (padrao) mostrarDia(padrao.d, padrao.i);
         }, null, { larga: true }],
-      ],
+      ]; })(),
     };
   },
   /* José Marcos (documento oficial, 17/11). Item 3, O.S em aberto: geral, as que DEVERIAM ESTAR FECHADAS (serviço
