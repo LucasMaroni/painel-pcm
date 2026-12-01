@@ -200,6 +200,7 @@
       const mecTxt = vazio(x["Funcionário Cadastro"]) ? "NAN" : String(x["Funcionário Cadastro"]).split(/\s+/).filter(Boolean).join(" ").toUpperCase();
       return {
         OS: num(x.OS), abertura, enc, setor: str(x["Setor OS"]).trim(), cancelada: x["Situação Item"] === "Cancelado",
+        desistencia: str(x.Conjunto).trim().toUpperCase() === "DESISTÊNCIA",
         semirreboque: !MARCAS_CAMINHAO.has(marca) && (x["Tipo Veiculo"] === "CARRETA" || /\bSR|SEMI|REBOQUE/.test(modelo)),
         horas: abertura !== null && enc !== null ? (enc - abertura) / 3600000 : null,
         mec: ["", "NAN", "NONE"].includes(mecTxt) ? null : mecTxt,
@@ -524,7 +525,9 @@
           n: x.length, cri: x.filter((y) => y["STATUS ATUAL"] === "CRÍTICO").length, atr: x.filter((y) => y["STATUS ATUAL"] === "EM ATRASO").length,
           ant: x.filter((y) => y["STATUS ATUAL"] === "ANTECIPAÇÃO").length, ag: x.filter((y) => vencida(y) && agendada(y)).length }]; })),
         ops: { todas: porOperacao(pend), ...Object.fromEntries(TIPOS_CARLOS.map((t) => [t, porOperacao(pend.filter((x) => x.tipo === t))])) } },
-      venc: { n: venc.length, agendadas: venc.filter(agendada).length, situacao: contar(venc.map((x) => rotSit(x.situacao))).map(([rot, n]) => ({ rot, n })) },
+      venc: { n: venc.length, agendadas: venc.filter(agendada).length, situacao: contar(venc.map((x) => rotSit(x.situacao))).map(([rot, n]) => ({ rot, n })),
+        por_tipo: Object.fromEntries(TIPOS_CARLOS.map((t) => { const v = venc.filter((x) => x.tipo === t);
+          return [t, { n: v.length, ag: v.filter(agendada).length, situacao: contar(v.map((x) => rotSit(x.situacao))).map(([rot, n]) => ({ rot, n })) }]; })) },
     };
     const real = cc["Realizados"], canc = cc["Cancelados"];
     const em = (l, p) => l.filter((x) => x.entrada !== null && x.entrada >= p.ini && x.entrada < p.fim);
@@ -880,17 +883,36 @@
       for (const [nome, t] of totais)
         colabTipo.set(nome, t.total > 0 && t.elet / t.total >= 0.35 ? "eletricista" : "mecanico");
     }
-    const porMecanico = (i0, i1, tipo) => new Map(contar(o.filter((x) => mOf(x) && !x.cancelada && x.enc !== null && x.enc >= i0 && x.enc < i1 && x.mec !== null && (!tipo || colabTipo.get(x.mec) === tipo)).map((x) => x.mec)));
-    rv.mecs = {}; rv.mecs_elet = {}; rv.mecs_mec = {};
+    // Desistências: Conjunto === "DESISTÊNCIA" ficam fora da conta de atendimentos
+    const ehDesist = x => x.desistencia === true;
+    const porMecanico = (i0, i1, tipo) => new Map(contar(o.filter((x) => mOf(x) && !x.cancelada && !ehDesist(x) && x.enc !== null && x.enc >= i0 && x.enc < i1 && x.mec !== null && (!tipo || colabTipo.get(x.mec) === tipo)).map((x) => x.mec)));
+    rv.mecs = {}; rv.mecs_elet = {}; rv.mecs_mec = {}; rv.desist = {}; rv.dias_rv = {};
     periodos.forEach((p, i) => {
       const at = porMecanico(p.ini, p.fim), atEl = porMecanico(p.ini, p.fim, "eletricista"), atMec = porMecanico(p.ini, p.fim, "mecanico");
       const a = p.id !== "mes" ? anterior(p, i) : null;
       const an = a ? porMecanico(a[0], a[1]) : null, anEl = a ? porMecanico(a[0], a[1], "eletricista") : null, anMec = a ? porMecanico(a[0], a[1], "mecanico") : null;
       const dias = r2((p.fim - p.ini) / 86400000);
       const toRow = (map, ant) => ([k, v]) => ({ rot: nomeMecanico(k), n: v, ant: ant ? (ant.get(k) || 0) : null, dias });
-      rv.mecs[p.id]     = [...at.entries()].map(toRow(at, an));
+      rv.mecs[p.id]      = [...at.entries()].map(toRow(at, an));
       rv.mecs_elet[p.id] = [...atEl.entries()].map(toRow(atEl, anEl));
       rv.mecs_mec[p.id]  = [...atMec.entries()].map(toRow(atMec, anMec));
+      // Desistências no período
+      rv.desist[p.id] = o.filter(x => mOf(x) && !x.cancelada && ehDesist(x) && x.enc !== null && x.enc >= p.ini && x.enc < p.fim).length;
+      // Dados diários: um slot por dia do período
+      const diaSlots = [];
+      for (let d = p.ini; d < p.fim; d += DIA) {
+        const fim2 = d + DIA;
+        const osNoDia = o.filter(x => mOf(x) && !x.cancelada && x.enc !== null && x.enc >= d && x.enc < fim2);
+        const normais = osNoDia.filter(x => !ehDesist(x));
+        const desistD = osNoDia.filter(x => ehDesist(x)).length;
+        const mecMap = new Map(contar(normais.filter(x => x.mec !== null).map(x => x.mec)));
+        const eletMap = new Map(contar(normais.filter(x => x.mec !== null && colabTipo.get(x.mec) === "eletricista").map(x => x.mec)));
+        const mecMMap = new Map(contar(normais.filter(x => x.mec !== null && colabTipo.get(x.mec) === "mecanico").map(x => x.mec)));
+        diaSlots.push({ d: fDM(d), ts: d, total: normais.length, desist: desistD,
+          mecs_elet: [...eletMap.entries()].map(([k, v]) => ({ rot: nomeMecanico(k), n: v })),
+          mecs_mec:  [...mecMMap.entries()].map(([k, v]) => ({ rot: nomeMecanico(k), n: v })) });
+      }
+      rv.dias_rv[p.id] = diaSlots;
     });
     areas.ruberval = rv;
 
