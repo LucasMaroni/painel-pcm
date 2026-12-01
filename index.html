@@ -228,7 +228,7 @@ body {
 .semfonte span { font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--tinta-3); }
 .barra { display: grid; grid-template-columns: minmax(6rem, 38%) minmax(0, 1fr) auto; align-items: center; gap: 10px; border-radius: 6px; padding: 2px 4px; margin: 0 -4px; }
 .barra:hover { background: var(--sutil); }
-.barra__rot { font-size: .84rem; color: var(--tinta-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barra__rot { font-size: .84rem; color: var(--tinta-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: uppercase; }
 .barra__trilho { height: 14px; display: flex; gap: 2px; }
 .barra__fatia { height: 100%; width: 0; background: var(--c); transition: width 1s var(--ease); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .barra__fatia span { font-size: .6rem; font-weight: 800; color: #16171a; white-space: nowrap; }
@@ -1033,7 +1033,7 @@ const TELAS = {
     const t = a.reparo[pid], v = a.apc[pid];
     const mt = PORTAL && PORTAL.mttr && PORTAL.mttr.ruberval ? PORTAL.mttr.ruberval[pid] || null : null;
     const hM = mt && mt.mediaMs != null ? mt.mediaMs / 36e5 : null;
-    return { linhas: 2,
+    return { linhas: 2, cols: 2,
       resumo: [
         { visoes: { id: "ruberval-mttr", opcoes: [
           { nome: "o cálculo pela O.S", rot: "MTTR", extra: "pela O.S · ▼ menor é melhor", v: t.media, fmt: fmtHoras(t.media),
