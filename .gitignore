@@ -1,0 +1,13 @@
+# Dados e modelos (Excel)
+modelos/
+dados.json
+*.xls
+*.xlsx
+*.xlsm
+
+# Temporários do Excel
+~$*
+
+# Sistema
+Thumbs.db
+.DS_Store
