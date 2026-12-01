@@ -578,6 +578,7 @@
     const iAceite = cab.indexOf("TempoAteAceite");
     const iDur = cab.indexOf("Duracao");
     const iDurDep = cab.indexOf("DuracaoNoDepartamento");
+    const iPlaca = cab.indexOf("Placa");
     const iAberta = cab.indexOf("CasoAbertoEm");
     const iFechada = cab.indexOf("FechadaEm");
     const iSit = cab.indexOf("Situacao");
@@ -596,6 +597,7 @@
         aceiteMs: iAceite >= 0 ? parseDHM(String(l[iAceite] ?? "")) : null,
         duracaoMs: iDur >= 0 ? parseDHM(String(l[iDur] ?? "")) : null,
         duracaoDepMs: iDurDep >= 0 ? parseDHM(String(l[iDurDep] ?? "")) : null,
+        placa: iPlaca >= 0 ? String(l[iPlaca] ?? "").trim() : "",
         situacao: iSit >= 0 ? String(l[iSit] ?? "").trim() : "",
         tipoVeiculo: iTipo >= 0 ? String(l[iTipo] ?? "").trim() : "",
       });
@@ -714,7 +716,37 @@
 
     const sosCarretas = calcSosCarretas(casos, intervalos, iniMes);
 
-    return { aceite, mttr, departamentos, sosCarretas, slaMin: SLA_ACEITE_MIN, embutido: false };
+    function calcReincHistorico(lista, ini, fim) {
+      const noP = lista.filter((c) => c.placa && c.abertura >= ini && c.abertura < fim);
+      const encerrados = lista.filter((c) => c.placa && c.situacao === "ENCERRADA" && c.fechada !== null);
+      const JANELA = 30 * 24 * 3600 * 1000;
+      const reincList = [];
+      for (const c of noP) {
+        const limite = c.abertura - JANELA;
+        const ant = encerrados.find((x) => x !== c && x.placa === c.placa
+          && x.fechada >= limite && x.fechada < c.abertura);
+        if (ant) {
+          const dias = Math.floor((c.abertura - ant.fechada) / 86400000);
+          reincList.push({ placa: c.placa, dias });
+        }
+      }
+      const total = noP.length;
+      const pct = total ? r2(100 * reincList.length / total) : null;
+      return { lista: reincList.sort((a, b) => a.dias - b.dias), pct, rep: reincList.length, total };
+    }
+
+    const reinc = {};
+    for (const p of intervalos) {
+      const rc = calcReincHistorico(casos, p.ini, p.fim);
+      if (p.ant) {
+        const ra = calcReincHistorico(casos, p.ant.ini, p.ant.fim);
+        rc.var_pp = rc.pct !== null && ra.pct !== null ? r2(rc.pct - ra.pct) : null;
+      }
+      reinc[p.id] = rc;
+    }
+
+    return { aceite, mttr, departamentos, sosCarretas, slaMin: SLA_ACEITE_MIN, embutido: false,
+      reincidencia: { jose_marcos: reinc } };
   }
 
   // O.S em aberto do Power BI (01/12, José Marcos): Export com colunas DATA, PLACA, DEPARTAMENTO,
@@ -1047,7 +1079,7 @@
     b141: ["FORNECEDOR", "Nº DOCTO.", "SERIE", "QTD", "VL UNIT", "VR. NOTA", "OS"],
     caixinha: ["ID", "Criado", "Status", "Classificação", "Finalidade", "Valor", "Gestor", "Solicitante"],
     abastecimentos: ["Cod Abastecimento", "Placa", "Data", "Diferença Km"],
-    historico: ["Departamento", "TipoVeiculo", "TempoAteAceite", "Duracao", "CasoAbertoEm", "FechadaEm", "Situacao", "DuracaoNoDepartamento"],
+    historico: ["Departamento", "TipoVeiculo", "TempoAteAceite", "Duracao", "CasoAbertoEm", "FechadaEm", "Situacao", "DuracaoNoDepartamento", "Placa"],
   };
   COLUNAS.oficina = COLUNAS.o706;
   function reduzir(baseId, abas) {
