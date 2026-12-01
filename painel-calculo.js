@@ -579,6 +579,7 @@
     const iDur = cab.indexOf("Duracao");
     const iDurDep = cab.indexOf("DuracaoNoDepartamento");
     const iPlaca = cab.indexOf("Placa");
+    const iOS = cab.indexOf("OrdemServico");
     const iAberta = cab.indexOf("CasoAbertoEm");
     const iFechada = cab.indexOf("FechadaEm");
     const iSit = cab.indexOf("Situacao");
@@ -598,6 +599,7 @@
         duracaoMs: iDur >= 0 ? parseDHM(String(l[iDur] ?? "")) : null,
         duracaoDepMs: iDurDep >= 0 ? parseDHM(String(l[iDurDep] ?? "")) : null,
         placa: iPlaca >= 0 ? String(l[iPlaca] ?? "").trim() : "",
+        os: iOS >= 0 ? String(l[iOS] ?? "").trim() : "",
         situacao: iSit >= 0 ? String(l[iSit] ?? "").trim() : "",
         tipoVeiculo: iTipo >= 0 ? String(l[iTipo] ?? "").trim() : "",
       });
@@ -1031,7 +1033,40 @@
     const agora = b.agora instanceof Date ? b.agora : new Date();
     const nomes = (l) => porData(l || []).map((a) => a.nome);            // do mais antigo ao mais novo, como o Python
     const casosPortal = lerHistorico(b.historico);
-    const portal = construirPortal(casosPortal, periodos, iniMes);
+    const portal = construirPortal(casosPortal, periodos, iniMes) || {};
+
+    if (casosPortal && casosPortal.length) {
+      const osAbertas706 = new Map();
+      for (const x of oTodas) {
+        if (!x.cancelada && x.enc === null && x.OS)
+          osAbertas706.set(String(Math.trunc(x.OS)), { placa: x.Placa, area: nomeSetor(x.setor) });
+      }
+      const comCasoSet = new Set();
+      const deveriamFechar = [];
+      for (const c of casosPortal) {
+        if (!c.os) continue;
+        if (!osAbertas706.has(c.os)) continue;
+        comCasoSet.add(c.os);
+        if (c.situacao === "ENCERRADA" && c.fechada !== null) {
+          const h = (momentoExtracao - c.fechada) / 3600000;
+          if (h >= 4) {
+            const i7 = osAbertas706.get(c.os);
+            deveriamFechar.push({ os: c.os, placa: c.placa || i7.placa, area: c.dep || i7.area, horas: Math.round(h) });
+          }
+        }
+      }
+      deveriamFechar.sort((a, b) => b.horas - a.horas);
+      const porAreaMap = new Map();
+      for (const x of deveriamFechar) porAreaMap.set(x.area, (porAreaMap.get(x.area) || 0) + 1);
+      const osFecharData = {
+        total: deveriamFechar.length, comCaso: comCasoSet.size,
+        lista: deveriamFechar.slice(0, 50),
+        porArea: [...porAreaMap.entries()].sort((a, b) => b[1] - a[1]).map(([rot, n]) => ({ rot, n })),
+      };
+      portal.osFechar = { jose_marcos: {} };
+      for (const p of periodos) portal.osFechar.jose_marcos[p.id] = osFecharData;
+    }
+
     return {
       mes: `${cap(MESES[mesN(iniMes) - 1])} ${ano(iniMes)}`,
       mes_ant: temMesAnt ? MESES[mesN(iniAnt) - 1] : null,
@@ -1079,7 +1114,7 @@
     b141: ["FORNECEDOR", "Nº DOCTO.", "SERIE", "QTD", "VL UNIT", "VR. NOTA", "OS"],
     caixinha: ["ID", "Criado", "Status", "Classificação", "Finalidade", "Valor", "Gestor", "Solicitante"],
     abastecimentos: ["Cod Abastecimento", "Placa", "Data", "Diferença Km"],
-    historico: ["Departamento", "TipoVeiculo", "TempoAteAceite", "Duracao", "CasoAbertoEm", "FechadaEm", "Situacao", "DuracaoNoDepartamento", "Placa"],
+    historico: ["Departamento", "TipoVeiculo", "TempoAteAceite", "Duracao", "CasoAbertoEm", "FechadaEm", "Situacao", "DuracaoNoDepartamento", "Placa", "OrdemServico"],
   };
   COLUNAS.oficina = COLUNAS.o706;
   function reduzir(baseId, abas) {
