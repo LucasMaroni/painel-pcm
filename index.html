@@ -1080,44 +1080,61 @@ const TELAS = {
           const dias = (a.dias_rv || {})[pid] || [];
           const desistTotal = (a.desist || {})[pid] || 0;
           if (!dias.length) { b.append(el("p", "bloco__nota", "Sem dados diários.")); return; }
-          // Legenda
-          b.append(legenda([["Atendimentos", "var(--g1)"], ["Desistências", "var(--ruim)"]]));
-          // Gráfico de colunas (igual ao do Tiago)
-          const divCol = el("div", "");
-          colunas(divCol, dias.map(d => ({
-            rot: d.d, txt: d.total ? inteiro(d.total) : (d.desist ? "" : ""),
+          const padrao = [...dias].map((d, i) => ({d, i})).reverse().find(x => x.d.total > 0);
+          // Legenda + botão "Ver todos"
+          const cabLeg = el("div", ""); cabLeg.style.cssText = "display:flex;align-items:center;justify-content:space-between;margin-bottom:4px";
+          cabLeg.append(legenda([["Atendimentos", "var(--g1)"], ["Desistências", "var(--ruim)"]]));
+          const btnTodos = el("button", "");
+          btnTodos.textContent = "Ver todos";
+          btnTodos.style.cssText = "font-size:.72rem;color:var(--tinta-3);background:none;border:none;cursor:pointer;padding:0;text-decoration:underline";
+          cabLeg.append(btnTodos);
+          b.append(cabLeg);
+          // Gráfico de colunas direto em b (como Tiago)
+          colunas(b, dias.map(d => ({
+            rot: d.d, atual: padrao ? d.ts === padrao.d.ts : false,
+            txt: d.total ? inteiro(d.total) : (d.desist ? "" : ""),
             partes: [{ v: d.total, cor: "var(--g1)" }, { v: d.desist, cor: "var(--ruim)" }],
             dica: [inteiro(d.total) + " atend." + (d.desist ? " · " + inteiro(d.desist) + " desistência(s)" : "")],
           })), { densa: true });
-          b.append(divCol);
           // Separador + painel de detalhe
-          const sep = el("hr", ""); sep.style.cssText = "border:none;border-top:1px solid var(--hairline);margin:10px 0";
+          const sep = el("hr", ""); sep.style.cssText = "border:none;border-top:1px solid var(--hairline);margin:10px 0 6px";
           b.append(sep);
-          const detalheLabel = el("p", "bloco__nota"); detalheLabel.style.cssText = "margin:0 0 8px;font-size:.8rem";
-          detalheLabel.textContent = desistTotal ? inteiro(desistTotal) + " desistência(s) no período · clique em um dia para ver os colaboradores" : "Clique em um dia para ver os colaboradores";
-          b.append(detalheLabel);
-          const detalheArea = el("div", "rola"); detalheArea.style.maxHeight = "260px";
+          if (desistTotal) {
+            const nota = el("p", "bloco__nota"); nota.style.cssText = "margin:0 0 8px;font-size:.8rem";
+            nota.textContent = inteiro(desistTotal) + " desistência(s) no período (não contam nos atendimentos)";
+            b.append(nota);
+          }
+          const detalheArea = el("div", "");
           b.append(detalheArea);
-          const mostrarDia = (slot, cols) => {
+          // Helpers para seleção de coluna
+          const colEls = [...b.querySelectorAll(".coluna")];
+          const rotEls = [...b.querySelectorAll(".colunas__rots span")];
+          const selecionar = (idx) => {
+            colEls.forEach((c, i) => { if (i === idx) delete c.dataset.apagada; else c.dataset.apagada = ""; });
+            rotEls.forEach((s, i) => { if (i === idx) s.dataset.atual = ""; else delete s.dataset.atual; });
+          };
+          const limparSelecao = () => {
+            colEls.forEach(c => delete c.dataset.apagada);
+            rotEls.forEach(s => delete s.dataset.atual);
             detalheArea.innerHTML = "";
+          };
+          const mostrarDia = (slot, idx) => {
+            detalheArea.innerHTML = "";
+            selecionar(idx);
             const tit = el("p", "bloco__nota"); tit.style.cssText = "margin:0 0 8px;font-size:.82rem;font-weight:600;color:var(--tinta-2)";
             tit.textContent = slot.d + " — " + inteiro(slot.total) + " atend." + (slot.desist ? " · " + inteiro(slot.desist) + " desistência(s)" : "");
             detalheArea.append(tit);
             const todos = [...slot.mecs_elet.map(m => ({...m, cor:"var(--g1)"})), ...slot.mecs_mec.map(m => ({...m, cor:"var(--o1)"}))].sort((a, b) => b.n - a.n);
-            if (!todos.length) { detalheArea.append(el("p", "bloco__nota", "Nenhum colaborador identificado neste dia.")); }
+            if (!todos.length) detalheArea.append(el("p", "bloco__nota", "Nenhum colaborador identificado neste dia."));
             else barras(detalheArea, todos.map(m => ({ rot: m.rot, txt: inteiro(m.n), sub: "atend.", partes: [{ v: m.n, cor: m.cor }], dica: [inteiro(m.n) + " atendimento(s)"] })));
-            // Marca coluna selecionada
-            cols.forEach(c => delete c.dataset.atual);
           };
-          // Clique nas colunas
-          const colEls = divCol.querySelectorAll(".coluna");
-          const padrao = [...dias].map((d, i) => ({d, i})).reverse().find(x => x.d.total > 0);
           colEls.forEach((col, i) => {
             col.style.cursor = "pointer";
-            col.addEventListener("click", () => { mostrarDia(dias[i], [...colEls]); col.dataset.atual = ""; });
+            col.addEventListener("click", () => mostrarDia(dias[i], i));
           });
-          // Mostra dia padrão (mais recente com dados)
-          if (padrao) { mostrarDia(padrao.d, [...colEls]); colEls[padrao.i] && (colEls[padrao.i].dataset.atual = ""); }
+          btnTodos.addEventListener("click", limparSelecao);
+          // Mostra dia padrão
+          if (padrao) mostrarDia(padrao.d, padrao.i);
         }, null, { larga: true }],
       ],
     };
@@ -1434,7 +1451,7 @@ const TELAS = {
           const COR_SIT = ["var(--go1)", "var(--o1)", "var(--go2)", "var(--go3)", "var(--ruim)", "var(--s2)"];
           const wrap = el("div", ""); wrap.style.cssText = "display:flex;flex-direction:column;justify-content:space-between;height:100%";
           for (const [chave, nome] of tipos) {
-            const v = pd.venc.por_tipo[chave] || { n: 0, ag: 0, situacao: [] };
+            const v = vc.por_tipo[chave] || { n: 0, ag: 0, situacao: [] };
             const sec = el("div", ""); sec.style.cssText = "flex:1;display:flex;flex-direction:column;justify-content:center;padding:4px 0";
             const tit = el("div", ""); tit.style.cssText = "font-size:.8rem;font-weight:600;color:var(--tinta-2);margin-bottom:8px;display:flex;justify-content:space-between;text-transform:uppercase;letter-spacing:.04em";
             const pctAg = v.n ? pct(100 * v.ag / v.n) : "—";
