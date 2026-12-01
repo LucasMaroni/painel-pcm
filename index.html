@@ -122,7 +122,7 @@ body {
 }
 .cel__rot { font-size: .64rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--tinta-2); display: flex; flex-wrap: wrap; gap: 0 .5rem; align-items: baseline; }
 .cel__rot i { white-space: nowrap; }
-.bloco__corpo .barras { gap: clamp(8px, 2vh, 20px); }
+.bloco__corpo .barras { gap: clamp(5px, 1.2vh, 14px); }
 .bloco__corpo .barra__trilho { height: 16px; }
 .cel__rot i { font-style: normal; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--tinta-3); }
 .cel__v { font-size: clamp(1.3rem, 1.9vw, 1.85rem); font-weight: 700; line-height: 1.1; white-space: nowrap; margin-top: auto; }
@@ -1077,13 +1077,12 @@ const TELAS = {
           btnTodos.style.cssText = "font-size:.72rem;color:var(--tinta-3);background:none;border:none;cursor:pointer;padding:0;text-decoration:underline";
           cabLeg.append(btnTodos);
           b.append(cabLeg);
-          b.querySelector(".colunas") && (b.querySelector(".colunas").style.minHeight = "120px");
           colunas(b, dias.map(d => ({
             rot: d.d, txt: d.total ? inteiro(d.total) : (d.desist ? "" : ""),
             partes: [{ v: d.total, cor: "var(--o1)" }, { v: d.desist, cor: "var(--ruim)" }],
             dica: [inteiro(d.total) + " atend." + (d.desist ? " · " + inteiro(d.desist) + " desistência(s)" : "")],
           })), { densa: true });
-          b.querySelector(".colunas").style.minHeight = "120px";
+          b.querySelector(".colunas").style.minHeight = "100px";
           if (desistTotal) {
             const nota = el("p", "bloco__nota"); nota.style.cssText = "margin:4px 0 0;font-size:.74rem";
             nota.textContent = inteiro(desistTotal) + " desistência(s) no período";
@@ -1775,7 +1774,7 @@ function render(anima = true) {
     const blocos = el("div", "blocos"); blocos.style.setProperty("--cols", s.cols || s.blocos.length);
     /* 18/11: seção com duas linhas de quadros (`linhas`) e quadro na largura toda (5º item { larga: true }) */
     /* Altura mínima por linha: na tela grande cabe sem rolar; em tela baixa (notebook) a seção cresce e rola, em vez de espremer */
-    if (s.linhas) { sec.classList.add("secao--linhas"); blocos.style.gridTemplateRows = "repeat(" + s.linhas + ", minmax(250px, 1fr))"; }
+    if (s.linhas) { sec.classList.add("secao--linhas"); blocos.style.gridTemplateRows = "repeat(" + s.linhas + ", minmax(180px, 1fr))"; }
     const bs = s.blocos.map(([t, r, fn, nota, opc]) => {
       const b = bloco(t, r, nota); if (opc && opc.larga) b.style.gridColumn = "1 / -1";
       blocos.append(b); return [b, fn];
