@@ -1794,7 +1794,7 @@ function comPortal(areaId, pid, tela) {
 /* Período ao abrir: o Mês (acumulado) (17/11, pedido do Tiago; antes era a última semana fechada). */
 const estado = { area: AREAS[0].id, periodo: D.periodos.some(p => p.id === "mes") ? "mes" : D.periodos[D.periodos.length - 1].id };
 try { const s = JSON.parse(localStorage.getItem("ind-estado") || "null"); if (s && TELAS[s.area]) estado.area = s.area; } catch (e) {}
-{ const [ha, hp] = location.hash.slice(1).split("/"); if (TELAS[ha]) estado.area = ha; if (D.periodos.some(p => p.id === hp)) estado.periodo = hp; }
+{ const [ha, hp] = location.hash.slice(1).split("/"); if (TELAS[ha]) estado.area = ha; if (hp === "mes") estado.periodo = hp; }   /* só Mês e Personalizável (02/12): links antigos de semana caem no Mês */
 
 const pagina = document.getElementById("pagina");
 /* Período personalizado: por enquanto só as telas que têm os registros por dia */
@@ -1803,10 +1803,9 @@ const COM_PERSONALIZADO = new Set(["tiago"]);
    custo e a relação de câmeras são mensais, então só o Mês. Personalizado: só quem tem os registros por dia. */
 const SO_MES = new Set(["mirella"]);
 function periodosDaArea(id) {
-  if (SO_MES.has(id)) return new Set(["mes"]);
-  const s = new Set(D.periodos.map(p => p.id));
-  if (COM_PERSONALIZADO.has(id)) s.add("custom");
-  return s;
+  /* 02/12 (pedido do Tiago): o filtro tem só o Mês e o Personalizável; as semanas saíram. Onde não há registro
+     por dia, o Personalizável fica clicável e a tela avisa (em vez de aparecer desligado). */
+  return new Set(["mes", "custom"]);
 }
 if (!periodosDaArea(estado.area).has(estado.periodo)) estado.periodo = "mes";
 function diasDoPeriodo(pid) {
@@ -1852,7 +1851,7 @@ function render(anima = true) {
   const area = AREAS.find(a => a.id === estado.area), pid = estado.periodo;
   const tela = pid === "custom" && !COM_PERSONALIZADO.has(area.id)
     ? { resumo: [], blocos: [["Período personalizado", null, b => b.append(el("p", "bloco__nota",
-        "Por enquanto o período personalizado está disponível só na tela do Tiago. Escolha uma semana ou o mês no filtro."))]] }
+        "O período personalizado ainda não está disponível nesta área. Escolha o Mês no filtro."))]] }
     : comPortal(area.id, pid, TELAS[area.id](D.areas[area.id], pid));
   const cab = el("div", "cab entra");
   const icone = el("span", "cab__icone");
@@ -1972,11 +1971,10 @@ const filtroArea = suspenso(document.getElementById("filtro-area"), {
 const diaMes = d => String(d).padStart(2, "0") + "/" + D.ini_iso.slice(5, 7);
 const filtroPer = suspenso(document.getElementById("periodos"), {
   icone: "calendario", rotulo: "Período",
-  opcoes: D.periodos.map((p, k) => ({ id: p.id, nome: p.id === "mes" ? "Mês (acumulado)" : p.rotulo,
-                                      sub: p.faixa.replace(" · em andamento", "*"), sep: p.id === "mes" && k > 0 }))
+  opcoes: D.periodos.filter(p => p.id === "mes").map(p => ({ id: p.id, nome: "Mês", sub: p.faixa.replace(" · em andamento", "*") }))
     .concat([{ id: "custom", nome: "Personalizável", sub: "escolher datas", sep: true, sempre: true,
                curto: "Personalizado", subBtn: () => diaMes(estado.d1) + " a " + diaMes(estado.d2) }]),
-  atual: () => estado.periodo, escolhe: id => id === "custom" ? abrePersonalizado() : troca({ periodo: id }),
+  atual: () => estado.periodo, escolhe: id => id !== "custom" ? troca({ periodo: id }) : COM_PERSONALIZADO.has(estado.area) ? abrePersonalizado() : troca({ periodo: "custom" }),
   desligado: id => !periodosDaArea(estado.area).has(id),
 });
 /* Painel de datas do período personalizado (início e fim dentro do mês carregado) */
