@@ -1411,6 +1411,8 @@ const TELAS = {
     const ST_OPS = [["Antecipadas", "ant", "#27ae60"],   ["Vencidas", "atr", "#d4a017"],    ["Críticas", "cri", "#c0392b"]];
     const porOperacao = lista => c => {
       if (!lista.length) { c.append(el("p", "bloco__nota", "Nenhuma pendência.")); return; }
+      const totCat = {};
+      ST_OPS.forEach(([, sk]) => { totCat[sk] = lista.reduce((s, o) => s + (o[sk] || 0), 0); });
       c.append(legenda(ST_OPS.map(([n, , cor]) => [n, cor])));
       const wrap = el("div", "barras barras--alta");
       lista.forEach((o, k) => {
@@ -1426,9 +1428,10 @@ const TELAS = {
           setTimeout(() => f.style.width = f._w, 60);
         });
         const vEl = el("div", "barra__v", inteiro(t)); vEl.append(el("small", null, "veíc."));
-        const pctEl = el("div", ""); pctEl.style.cssText = "font-size:.68rem;color:var(--tinta-3);text-align:right"; pctEl.textContent = pct(100 * t / 1900);
+        const pctEl = el("div", ""); pctEl.style.cssText = "font-size:.68rem;color:var(--tinta-3);text-align:right;white-space:nowrap";
+        pctEl.textContent = ST_OPS.map(([, sk]) => o[sk] && totCat[sk] ? pct(100 * o[sk] / totCat[sk]) : "").filter(Boolean).join(" · ");
         linha.append(el("div", "barra__rot", o.rot), tr, vEl, pctEl);
-        comDica(linha, o.rot, ST_OPS.map(([n, sk]) => n + ": " + inteiro(o[sk])).concat(["Total: " + inteiro(t) + " veículos", pct(100 * t / 1900) + " da frota"]));
+        comDica(linha, o.rot, ST_OPS.map(([n, sk]) => n + ": " + inteiro(o[sk]) + (totCat[sk] ? " (" + pct(100 * o[sk] / totCat[sk]) + " do total)" : "")).concat(["Total: " + inteiro(t) + " veículos"]));
         wrap.append(linha);
       });
       c.append(wrap);
