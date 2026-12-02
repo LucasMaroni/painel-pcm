@@ -1083,11 +1083,11 @@ const TELAS = {
       resumo: [
         { rot: "Atendimentos", v: v.atend + v.sem, fmt: inteiro, cor: "var(--o1)",
           sub: "O.S encerradas no período (bruto)" },
-        { rot: "Desistências", extra: "▼ menor é melhor", v: a.desist[pid], fmt: inteiro, cor: "var(--s2)",
+        { rot: "Desistências", extra: "▼ menor é melhor", v: a.desist[pid], fmt: inteiro, cor: "var(--o1)",
           sub: "O.S de desistência encerradas no período" },
-        { rot: "Sem mão de obra", extra: "▼ menor é melhor", v: v.sem, fmt: inteiro, cor: "var(--s3)",
+        { rot: "Sem mão de obra", extra: "▼ menor é melhor", v: v.sem, fmt: inteiro, cor: "var(--o1)",
           sub: "O.S sem colaborador no 706" },
-        { rot: "Atendimentos válidos", extra: "▲ maior é melhor", v: v.atend - a.desist[pid], fmt: inteiro, cor: "var(--go1)",
+        { rot: "Atendimentos válidos", extra: "▲ maior é melhor", v: v.atend - a.desist[pid], fmt: inteiro, cor: "var(--o1)",
           sub: "sem desistência e com mão de obra" },
         { visoes: { id: "ruberval-mttr", opcoes: [
           { nome: "o cálculo pela O.S", rot: "MTTR", extra: "pela O.S · ▼ menor é melhor", v: t.media, fmt: fmtHoras(t.media),
