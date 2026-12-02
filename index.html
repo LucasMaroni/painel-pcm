@@ -1079,7 +1079,7 @@ const TELAS = {
     const t = a.reparo[pid], v = a.apc[pid];
     const mt = PORTAL && PORTAL.mttr && PORTAL.mttr.ruberval ? PORTAL.mttr.ruberval[pid] || null : null;
     const hM = mt && mt.mediaMs != null ? mt.mediaMs / 36e5 : null;
-    return { linhas: 2, cols: 2,
+    return { gridRows: "auto 1fr", cols: 2,
       resumo: [
         { rot: "Atendimentos", v: v.atend + v.sem, fmt: inteiro, cor: "var(--o2)",
           sub: "O.S encerradas no período (bruto)" },
@@ -1835,7 +1835,8 @@ function render(anima = true) {
     const blocos = el("div", "blocos"); blocos.style.setProperty("--cols", s.cols || s.blocos.length);
     /* 18/11: seção com duas linhas de quadros (`linhas`) e quadro na largura toda (5º item { larga: true }) */
     /* Altura mínima por linha: na tela grande cabe sem rolar; em tela baixa (notebook) a seção cresce e rola, em vez de espremer */
-    if (s.linhas) { sec.classList.add("secao--linhas"); blocos.style.gridTemplateRows = "repeat(" + s.linhas + ", minmax(180px, 1fr))"; }
+    if (s.gridRows) { sec.classList.add("secao--linhas"); blocos.style.gridTemplateRows = s.gridRows; }
+    else if (s.linhas) { sec.classList.add("secao--linhas"); blocos.style.gridTemplateRows = "repeat(" + s.linhas + ", minmax(180px, 1fr))"; }
     const bs = s.blocos.map(([t, r, fn, nota, opc]) => {
       const b = bloco(t, r, nota); if (opc && opc.larga) b.style.gridColumn = "1 / -1";
       blocos.append(b); return [b, fn];
