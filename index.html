@@ -1081,6 +1081,14 @@ const TELAS = {
     const hM = mt && mt.mediaMs != null ? mt.mediaMs / 36e5 : null;
     return { linhas: 2, cols: 2,
       resumo: [
+        { rot: "Atendimentos", v: v.atend + v.sem, fmt: inteiro, cor: "var(--o2)",
+          sub: "O.S encerradas no período (bruto)" },
+        { rot: "Desistências", extra: "▼ menor é melhor", v: a.desist[pid], fmt: inteiro, cor: "var(--s2)",
+          sub: "O.S de desistência encerradas no período" },
+        { rot: "Sem mão de obra", extra: "▼ menor é melhor", v: v.sem, fmt: inteiro, cor: "var(--s3)",
+          sub: "O.S sem colaborador no 706" },
+        { rot: "Atendimentos válidos", extra: "▲ maior é melhor", v: v.atend - a.desist[pid], fmt: inteiro, cor: "var(--go1)",
+          sub: "sem desistência e com mão de obra" },
         { visoes: { id: "ruberval-mttr", opcoes: [
           { nome: "o cálculo pela O.S", rot: "MTTR", extra: "pela O.S · ▼ menor é melhor", v: t.media, fmt: fmtHoras(t.media),
             sub: ["mediana ", el("b", null, horas(t.mediana)), " · ", inteiro(t.n), " O.S encerradas · abertura → encerramento da O.S"],
@@ -1091,12 +1099,6 @@ const TELAS = {
                     : "calculado com os casos do Portal de Disponibilidade",
             chip: mt ? chip(mt.var, "menor", rotAnterior(pid)) : null },
         ] } },
-        { rot: "Desistências", extra: "▼ menor é melhor", v: a.desist[pid], fmt: inteiro, cor: "var(--s2)",
-          sub: "O.S de desistência encerradas no período" },
-        { rot: "Atendimentos", v: v.atend + v.sem, fmt: inteiro, cor: "var(--o2)",
-          sub: v.sem ? [el("b", null, inteiro(v.sem)), " O.S sem colaborador no 706"] : "O.S encerradas no período" },
-        { rot: "Atendimentos líquidos", extra: "▲ maior é melhor", v: v.atend - a.desist[pid], fmt: inteiro, cor: "var(--go1)",
-          sub: "sem desistência e com mão de obra" },
       ],
       blocos: (() => {
         let atualizaElet = null, atualizaMec = null;
