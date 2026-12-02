@@ -1125,8 +1125,8 @@ const TELAS = {
             b.innerHTML = "";
             const smo = d => d.semMO || 0;
             const cfg = {
-              validos:  { cor: "var(--go1)", val: d => d.total - smo(d), dica: d => inteiro(d.total - smo(d)) + " válidos" },
-              bruto:    { cor: "var(--o1)",  val: d => d.total + d.desist, dica: d => inteiro(d.total + d.desist) + " bruto" },
+              validos:  { cor: "var(--o1)", val: d => d.total - smo(d), dica: d => inteiro(d.total - smo(d)) + " válidos" },
+              bruto:    { cor: "var(--go1)",  val: d => d.total + d.desist, dica: d => inteiro(d.total + d.desist) + " bruto" },
               desist:   { cor: "var(--ruim)", val: d => d.desist, dica: d => inteiro(d.desist) + " desistência(s)" },
               semMO:    { cor: "var(--s3)",  val: d => smo(d), dica: d => inteiro(smo(d)) + " sem M.O." },
             }[filtro];
