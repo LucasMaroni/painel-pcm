@@ -1091,11 +1091,10 @@ const TELAS = {
                     : "calculado com os casos do Portal de Disponibilidade",
             chip: mt ? chip(mt.var, "menor", rotAnterior(pid)) : null },
         ] } },
-        { rot: "Atendimentos por colaborador", extra: "média · ▲ maior é melhor", v: v.v, fmt: x => nf1.format(x),
-          sub: [el("b", null, inteiro(v.atend)), " atendimentos ÷ ", el("b", null, inteiro(v.colab)), " colaboradores"],
-          chip: chip(v.var, "maior", rotAnterior(pid)) },
-        { rot: "Atendimentos", v: v.atend, fmt: inteiro, cor: "var(--o2)",
-          sub: v.sem ? [el("b", null, inteiro(v.sem)), " O.S encerradas sem colaborador no 706 (fora da conta)"] : "O.S encerradas no período" },
+        { rot: "Desistências", extra: "▼ menor é melhor", v: a.desist[pid], fmt: inteiro, cor: "var(--s2)",
+          sub: "O.S de desistência encerradas no período" },
+        { rot: "Atendimentos", v: v.atend + v.sem, fmt: inteiro, cor: "var(--o2)",
+          sub: v.sem ? [el("b", null, inteiro(v.sem)), " O.S sem colaborador no 706"] : "O.S encerradas no período" },
       ],
       blocos: (() => {
         let atualizaElet = null, atualizaMec = null;
