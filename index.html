@@ -1426,8 +1426,9 @@ const TELAS = {
           setTimeout(() => f.style.width = f._w, 60);
         });
         const vEl = el("div", "barra__v", inteiro(t)); vEl.append(el("small", null, "veíc."));
-        linha.append(el("div", "barra__rot", o.rot), tr, vEl);
-        comDica(linha, o.rot, ST_OPS.map(([n, sk]) => n + ": " + inteiro(o[sk])).concat(["Total: " + inteiro(t) + " veículos"]));
+        const pctEl = el("div", ""); pctEl.style.cssText = "font-size:.68rem;color:var(--tinta-3);text-align:right"; pctEl.textContent = pct(100 * t / 1900);
+        linha.append(el("div", "barra__rot", o.rot), tr, vEl, pctEl);
+        comDica(linha, o.rot, ST_OPS.map(([n, sk]) => n + ": " + inteiro(o[sk])).concat(["Total: " + inteiro(t) + " veículos", pct(100 * t / 1900) + " da frota"]));
         wrap.append(linha);
       });
       c.append(wrap);
