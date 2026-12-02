@@ -580,6 +580,7 @@
     const iDurDep = cab.indexOf("DuracaoNoDepartamento");
     const iPlaca = cab.indexOf("Placa");
     const iOS = cab.indexOf("OrdemServico");
+    const iDataOcor = cab.indexOf("DataOcorrencia");
     const iAberta = cab.indexOf("CasoAbertoEm");
     const iFechada = cab.indexOf("FechadaEm");
     const iSit = cab.indexOf("Situacao");
@@ -600,6 +601,7 @@
         duracaoDepMs: iDurDep >= 0 ? parseDHM(String(l[iDurDep] ?? "")) : null,
         placa: iPlaca >= 0 ? String(l[iPlaca] ?? "").trim() : "",
         os: iOS >= 0 ? String(l[iOS] ?? "").trim() : "",
+        dataOcorrencia: iDataOcor >= 0 ? data(l[iDataOcor]) : null,
         situacao: iSit >= 0 ? String(l[iSit] ?? "").trim() : "",
         tipoVeiculo: iTipo >= 0 ? String(l[iTipo] ?? "").trim() : "",
       });
@@ -1067,6 +1069,44 @@
       for (const p of periodos) portal.osFechar.jose_marcos[p.id] = osFecharData;
     }
 
+    if (casosPortal && casosPortal.length && ab && ab.linhas.length) {
+      const sinistCasos = casosPortal.filter((c) => c.dep === "SINISTROS");
+      const placasPortal = new Set(casosPortal.map((c) => c.placa.replace(/[^A-Z0-9]/g, "")).filter(Boolean));
+      const placasFora = ab ? [...new Set(ab.linhas.map((x) => x.placa))].filter((p) => !placasPortal.has(p)).length : 0;
+      const kmEm = (ini, fim) => {
+        let t = 0;
+        for (const x of ab.linhas) if (x.data >= ini && x.data < fim && placasPortal.has(x.placa)) t += x.km;
+        return t;
+      };
+      const sinEm = (ini, fim) => sinistCasos.filter((c) => {
+        const d = c.dataOcorrencia || c.abertura;
+        return d >= ini && d < fim;
+      }).length;
+      const porPeriodo = {};
+      periodos.forEach((p, i) => {
+        const n = sinEm(p.ini, p.fim), km = kmEm(p.ini, p.fim);
+        const indice = km > 0 ? r2(n / km * 1e6) : null;
+        const a = p.id === "mes" ? (temMesAnt ? [iniAnt, fimAntMesmo] : null)
+          : i > 0 ? [periodos[i - 1].ini, periodos[i - 1].fim] : null;
+        let var_ = null;
+        if (a) {
+          const nA = sinEm(a[0], a[1]), kmA = kmEm(a[0], a[1]);
+          const iA = kmA > 0 ? nA / kmA * 1e6 : null;
+          if (indice != null && iA != null && iA > 0) var_ = r2(100 * (indice - iA) / iA);
+        }
+        porPeriodo[p.id] = { indice, n, km, var: var_ };
+      });
+      const meses = [];
+      const primSin = minDe(sinistCasos.map((c) => c.dataOcorrencia || c.abertura));
+      const primMes = primSin ? Math.max(inicioMes(primSin), somaMeses(iniMes, -5)) : iniMes;
+      for (let m = primMes; m <= iniMes; m = somaMeses(m, 1)) {
+        const fim = somaMeses(m, 1);
+        const n = sinEm(m, fim), km = kmEm(m, fim);
+        meses.push({ mes: fAM(m), indice: km > 0 ? r2(n / km * 1e6) : null, n, km, parcial: m === iniMes });
+      }
+      portal.sinistralidade = { wesley: { porPeriodo, meses, placasFora } };
+    }
+
     return {
       mes: `${cap(MESES[mesN(iniMes) - 1])} ${ano(iniMes)}`,
       mes_ant: temMesAnt ? MESES[mesN(iniAnt) - 1] : null,
@@ -1114,7 +1154,7 @@
     b141: ["FORNECEDOR", "Nº DOCTO.", "SERIE", "QTD", "VL UNIT", "VR. NOTA", "OS"],
     caixinha: ["ID", "Criado", "Status", "Classificação", "Finalidade", "Valor", "Gestor", "Solicitante"],
     abastecimentos: ["Cod Abastecimento", "Placa", "Data", "Diferença Km"],
-    historico: ["Departamento", "TipoVeiculo", "TempoAteAceite", "Duracao", "CasoAbertoEm", "FechadaEm", "Situacao", "DuracaoNoDepartamento", "Placa", "OrdemServico"],
+    historico: ["Departamento", "TipoVeiculo", "TempoAteAceite", "Duracao", "CasoAbertoEm", "FechadaEm", "Situacao", "DuracaoNoDepartamento", "Placa", "OrdemServico", "DataOcorrencia"],
   };
   COLUNAS.oficina = COLUNAS.o706;
   function reduzir(baseId, abas) {
