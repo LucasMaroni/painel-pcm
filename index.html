@@ -1472,10 +1472,12 @@ const TELAS = {
           const sp = el("span", null, s || "—");
           if (s === "Entregue") sp.style.cssText = "color:var(--go1);font-weight:700";
           else if (s === "Em desenvolvimento") sp.style.color = "var(--maroni)";
+          else if (s === "Em análise") sp.style.cssText = "color:var(--o1);font-weight:700";
+          else if (s === "Em testes finais") sp.style.color = "var(--s3)";
           return sp;
         };
         tabela(b, ["Projeto", "Finalidade", "Status", "Prazo"],
-          projetos.map(p => ({ celulas: [p.projeto, p.finalidade, statusEl(p.status), p.prazo ? prazoTxt(p.prazo) : { t: "Sem prazo", tom: null }] })));
+          projetos.map(p => ({ celulas: [p.projeto, p.finalidade, statusEl(p.status), p.prazo ? prazoTxt(p.prazo) : "—"] })));
         b.querySelector("table").classList.add("tabela--texto");
       }],
     ] };
