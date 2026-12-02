@@ -497,6 +497,8 @@ body {
 <script>
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
+/* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
+const VERSAO_PAINEL = "1.1.0";
 let D = null;
 let PORTAL = null;
 let quieto = false;
@@ -516,10 +518,47 @@ async function lerPCM(chave) { try { const db = await abrirPCMDB(); return await
 async function gravarPCM(chave, valor) { try { const db = await abrirPCMDB(); db.transaction("store","readwrite").objectStore("store").put(valor, chave); } catch {} }
 async function apagarPCM(chave) { try { const db = await abrirPCMDB(); db.transaction("store","readwrite").objectStore("store").delete(chave); } catch {} }
 
+/* Meses do filtro (02/12): dados.json = mês corrente; cada mês fechado fica em dados-AAAA-MM.json (ver README).
+   O painel lê o dados.json e procura os meses anteriores, um a um, até não achar o arquivo (no máximo 12).
+   ?mes=AAAA-MM no endereço abre aquele mês. */
+let MESES = [];
+let AVISO_MES = "";
+const NOMES_MES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const ymDe = iso => iso.slice(0, 7);
+function ymAnterior(ym) {
+  let [a, m] = ym.split("-").map(Number);
+  if (--m === 0) { m = 12; a--; }
+  return a + "-" + String(m).padStart(2, "0");
+}
+function infoMes(ym, d) {   /* d: o arquivo do mês, quando já carregado (dá a faixa real e se está em andamento) */
+  const [a, m] = ym.split("-").map(Number), ult = new Date(a, m, 0).getDate(), mm = String(m).padStart(2, "0");
+  const fim = d && d.fim_iso ? Number(d.fim_iso.slice(8, 10)) : ult;
+  return { ym, nome: NOMES_MES[m - 1], faixa: "01/" + mm + " a " + String(fim).padStart(2, "0") + "/" + mm, andamento: fim < ult };
+}
+async function buscaJSON(arq) { try { const r = await fetch(arq); if (r.ok) return await r.json(); } catch {} return null; }
+async function existeArquivo(arq) { try { const r = await fetch(arq, { method: "HEAD" }); return r.ok; } catch { return false; } }
+
 async function carregarDados() {
-  try { const r = await fetch("dados.json"); if (r.ok) { D = await r.json(); PORTAL = D.portal || null; return true; } } catch {}
-  try { const d = await lerPCM("dados-calculados"); if (d) { D = d; PORTAL = D.portal || null; return true; } } catch {}
-  return false;
+  const atual = await buscaJSON("dados.json");
+  if (!atual) {
+    try { const d = await lerPCM("dados-calculados"); if (d) { D = d; PORTAL = D.portal || null; MESES = [infoMes(ymDe(D.ini_iso), D)]; return true; } } catch {}
+    return false;
+  }
+  MESES = [infoMes(ymDe(atual.ini_iso), atual)];
+  for (let ym = ymDe(atual.ini_iso), i = 0; i < 12; i++) {
+    ym = ymAnterior(ym);
+    if (!(await existeArquivo("dados-" + ym + ".json"))) break;
+    MESES.push(infoMes(ym));
+  }
+  D = atual;
+  const pedido = new URLSearchParams(location.search).get("mes");
+  if (pedido && pedido !== MESES[0].ym) {
+    const d = MESES.some(m => m.ym === pedido) ? await buscaJSON("dados-" + pedido + ".json") : null;
+    if (d) { D = d; MESES = MESES.map(m => m.ym === pedido ? infoMes(pedido, d) : m); }
+    else AVISO_MES = "Não há dados de " + pedido.slice(5, 7) + "/" + pedido.slice(0, 4) + " · mostrando o mês corrente";
+  }
+  PORTAL = D.portal || null;
+  return true;
 }
 
 const APP_HTML_ORIGINAL = document.querySelector(".app").innerHTML;
@@ -1803,7 +1842,7 @@ const COM_PERSONALIZADO = new Set(["tiago"]);
    custo e a relação de câmeras são mensais, então só o Mês. Personalizado: só quem tem os registros por dia. */
 const SO_MES = new Set(["mirella"]);
 function periodosDaArea(id) {
-  /* 02/12 (pedido do Tiago): o filtro tem só o Mês e o Personalizável; as semanas saíram. Onde não há registro
+  /* 02/12: o filtro tem só o Mês e o Personalizável; as semanas saíram. Onde não há registro
      por dia, o Personalizável fica clicável e a tela avisa (em vez de aparecer desligado). */
   return new Set(["mes", "custom"]);
 }
@@ -1969,13 +2008,24 @@ const filtroArea = suspenso(document.getElementById("filtro-area"), {
   atual: () => estado.area, escolhe: id => troca({ area: id }),
 });
 const diaMes = d => String(d).padStart(2, "0") + "/" + D.ini_iso.slice(5, 7);
+/* O mês carregado sempre aparece no filtro (ex.: recalculado no modo desenvolvedor) */
+if (!MESES.some(m => m.ym === ymDe(D.ini_iso))) MESES.unshift(infoMes(ymDe(D.ini_iso), D));
+/* Trocar de mês recarrega o painel com o arquivo daquele mês e mantém a área */
+function vaiParaMes(ym) {
+  if (ym === ymDe(D.ini_iso)) { if (estado.periodo !== "mes") troca({ periodo: "mes" }); return; }
+  const u = new URL(location.href);
+  if (ym === MESES[0].ym) u.searchParams.delete("mes"); else u.searchParams.set("mes", ym);
+  u.hash = estado.area + "/mes";
+  location.href = u.toString();
+}
 const filtroPer = suspenso(document.getElementById("periodos"), {
   icone: "calendario", rotulo: "Período",
-  opcoes: D.periodos.filter(p => p.id === "mes").map(p => ({ id: p.id, nome: "Mês", sub: p.faixa.replace(" · em andamento", "*") }))
+  opcoes: MESES.map(m => ({ id: "m:" + m.ym, nome: m.nome, sub: m.faixa + (m.andamento ? "*" : "") }))
     .concat([{ id: "custom", nome: "Personalizável", sub: "escolher datas", sep: true, sempre: true,
                curto: "Personalizado", subBtn: () => diaMes(estado.d1) + " a " + diaMes(estado.d2) }]),
-  atual: () => estado.periodo, escolhe: id => id !== "custom" ? troca({ periodo: id }) : COM_PERSONALIZADO.has(estado.area) ? abrePersonalizado() : troca({ periodo: "custom" }),
-  desligado: id => !periodosDaArea(estado.area).has(id),
+  atual: () => estado.periodo === "custom" ? "custom" : "m:" + ymDe(D.ini_iso),
+  escolhe: id => id !== "custom" ? vaiParaMes(id.slice(2)) : COM_PERSONALIZADO.has(estado.area) ? abrePersonalizado() : troca({ periodo: "custom" }),
+  desligado: id => id !== "custom" ? false : !periodosDaArea(estado.area).has(id),
 });
 /* Painel de datas do período personalizado (início e fim dentro do mês carregado) */
 const caixaPer = document.getElementById("periodos");
@@ -2044,7 +2094,8 @@ document.addEventListener("keydown", e => {
 });
 /* Rodapé com a fonte dos dados */
 const rodapeFonte = document.getElementById("rodape-fonte");
-if (D.gerado) rodapeFonte.textContent = "Dados de " + (D.ate || "") + " · gerado " + D.gerado;
+rodapeFonte.textContent = (AVISO_MES ? "⚠ " + AVISO_MES + " · " : "") + "v" + VERSAO_PAINEL
+  + (D.gerado ? " · Dados de " + (D.ate || "") + " · gerado " + D.gerado : "");
 
 render();
 } /* fim de renderizarDashboard */

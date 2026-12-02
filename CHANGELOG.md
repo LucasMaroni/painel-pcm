@@ -1,0 +1,55 @@
+# Histórico de versões — Painel de PCM
+
+Cada publicação do painel ganha um número de versão (aparece no rodapé do painel), uma entrada neste arquivo e uma tag no git (`vX.Y.Z`).
+
+Numeração `X.Y.Z`:
+- **X** muda quando o painel muda de forma (ex.: nova fonte de dados, troca do cálculo);
+- **Y** para funcionalidade nova ou mudança visível para quem usa (filtro, tela, indicador);
+- **Z** para correção sem mudança de comportamento (texto, cor, ajuste de layout).
+
+Troca de dados (`dados.json` do dia) não muda a versão.
+
+Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
+
+---
+
+## v1.1.0 — 02/12/2026
+
+**Publicado por:** Paulo Araujo (pnepomuceno20).
+**Feito com apoio do Claude Code (IA)**; mudanças revisadas e aprovadas por Paulo Araujo antes da publicação.
+
+### Mudou
+- **Filtro de período:** as semanas (Semana 1 a 5) saíram da lista. Ficam só os **meses** e o **Personalizável**, em todas as áreas.
+- **Seletor de mês:** o filtro lista o mês corrente (`dados.json`, com `*` enquanto está em andamento) e os meses fechados (`dados-AAAA-MM.json`). Trocar de mês recarrega o painel com o arquivo daquele mês e mantém a área aberta. Também dá para abrir um mês pelo endereço: `?mes=AAAA-MM`.
+- **Personalizável:** deixou de aparecer desligado nas áreas sem registro por dia. Na tela do Tiago abre o seletor de datas (dentro do mês selecionado); nas demais áreas a tela avisa que ainda não está disponível.
+- **Links antigos** com semana (`#area/s1`) abrem no mês.
+- **Rodapé:** passa a mostrar a versão do painel (`v1.1.0`). Se for pedido um mês sem arquivo, o rodapé avisa e o painel mostra o mês corrente.
+
+### Dados publicados
+- `dados.json`: Dezembro 2026, dados até 02/12/2026, gerado em 02/12/2026 14:21 (mês em andamento).
+- `dados-2026-11.json` (novo): Novembro 2026 fechado, dados até 30/11/2026, gerado em 01/12/2026 17:24. Recuperado do histórico do git (commit `3799776`, o último com novembro).
+
+### Documentação
+- `README.md` (novo): arquivos, filtro de período, atualização do dia, **passo obrigatório da virada do mês** e publicação.
+- `CHANGELOG.md` (este arquivo).
+
+### Ocorrências do dia
+- 15:12: o `dados.json` foi apagado da `main` (commit `4deb671`), e o painel publicado passou a abrir pedindo as planilhas.
+- 15:19: o `dados.json` foi restaurado com os dados de dezembro (commit `4670157`), junto da mudança do filtro (`b604159`).
+- O deploy do GitHub Pages ficou parado por um incidente do GitHub Actions (githubstatus.com: Actions em *major outage*); o site voltou depois que o GitHub normalizou.
+- Os uploads das 15:31 (`3421e53`) e 15:36 (`63506ac`) não alteraram nenhum arquivo.
+
+### Pendente
+- **Personalizável nas demais áreas** (Ruberval, Dilton, Flávio, Wesley, Carlão, Mirella, José Marcos, Carlos): exige que o `painel-calculo.js` do portal exporte os registros por dia de cada área e que o painel recalcule no intervalo escolhido.
+- **Período de mais de um mês** (ex.: 01/11 até hoje como um único número): exige mudar o cálculo do portal, que hoje trabalha com um mês por vez.
+
+---
+
+## v1.0.0 — 30/11/2026 a 02/12/2026 (base)
+
+**Publicado por:** Lucas Alves. Registrada como base a partir do commit `3799776` (02/12/2026 13:59), o último antes das mudanças da v1.1.0.
+
+- Painel de PCM standalone no GitHub Pages: telas por gestor (Tiago, Carlão, Ruberval, José Marcos, Dilton, Flávio, Wesley, Mirella, Carlos), cartões de resumo, gráficos e tabelas.
+- Dados em `dados.json`, gerado no portal; modo desenvolvedor para enviar as planilhas e recalcular no navegador (`painel-calculo.js`, `xlsx-bundle.js`).
+- Filtro de período com Semana 1 a 5, Mês (acumulado) e Personalizável (este só na tela do Tiago).
+- Tela de projetos do PCM (Carlos), tema claro/escuro, tela cheia e navegação pelo teclado.
