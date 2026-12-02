@@ -1129,7 +1129,7 @@ const TELAS = {
             }[filtro];
             colunas(b, dias.map(d => ({ rot: d.d, txt: cfg.val(d) ? inteiro(cfg.val(d)) : "",
               partes: [{ v: cfg.val(d), cor: cfg.cor }], dica: [cfg.dica(d)] })), { densa: true });
-            const colsEl = b.querySelector(".colunas"); if (colsEl) colsEl.style.maxHeight = "120px";
+            const colsEl = b.querySelector(".colunas"); if (colsEl) { colsEl.style.flex = "none"; colsEl.style.height = "100px"; }
             const colEls = [...b.querySelectorAll(".coluna")];
             const rotEls = [...b.querySelectorAll(".colunas__rots span")];
             colEls.forEach((col, i) => {
