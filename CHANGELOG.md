@@ -13,6 +13,25 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.1.1 — 02/12/2026
+
+**Publicado por:** Paulo Araujo (pnepomuceno20).
+**Feito com apoio do Claude Code (IA)**; mudanças revisadas e aprovadas por Paulo Araujo antes da publicação.
+
+### Corrigido
+- **Personalizável nas áreas sem registro por dia** (todas, menos o Tiago): o botão do filtro mostrava "Personalizado undefined/12 a undefined/12". Agora mostra "Personalizado · indisponível nesta área". O erro entrou na v1.1.0.
+- **Aviso do Personalizável** fica no topo do bloco (antes aparecia no meio da tela) e passa a dizer "Escolha um mês no filtro de período".
+- **Trocar de área estando no Personalizado:** se a nova área não tem registro por dia, ou se ainda não foram escolhidas datas, o painel volta ao mês. Antes, ir do Personalizável do Ruberval para o Tiago abria a tela do Tiago zerada, sem datas.
+- Texto dos blocos que só existem no mês: "Disponível por semana ou mês" virou "Disponível só no mês".
+
+### Testado antes de publicar
+No Edge, simulando os cliques: Ruberval → Personalizável (botão e aviso corretos); Ruberval Personalizável → Tiago (volta ao mês); Tiago → Personalizado 01/12 a 01/12 (calcula, 7 cartões); Tiago Personalizado → Ruberval (volta ao mês).
+
+### Continua pendente
+- O Personalizável **calcular** nas demais áreas (Etapa 2, no `painel-calculo.js` do portal).
+
+---
+
 ## v1.1.0 — 02/12/2026
 
 **Publicado por:** Paulo Araujo (pnepomuceno20).

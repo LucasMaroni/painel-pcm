@@ -498,7 +498,7 @@ body {
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
-const VERSAO_PAINEL = "1.1.0";
+const VERSAO_PAINEL = "1.1.1";
 let D = null;
 let PORTAL = null;
 let quieto = false;
@@ -1639,7 +1639,7 @@ function comPortal(areaId, pid, tela) {
       chip: a ? chip(a.var, "menor", rotAnterior(pid)) : null,
     }] };
   }
-  const semPersonalizado = b => b.append(el("p", "bloco__nota", "Disponível por semana ou mês: escolha no filtro de período."));
+  const semPersonalizado = b => b.append(el("p", "bloco__nota", "Disponível só no mês: escolha um mês no filtro de período."));
   const dias = n => n == null ? "" : inteiro(n) + (n === 1 ? " dia" : " dias");
   /* Disponibilidade da frota AGORA (17/11, José Marcos): o mesmo número do Painel de Disponibilidade,
      com a operação × a manutenção × aguardando validação, e as entregas que esperam a Operação. */
@@ -1889,8 +1889,8 @@ function render(anima = true) {
   for (const k in ouvintes) delete ouvintes[k];   /* os cartões e quadros antigos saem da tela */
   const area = AREAS.find(a => a.id === estado.area), pid = estado.periodo;
   const tela = pid === "custom" && !COM_PERSONALIZADO.has(area.id)
-    ? { resumo: [], blocos: [["Período personalizado", null, b => b.append(el("p", "bloco__nota",
-        "O período personalizado ainda não está disponível nesta área. Escolha o Mês no filtro."))]] }
+    ? { resumo: [], blocos: [["Período personalizado", null, b => { b.style.justifyContent = "flex-start"; b.append(el("p", "bloco__nota",
+        "O período personalizado ainda não está disponível nesta área. Escolha um mês no filtro de período.")); }]] }
     : comPortal(area.id, pid, TELAS[area.id](D.areas[area.id], pid));
   const cab = el("div", "cab entra");
   const icone = el("span", "cab__icone");
@@ -1942,6 +1942,8 @@ function render(anima = true) {
 }function troca(mud) {
   Object.assign(estado, mud);
   if (!periodosDaArea(estado.area).has(estado.periodo)) estado.periodo = "mes";   /* tela sem dado deste período */
+  /* trocou de área no Personalizado: se a nova área não tem registro por dia, ou ainda não há datas escolhidas, volta ao mês */
+  if (mud.area && estado.periodo === "custom" && !(COM_PERSONALIZADO.has(estado.area) && estado.d1)) estado.periodo = "mes";
   pagina.classList.add("sai");
   setTimeout(() => { pagina.classList.remove("sai"); render(); }, 170);
 }
@@ -2022,7 +2024,7 @@ const filtroPer = suspenso(document.getElementById("periodos"), {
   icone: "calendario", rotulo: "Período",
   opcoes: MESES.map(m => ({ id: "m:" + m.ym, nome: m.nome, sub: m.faixa + (m.andamento ? "*" : "") }))
     .concat([{ id: "custom", nome: "Personalizável", sub: "escolher datas", sep: true, sempre: true,
-               curto: "Personalizado", subBtn: () => diaMes(estado.d1) + " a " + diaMes(estado.d2) }]),
+               curto: "Personalizado", subBtn: () => COM_PERSONALIZADO.has(estado.area) && estado.d1 ? diaMes(estado.d1) + " a " + diaMes(estado.d2) : "indisponível nesta área" }]),
   atual: () => estado.periodo === "custom" ? "custom" : "m:" + ymDe(D.ini_iso),
   escolhe: id => id !== "custom" ? vaiParaMes(id.slice(2)) : COM_PERSONALIZADO.has(estado.area) ? abrePersonalizado() : troca({ periodo: "custom" }),
   desligado: id => id !== "custom" ? false : !periodosDaArea(estado.area).has(id),
