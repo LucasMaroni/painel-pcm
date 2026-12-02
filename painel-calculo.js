@@ -39,7 +39,7 @@
       status: "Em testes finais", prazo: null },
     { projeto: "Módulo de solicitação de manobra",
       finalidade: "Solicitação de manobras, deslocamentos e todo o suporte geral do veículo.",
-      status: "Em desenvolvimento", prazo: "2026-12-02" },
+      status: "Entregue", prazo: "2026-12-02" },
     { projeto: "Módulo de checklists no posto 2.0",
       finalidade: "Nova versão do módulo de checklists já em produção. Inclui avisos de viabilidade para abertura de casos de manutenção em checklists inaptos e agendamento de serviço a partir do checklist recebido.",
       status: "Em desenvolvimento", prazo: "2026-12-04" },
