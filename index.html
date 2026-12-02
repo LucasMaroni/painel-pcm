@@ -1115,50 +1115,39 @@ const TELAS = {
           }));
         };
         return [
-        ["Atendimentos por dia", null, b => {
+        ["Por dia", null, b => {
           const dias = (a.dias_rv || {})[pid] || [];
-          const desistTotal = (a.desist || {})[pid] || 0;
           if (!dias.length) { b.append(el("p", "bloco__nota", "Sem dados diários.")); return; }
-          const cabLeg = el("div", ""); cabLeg.style.cssText = "display:flex;align-items:center;justify-content:space-between;margin-bottom:4px";
-          cabLeg.append(legenda([["Atendimentos", "var(--o1)"], ["Desistências", "var(--ruim)"]]));
-          const btnTodos = el("button", "");
-          btnTodos.textContent = "Ver todos";
-          btnTodos.style.cssText = "font-size:.72rem;color:var(--tinta-3);background:none;border:none;cursor:pointer;padding:0;text-decoration:underline";
-          cabLeg.append(btnTodos);
-          b.append(cabLeg);
-          colunas(b, dias.map(d => ({
-            rot: d.d, txt: d.total ? inteiro(d.total) : (d.desist ? "" : ""),
-            partes: [{ v: d.total, cor: "var(--o1)" }, { v: d.desist, cor: "var(--ruim)" }],
-            dica: [inteiro(d.total) + " atend." + (d.desist ? " · " + inteiro(d.desist) + " desistência(s)" : "")],
-          })), { densa: true });
-          b.querySelector(".colunas").style.minHeight = "100px";
-          if (desistTotal) {
-            const nota = el("p", "bloco__nota"); nota.style.cssText = "margin:4px 0 0;font-size:.74rem";
-            nota.textContent = inteiro(desistTotal) + " desistência(s) no período";
-            b.append(nota);
-          }
-          const colEls = [...b.querySelectorAll(".coluna")];
-          const rotEls = [...b.querySelectorAll(".colunas__rots span")];
-          const selecionar = (idx) => {
-            colEls.forEach((c, i) => { if (i === idx) delete c.dataset.apagada; else c.dataset.apagada = ""; });
-            rotEls.forEach((s, i) => { if (i === idx) s.dataset.atual = ""; else delete s.dataset.atual; });
-          };
-          const limparSelecao = () => {
-            colEls.forEach(c => delete c.dataset.apagada);
-            rotEls.forEach(s => delete s.dataset.atual);
-            if (atualizaElet) atualizaElet(a.mecs_elet[pid] || []);
-            if (atualizaMec) atualizaMec(a.mecs_mec[pid] || []);
-          };
-          colEls.forEach((col, i) => {
-            col.style.cursor = "pointer";
-            col.addEventListener("click", () => {
-              selecionar(i);
-              const slot = dias[i];
-              if (atualizaElet) atualizaElet(slot.mecs_elet || []);
-              if (atualizaMec) atualizaMec(slot.mecs_mec || []);
+          const renderGrafico = (filtro) => {
+            b.innerHTML = "";
+            const cfg = {
+              validos:  { cor: "var(--go1)", val: d => d.total - d.semMO, dica: d => inteiro(d.total - d.semMO) + " válidos" },
+              bruto:    { cor: "var(--o1)",  val: d => d.total + d.desist, dica: d => inteiro(d.total + d.desist) + " bruto" },
+              desist:   { cor: "var(--ruim)", val: d => d.desist, dica: d => inteiro(d.desist) + " desistência(s)" },
+              semMO:    { cor: "var(--s3)",  val: d => d.semMO, dica: d => inteiro(d.semMO) + " sem M.O." },
+            }[filtro];
+            colunas(b, dias.map(d => ({ rot: d.d, txt: cfg.val(d) ? inteiro(cfg.val(d)) : "",
+              partes: [{ v: cfg.val(d), cor: cfg.cor }], dica: [cfg.dica(d)] })), { densa: true });
+            const colsEl = b.querySelector(".colunas"); if (colsEl) colsEl.style.minHeight = "80px";
+            const colEls = [...b.querySelectorAll(".coluna")];
+            const rotEls = [...b.querySelectorAll(".colunas__rots span")];
+            colEls.forEach((col, i) => {
+              col.style.cursor = "pointer";
+              col.addEventListener("click", () => {
+                colEls.forEach((c, j) => { if (j === i) delete c.dataset.apagada; else c.dataset.apagada = ""; });
+                rotEls.forEach((s, j) => { if (j === i) s.dataset.atual = ""; else delete s.dataset.atual; });
+                const slot = dias[i];
+                if (atualizaElet) atualizaElet(slot.mecs_elet || []);
+                if (atualizaMec) atualizaMec(slot.mecs_mec || []);
+              });
             });
-          });
-          btnTodos.addEventListener("click", limparSelecao);
+          };
+          alternavel(b, "rv-dias", [
+            { nome: "válidos", titulo: "Por dia", recorte: "atendimentos válidos · sem desistência e com M.O.", desenha: () => renderGrafico("validos") },
+            { nome: "bruto", titulo: "Por dia", recorte: "atendimentos brutos · todos", desenha: () => renderGrafico("bruto") },
+            { nome: "desistências", titulo: "Por dia", recorte: "desistências", desenha: () => renderGrafico("desist") },
+            { nome: "sem M.O.", titulo: "Por dia", recorte: "sem mão de obra", desenha: () => renderGrafico("semMO") },
+          ]);
         }, null, { larga: true }],
         ["Eletricistas", null, b => {
           renderBarras(b, a.mecs_elet[pid] || [], "var(--g1)");

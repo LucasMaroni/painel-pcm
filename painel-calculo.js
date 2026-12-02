@@ -972,7 +972,8 @@
         const mecMap = new Map(contar(normais.filter(x => x.mec !== null).map(x => x.mec)));
         const eletMap = new Map(contar(normais.filter(x => x.mec !== null && colabTipo.get(x.mec) === "eletricista").map(x => x.mec)));
         const mecMMap = new Map(contar(normais.filter(x => x.mec !== null && colabTipo.get(x.mec) === "mecanico").map(x => x.mec)));
-        diaSlots.push({ d: fDM(d), ts: d, total: normais.length, desist: desistD,
+        const semMO = normais.filter(x => x.mec === null).length;
+        diaSlots.push({ d: fDM(d), ts: d, total: normais.length, desist: desistD, semMO,
           mecs_elet: [...eletMap.entries()].map(([k, v]) => ({ rot: nomeMecanico(k), n: v })),
           mecs_mec:  [...mecMMap.entries()].map(([k, v]) => ({ rot: nomeMecanico(k), n: v })) });
       }
