@@ -1114,11 +1114,14 @@ const TELAS = {
                 .concat(m.ant == null ? [] : [rotAnterior(pid) + ": " + inteiro(m.ant) + " (" + (m.n - m.ant >= 0 ? "+" : "") + inteiro(m.n - m.ant) + ")"]) };
           }));
         };
+        const FILTROS = ["validos", "bruto", "desist", "semMO"];
+        let filtroAtual = "validos";
         return [
-        ["Por dia", null, b => {
+        ["Atendimentos válidos", null, b => {
           const dias = (a.dias_rv || {})[pid] || [];
           if (!dias.length) { b.append(el("p", "bloco__nota", "Sem dados diários.")); return; }
           const renderGrafico = (filtro) => {
+            filtroAtual = filtro;
             b.innerHTML = "";
             const smo = d => d.semMO || 0;
             const cfg = {
@@ -1144,19 +1147,29 @@ const TELAS = {
             });
           };
           alternavel(b, "rv-dias", [
-            { nome: "válidos", titulo: "Por dia", recorte: "atendimentos válidos · sem desistência e com M.O.", desenha: () => renderGrafico("validos") },
-            { nome: "bruto", titulo: "Por dia", recorte: "atendimentos brutos · todos", desenha: () => renderGrafico("bruto") },
-            { nome: "desistências", titulo: "Por dia", recorte: "desistências", desenha: () => renderGrafico("desist") },
-            { nome: "sem M.O.", titulo: "Por dia", recorte: "sem mão de obra", desenha: () => renderGrafico("semMO") },
+            { nome: "válidos", titulo: "Atendimentos válidos", desenha: () => renderGrafico("validos") },
+            { nome: "bruto", titulo: "Atendimentos brutos", desenha: () => renderGrafico("bruto") },
+            { nome: "desistências", titulo: "Desistências", desenha: () => renderGrafico("desist") },
+            { nome: "sem M.O.", titulo: "Sem mão de obra", desenha: () => renderGrafico("semMO") },
           ]);
         }, null, { larga: true }],
         ["Eletricistas", null, b => {
           renderBarras(b, a.mecs_elet[pid] || [], "var(--g1)");
           atualizaElet = (lista) => renderBarras(b, lista, "var(--g1)");
+          ouvir("rv-dias", () => {
+            const f = FILTROS[visoes["rv-dias"] || 0];
+            if (f === "validos" || f === "bruto") atualizaElet(a.mecs_elet[pid] || []);
+            else { b.innerHTML = ""; b.append(el("p", "bloco__nota", f === "semMO" ? "Sem colaborador por definição." : "Sem dados de colaboradores.")); }
+          });
         }],
         ["Mecânicos", null, b => {
           renderBarras(b, a.mecs_mec[pid] || [], "var(--o1)");
           atualizaMec = (lista) => renderBarras(b, lista, "var(--o1)");
+          ouvir("rv-dias", () => {
+            const f = FILTROS[visoes["rv-dias"] || 0];
+            if (f === "validos" || f === "bruto") atualizaMec(a.mecs_mec[pid] || []);
+            else { b.innerHTML = ""; b.append(el("p", "bloco__nota", f === "semMO" ? "Sem colaborador por definição." : "Sem dados de colaboradores.")); }
+          });
         }],
       ]; })(),
     };
