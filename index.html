@@ -1521,12 +1521,13 @@ const TELAS = {
           { nome: "thermo king", titulo: "Thermo King por operação", rola: true, desenha: porOperacao(pd.ops["Thermo King"]) },
         ])],
         ["Agendamentos por tipo", null, b => {
+          b.style.cssText = "display:flex;flex-direction:column;gap:10px;justify-content:stretch";
           const tipos = [["Revisão", "Revisões preventivas"], ["Tacógrafo", "Tacógrafos"], ["Thermo King", "Thermo King"]];
           const COR_SIT = ["var(--go1)", "var(--o1)", "var(--go2)", "var(--go3)", "var(--ruim)", "var(--s2)"];
           for (const [chave, nome] of tipos) {
             const v = vc.por_tipo[chave] || { n: 0, ag: 0, situacao: [] };
             const pctAg = v.n ? pct(100 * v.ag / v.n) : "—";
-            const sec = el("div", ""); sec.style.cssText = "padding:10px 12px;border:1px solid var(--hairline);border-radius:var(--r);margin-bottom:10px";
+            const sec = el("div", ""); sec.style.cssText = "flex:1;padding:10px 12px;border:1px solid var(--hairline);border-radius:var(--r);display:flex;flex-direction:column;justify-content:center";
             const tit = el("div", ""); tit.style.cssText = "font-size:.8rem;font-weight:600;color:var(--tinta-2);margin-bottom:8px;display:flex;justify-content:space-between;text-transform:uppercase;letter-spacing:.04em";
             tit.innerHTML = nome + '<span style="color:var(--tinta-3);font-weight:400">' + inteiro(v.ag) + ' agendadas · ' + pctAg + ' das vencidas</span>';
             sec.append(tit);
