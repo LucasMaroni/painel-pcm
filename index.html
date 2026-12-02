@@ -1095,6 +1095,8 @@ const TELAS = {
           sub: "O.S de desistência encerradas no período" },
         { rot: "Atendimentos", v: v.atend + v.sem, fmt: inteiro, cor: "var(--o2)",
           sub: v.sem ? [el("b", null, inteiro(v.sem)), " O.S sem colaborador no 706"] : "O.S encerradas no período" },
+        { rot: "Atendimentos líquidos", extra: "▲ maior é melhor", v: v.atend - a.desist[pid], fmt: inteiro, cor: "var(--go1)",
+          sub: "sem desistência e com mão de obra" },
       ],
       blocos: (() => {
         let atualizaElet = null, atualizaMec = null;
