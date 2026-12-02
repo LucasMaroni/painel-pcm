@@ -1503,7 +1503,7 @@ const TELAS = {
             const grade = el("div", ""); grade.style.cssText = "display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center";
             for (const [rot, k, cor] of ST) {
               const c = el("div", "");
-              c.style.cssText = "padding:14px 6px;border-radius:var(--r);background:color-mix(in srgb," + cor + " 10%,transparent)";
+              c.style.cssText = "padding:14px 6px;border-radius:var(--r);background:color-mix(in srgb," + cor + " 18%,transparent)";
               const num = el("div", ""); num.style.cssText = "font-size:1.7rem;font-weight:700;color:" + cor; num.textContent = inteiro(x[k]);
               const pctEl = el("div", ""); pctEl.style.cssText = "font-size:.68rem;color:var(--tinta-3);margin-top:2px"; pctEl.textContent = pct(100 * x[k] / 1900) + " da frota";
               const lbl = el("div", ""); lbl.style.cssText = "font-size:.72rem;color:var(--tinta-3);margin-top:2px"; lbl.textContent = rot;
