@@ -1120,15 +1120,16 @@ const TELAS = {
           if (!dias.length) { b.append(el("p", "bloco__nota", "Sem dados diários.")); return; }
           const renderGrafico = (filtro) => {
             b.innerHTML = "";
+            const smo = d => d.semMO || 0;
             const cfg = {
-              validos:  { cor: "var(--go1)", val: d => d.total - d.semMO, dica: d => inteiro(d.total - d.semMO) + " válidos" },
+              validos:  { cor: "var(--go1)", val: d => d.total - smo(d), dica: d => inteiro(d.total - smo(d)) + " válidos" },
               bruto:    { cor: "var(--o1)",  val: d => d.total + d.desist, dica: d => inteiro(d.total + d.desist) + " bruto" },
               desist:   { cor: "var(--ruim)", val: d => d.desist, dica: d => inteiro(d.desist) + " desistência(s)" },
-              semMO:    { cor: "var(--s3)",  val: d => d.semMO, dica: d => inteiro(d.semMO) + " sem M.O." },
+              semMO:    { cor: "var(--s3)",  val: d => smo(d), dica: d => inteiro(smo(d)) + " sem M.O." },
             }[filtro];
             colunas(b, dias.map(d => ({ rot: d.d, txt: cfg.val(d) ? inteiro(cfg.val(d)) : "",
               partes: [{ v: cfg.val(d), cor: cfg.cor }], dica: [cfg.dica(d)] })), { densa: true });
-            const colsEl = b.querySelector(".colunas"); if (colsEl) colsEl.style.minHeight = "80px";
+            const colsEl = b.querySelector(".colunas"); if (colsEl) colsEl.style.maxHeight = "120px";
             const colEls = [...b.querySelectorAll(".coluna")];
             const rotEls = [...b.querySelectorAll(".colunas__rots span")];
             colEls.forEach((col, i) => {
