@@ -1035,7 +1035,7 @@ const TELAS = {
             if (!lista.length) { b.append(el("p", "bloco__nota", "Nenhum custo no período.")); return; }
             b.classList.add("rola");
             barras(b, lista.map(s => ({
-              rot: s.rot, txt: moedaCurta(s.v), sub: inteiro(s.n) + " O.S", partes: [{ v: s.v, cor: "var(--g1)" }],
+              rot: s.rot, txt: moeda(s.v), sub: inteiro(s.n) + " O.S", partes: [{ v: s.v, cor: "var(--g1)" }],
               dica: [moeda(s.v), inteiro(s.n) + " O.S", pct(r.total ? 100 * s.v / r.total : null) + " do custo total"],
             })));
           }],
@@ -1074,7 +1074,7 @@ const TELAS = {
           { rot: "Maior dia", cor: "var(--verde-claro)", v: maior ? maior.v : null, fmt: moeda,
             sub: maior ? [el("b", null, String(maior.d).padStart(2, "0") + "/" + mesTxt), " · ", el("b", null, inteiro(maior.n)), " pagamentos"] : "sem pagamentos" },
           { rot: "Projeção do mês", extra: "se o ritmo continuar", cor: "var(--verde-claro)", v: pj.mes, fmt: moeda,
-            sub: [el("b", null, moedaCurta(pj.real)), " pago até " + D.ate.slice(0, 5) + " + ", el("b", null, moedaCurta(pj.resto)), " estimado"] },
+            sub: [el("b", null, moeda(pj.real)), " pago até " + D.ate.slice(0, 5) + " + ", el("b", null, moeda(pj.resto)), " estimado"] },
         ],
         cols: 1,
         blocos: [
