@@ -2186,7 +2186,7 @@ async function abrirGerenciador() {
 
   const ICONE_PASTA = t => '<svg width="' + t + '" height="' + t + '" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>';
   // Pastas com subpastas por mês. "fixos": cria todos os meses de 2026 até hoje, mesmo vazios. O arquivo vai pro mês em que foi anexado (b.mes) ou pelo nome.
-  const PASTAS_MES = { "Ordem de Serviço": { fixos: true }, "Notas Fiscais": { fixos: true } };
+  const PASTAS_MES = { "Portal de Disponibilidade": { fixos: true }, "Ordem de Serviço": { fixos: true }, "Notas Fiscais": { fixos: true } };
   const MESES_PT = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   const MESES_ROT = ["JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"];
   const rotMes = chave => MESES_ROT[Number(chave.slice(5)) - 1] + "/" + chave.slice(0, 4);
@@ -2285,7 +2285,8 @@ async function enviarArquivos(ev) {
     const id = "base-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
     await gravarPCM(id, buf);
     const item = { id, nome: f.name, tamanho: f.size, data: Date.now() };
-    const ehDaPasta = (pastaAberta === "Notas Fiscais" && /^141/i.test(f.name)) || (pastaAberta === "Ordem de Serviço" && /^706/i.test(f.name) && !/oficina/i.test(f.name));
+    const ehDaPasta = (pastaAberta === "Notas Fiscais" && /^141/i.test(f.name)) || (pastaAberta === "Ordem de Serviço" && /^706/i.test(f.name) && !/oficina/i.test(f.name))
+      || (pastaAberta === "Portal de Disponibilidade" && /^disponibilidade_ocorrencias/i.test(f.name));
     if (subpastaAberta && ehDaPasta) item.mes = subpastaAberta;
     bases.push(item);
   }
@@ -2356,6 +2357,8 @@ async function recalcularPainel() {
       else if (baseInfo.id === "b141" && entrada.b141) {
         const h = arq.linhas.findIndex(l => (l || []).some(c => String(c ?? "").trim() === "VR. NOTA"));
         entrada.b141 = { ...entrada.b141, nome: entrada.b141.nome + " + " + b.nome, linhas: [...entrada.b141.linhas, ...arq.linhas.slice(h + 1)] };
+      } else if (baseInfo.id === "historico" && entrada.historico) {
+        entrada.historico = { ...entrada.historico, nome: entrada.historico.nome + " + " + b.nome, linhas: [...entrada.historico.linhas, ...arq.linhas.slice(1)] };
       } else entrada[baseInfo.id] = arq;
     }
     if (status) status.textContent = "Calculando os indicadores…";
