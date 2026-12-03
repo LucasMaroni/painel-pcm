@@ -1054,10 +1054,10 @@ const TELAS = {
               const x = dias[d - 1]; if (!x) continue;
               if (cat) { x.p += v; x.np++; } else { x.c += v; x.nc++; }
             }
-            b.append(legenda([["Corretiva (R$ mil)", "var(--g1)"], ["Preventiva", "var(--g2)"]]));
+            b.append(legenda([["Corretiva", "var(--g1)"], ["Preventiva", "var(--g2)"]]));
             colunas(b, dias.map(x => ({
               rot: String(x.d).padStart(2, "0"), atual: x.d >= d1 && x.d <= d2,
-              txt: x.d > ultimo ? "" : nf1.format((x.c + x.p) / 1000),
+              txt: x.d > ultimo ? "" : moeda(x.c + x.p),
               partes: [{ v: x.c, cor: "var(--g1)" }, { v: x.p, cor: "var(--g2)" }],
               dica: x.d > ultimo ? ["Ainda sem dados"]
                 : ["Corretiva: " + moeda(x.c) + " (" + inteiro(x.nc) + " O.S)", "Preventiva: " + moeda(x.p) + " (" + inteiro(x.np) + " O.S)",
@@ -1089,11 +1089,11 @@ const TELAS = {
               "Feriados nacionais considerados no mês: " + ((pj.feriados || []).join(", ") || "nenhum") + ".",
               "A projeção do mês soma o valor já pago com a estimativa dos dias restantes. Trata-se de uma referência de tendência, não de uma meta, e é recalculada a cada atualização dos dados.",
             ]);
-            b.append(legenda([["Realizado (R$ mil)", "var(--verde-claro)"],
+            b.append(legenda([["Realizado", "var(--verde-claro)"],
                               ["Projeção por tipo de dia", "color-mix(in srgb, var(--verde-claro) 30%, transparent)"]]));
             colunas(b, dd.map(x => ({
               rot: String(x.d).padStart(2, "0"), proj: x.proj, atual: !x.proj && x.d >= d1 && x.d <= d2,
-              txt: x.proj ? "" : nf1.format(x.v / 1000), partes: [{ v: x.v, cor: "var(--verde-claro)" }],
+              txt: x.proj ? "" : moeda(x.v), partes: [{ v: x.v, cor: "var(--verde-claro)" }],
               dica: x.proj ? ["Projeção: " + moeda(x.v), "média dos dias do tipo " + TIPO[x.tipo] + " no mês"]
                            : [moeda(x.v), inteiro(x.n) + " pagamentos · " + TIPO[x.tipo]],
             })), { densa: true });
@@ -1107,10 +1107,10 @@ const TELAS = {
             const cm = a.cx_mes || [];
             if (!cm.length) { b.append(el("p", "bloco__nota", "Sem histórico do Caixinha.")); return; }
             const cor = "var(--verde-claro)", corProj = "color-mix(in srgb, var(--verde-claro) 30%, transparent)";
-            b.append(legenda([["Pago (R$ mil)", cor], ["Projeção do mês", corProj]]));
+            b.append(legenda([["Pago", cor], ["Projeção do mês", corProj]]));
             colunas(b, cm.map(m => {
               const resto = m.atual ? (pj.resto || 0) : 0;
-              return { rot: nomeDoMes(m.mes).slice(0, 3), txt: nf1.format(m.v / 1000),
+              return { rot: nomeDoMes(m.mes).slice(0, 3), txt: moeda(m.v),
                 partes: [{ v: m.v, cor }, ...(resto ? [{ v: resto, cor: corProj }] : [])],
                 dica: m.atual
                   ? ["Pago até " + D.ate.slice(0, 5) + ": " + moeda(m.v) + " (" + inteiro(m.n) + " pagamentos)",
