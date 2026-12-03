@@ -379,32 +379,32 @@ body {
 .splash__centro { display: flex; flex-direction: column; align-items: center; gap: 28px; }
 .splash__emblema {
   position: relative; display: grid; place-items: center;
-  width: 9rem; height: 9rem; border-radius: 50%;
+  width: 11rem; height: 11rem; border-radius: 50%;
   background: #2a2f38;
   box-shadow:
-    0 0 60px rgba(245, 197, 24, .15),
-    0 0 120px rgba(245, 197, 24, .06),
+    0 0 80px rgba(245, 197, 24, .2),
+    0 0 160px rgba(245, 197, 24, .08),
     0 20px 50px rgba(0, 0, 0, .4);
 }
 .splash__anel {
-  position: absolute; inset: -9px; border-radius: 50%;
-  border: 3px solid rgba(245, 197, 24, .12);
+  position: absolute; inset: -10px; border-radius: 50%;
+  border: 3px solid rgba(245, 197, 24, .15);
   border-top-color: #f5c518;
   animation: splash-gira 1s linear infinite;
 }
 .splash__anel2 {
-  position: absolute; inset: -22px; border-radius: 50%;
+  position: absolute; inset: -26px; border-radius: 50%;
   border: 2px solid rgba(245, 197, 24, .06);
   border-bottom-color: rgba(245, 197, 24, .35);
   animation: splash-gira 2.8s linear infinite reverse;
 }
 .splash__rino {
-  width: 5.4rem; height: 5.4rem;
+  width: 7rem; height: 7rem; object-fit: contain;
   transform-origin: 30% 85%;
   animation: splash-ruge 1.8s ease-in-out infinite;
   filter: drop-shadow(0 0 0 rgba(245, 213, 42, 0));
 }
-.splash__ondas { position: absolute; left: 76%; top: 68%; width: 0; height: 0; }
+.splash__ondas { position: absolute; left: 75%; top: 67%; width: 0; height: 0; }
 .splash__ondas > span {
   position: absolute; left: -.9rem; top: -.9rem; width: 1.8rem; height: 1.8rem;
   border-radius: 50%;
