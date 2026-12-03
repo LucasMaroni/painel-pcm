@@ -190,10 +190,15 @@
    *   Interna, vale este arquivo (entra por último, por cima do BI). Linha de outro setor nele é ignorada; O.S da
    *   oficina que só o BI tem continua (sem mecânico).
    */
+  // Linha do cabeçalho do 706: cada mês pode vir com linhas de título diferentes; acha pela coluna, com 1 como padrão
+  function cab706(linhas) {
+    const i = (linhas || []).slice(0, 8).findIndex((l) => (l || []).some((c) => String(c ?? "").trim() === "Data/Hora Entrada"));
+    return i < 0 ? 1 : i;
+  }
   function ler706(arqs, oficina) {
     if ((!arqs || !arqs.length) && !oficina) throw new Error("Nenhum arquivo 706 na pasta Arquivos Painel.");
-    const listas = porData(arqs || []).map((a) => objetos(a.linhas, 1).filter((x) => num(x["Filial OS"]) === 1));
-    if (oficina) listas.push(objetos(oficina.linhas, 1).filter((x) => num(x["Filial OS"]) === 1 && str(x["Setor OS"]).trim() === SETOR.oficina));
+    const listas = porData(arqs || []).map((a) => objetos(a.linhas, cab706(a.linhas)).filter((x) => num(x["Filial OS"]) === 1));
+    if (oficina) listas.push(objetos(oficina.linhas, cab706(oficina.linhas)).filter((x) => num(x["Filial OS"]) === 1 && str(x["Setor OS"]).trim() === SETOR.oficina));
     return semRepetir(listas, (x) => str(x.OS)).map((x) => {
       const abertura = data(x["Data/Hora Entrada"]), enc = data(x["Data Encerramento"]);
       const marca = str(x.Marca).toUpperCase().trim(), modelo = str(x.Modelo).toUpperCase();
@@ -1170,7 +1175,7 @@
       return { linhas: primeira, abas: Object.fromEntries(Object.entries(abas).filter(([n]) => !/postos/i.test(n))) };
     }
     if (!COLUNAS[baseId]) return { linhas: primeira };
-    const h = baseId === "o706" || baseId === "oficina" ? 1
+    const h = baseId === "o706" || baseId === "oficina" ? cab706(primeira)
       : baseId === "b141" ? primeira.findIndex((l) => (l || []).some((c) => String(c ?? "").trim() === "VR. NOTA")) : 0;
     if (h < 0) return { linhas: primeira };
     const cab = (primeira[h] || []).map((c) => String(c ?? "").trim());
@@ -1187,7 +1192,7 @@
   // Versão das REGRAS deste arquivo. O cálculo guardado no SharePoint só vale com a mesma versão: mudou uma
   // regra (ou o formato do D), suba este número para todos recalcularem. Versão nova do portal sem mudança
   // aqui NÃO obriga a recalcular (quem abrisse primeiro esperaria a leitura das bases).
-  const VERSAO = "2026-12-03.1";   // custo de manutenção mês a mês do ano (Tiago)
+  const VERSAO = "2026-12-03.2";   // custo de manutenção mês a mês do ano (Tiago)
 
   const API = { VERSAO, calcular, baseDoArquivo, reduzir, mesDoNome, BASES, r2, montarPeriodos, feriados, nomeClassificacao, nomeMecanico, nomeSetor, data,
     CONFIG: { META_ACEITE_SOS, PROJETOS_PCM, CAIXINHA_DESDE, APROVADORES_CAIXINHA } };

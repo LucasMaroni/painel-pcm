@@ -2263,10 +2263,9 @@ async function abrirGerenciador() {
   // Agrupamento por departamento baseado nos padrões de BASES do painel-calculo.js
   const GRUPOS = [
     { nome: "Portal de Disponibilidade", ids: ["historico"] },
-    { nome: "Ordem de Serviço", ids: ["o706"] },
+    { nome: "Ordem de Serviço", ids: ["o706", "osPowerBI"] },
     { nome: "Notas Fiscais", ids: ["b141"] },
     { nome: "Gerencia Geral | Custos", ids: ["caixinha"] },
-    { nome: "Gerencia Geral | Performance", ids: ["osPowerBI"] },
     { nome: "Sinistros", ids: ["abastecimentos"] },
     { nome: "Periféricos", ids: ["perifericos", "cameras"] },
     { nome: "Oficina Interna", ids: ["oficina"] },
@@ -2290,7 +2289,10 @@ async function abrirGerenciador() {
   const MESES_PT = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   const MESES_ROT = ["JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"];
   const rotMes = chave => MESES_ROT[Number(chave.slice(5)) - 1] + "/" + chave.slice(0, 4);
+  const SUB_POWERBI = "0-powerbi";
   function mesDoArquivo(b) {
+    const base = window.PAINEL_CALCULO ? window.PAINEL_CALCULO.baseDoArquivo(b.nome) : null;
+    if (base && base.id === "osPowerBI") return SUB_POWERBI;
     if (b.mes) return b.mes;
     const n = String(b.nome).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
     const m = MESES_PT.findIndex(x => n.includes(x));
@@ -2300,7 +2302,7 @@ async function abrirGerenciador() {
     const ano = y4 ? Number(y4[0]) : (m <= env.getMonth() ? env.getFullYear() : env.getFullYear() - 1);
     return ano + "-" + String(m + 1).padStart(2, "0");
   }
-  const rotuloMes = k => k === "9999-99" ? "SEM MÊS" : rotMes(k);
+  const rotuloMes = k => k === SUB_POWERBI ? "Ordem de Serviço | Power BI" : k === "9999-99" ? "SEM MÊS" : rotMes(k);
 
   const porGrupo = {};
   bases.forEach((b, i) => { const g = grupoDoArquivo(b.nome); (porGrupo[g] || (porGrupo[g] = [])).push({ ...b, idx: i }); });
@@ -2314,6 +2316,7 @@ async function abrirGerenciador() {
       const ult = hoje.getFullYear() === 2026 ? hoje.getMonth() + 1 : (hoje.getFullYear() > 2026 ? 12 : 1);
       for (let m = 1; m <= ult; m++) porMes["2026-" + String(m).padStart(2, "0")] = [];
     }
+    if (pastaAberta === "Ordem de Serviço") porMes[SUB_POWERBI] = [];
     (porGrupo[grupoBase(pastaAberta)] || []).forEach(b => { const k = mesDoArquivo(b); (porMes[k] || (porMes[k] = [])).push(b); });
   }
   if (!pastaMes || !porMes[subpastaAberta]) subpastaAberta = null;
@@ -2339,7 +2342,7 @@ async function abrirGerenciador() {
         ? '<table class="dev-arq-tabela"><thead><tr><th>Arquivo</th><th>Tamanho</th><th>Enviado</th><th></th></tr></thead><tbody>'
           + lista.map(b => '<tr><td>' + b.nome + '</td><td>' + tam(b.tamanho) + '</td><td>' + dtFmt(b.data) + '</td>'
             + '<td><button class="apagar" data-idx="' + b.idx + '">Apagar</button></td></tr>').join("") + '</tbody></table>'
-        : '<div class="dev-vazio">Pasta vazia. Use <b>Enviar arquivos</b> para anexar a planilha deste mês.</div>');
+        : '<div class="dev-vazio">Pasta vazia. Use <b>Enviar arquivos</b> para anexar a planilha aqui.</div>');
   } else {
     tabelaHtml = '<div class="dev-pastas">';
     for (const g of GRUPOS) {
