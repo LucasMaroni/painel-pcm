@@ -853,6 +853,12 @@
       t[p.id] = r;
     });
     t.serie = semanas.map((p) => ({ rot: p.rotulo, id: p.id, Corretiva: t[p.id].Corretiva.valor, Preventiva: t[p.id].Preventiva.valor }));
+    t.custo_mes = [];
+    for (let m = Date.UTC(ano(iniMes), 0, 1); m <= iniMes; m = somaMeses(m, 1)) {
+      const x = abertasEm(o, () => true, m, somaMeses(m, 1));
+      const yc = x.filter((z) => z.cat === "Corretiva"), yp = x.filter((z) => z.cat === "Preventiva");
+      t.custo_mes.push({ mes: fAM(m), c: r2(somaC(yc)), nc: yc.length, p: r2(somaC(yp)), np: yp.length });
+    }
     const baseReg = abertasEm(o, baseCusto, iniMes, ultimoDia + DIA).filter((x) => x.cat === "Corretiva" || x.cat === "Preventiva");
     const nomesCl = [...new Set(baseReg.map((x) => nomeClassificacao(x.Classificacao)))].sort();
     t.reg = { classes: nomesCl, os: baseReg.map((x) => [diaN(x.abertura), x.cat === "Corretiva" ? 0 : 1, nomesCl.indexOf(nomeClassificacao(x.Classificacao)), r2(x.custo), x.tem_nf ? 1 : 0]) };
@@ -1181,7 +1187,7 @@
   // Versão das REGRAS deste arquivo. O cálculo guardado no SharePoint só vale com a mesma versão: mudou uma
   // regra (ou o formato do D), suba este número para todos recalcularem. Versão nova do portal sem mudança
   // aqui NÃO obriga a recalcular (quem abrisse primeiro esperaria a leitura das bases).
-  const VERSAO = "2026-12-01.2";   // leitura do Histórico do Portal (aceite + MTTR por departamento)
+  const VERSAO = "2026-12-03.1";   // custo de manutenção mês a mês do ano (Tiago)
 
   const API = { VERSAO, calcular, baseDoArquivo, reduzir, mesDoNome, BASES, r2, montarPeriodos, feriados, nomeClassificacao, nomeMecanico, nomeSetor, data,
     CONFIG: { META_ACEITE_SOS, PROJETOS_PCM, CAIXINHA_DESDE, APROVADORES_CAIXINHA } };

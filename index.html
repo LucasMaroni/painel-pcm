@@ -504,7 +504,7 @@ body {
 
 <!-- Libs opcionais para recalcular (o desenvolvedor coloca ao lado do index.html) -->
 <script src="xlsx-bundle.js" onerror=""></script>
-<script src="painel-calculo.js?v=20261201" onerror=""></script>
+<script src="painel-calculo.js?v=20261203" onerror=""></script>
 
 <script>
 /* Painel de PCM — versão standalone.
@@ -966,8 +966,61 @@ function telaReparo(a, pid, nomeSetor, nota) {
   };
 }
 
+function telaTiagoAno(a) {
+  const M = ANO.meses, ymAtual = ANO.atual, verde = "var(--verde-claro)", verdeProj = "color-mix(in srgb, var(--verde-claro) 30%, transparent)";
+  const soma = (l, f) => l.reduce((s, x) => s + f(x), 0);
+  const C = soma(M, m => m.c), P = soma(M, m => m.p), nC = soma(M, m => m.nc), nP = soma(M, m => m.np), comDado = M.filter(m => m.tem).length;
+  const pj = a.cx_proj || {};
+  const cm = M.map(m => (a.cx_mes || []).find(x => x.mes === m.ym) || { mes: m.ym, v: 0, n: 0, vazio: true });
+  const cxTotal = soma(cm, m => m.v), cxN = soma(cm, m => m.n), cxMeses = cm.filter(m => !m.vazio).length;
+  const maiorCx = cm.reduce((mx, m) => (!mx || m.v > mx.v ? m : mx), null);
+  return { secoes: [
+    { titulo: "Custos da manutenção · Ano " + ANO.ano, cols: 1,
+      resumo: [
+        { rot: "Corretiva", extra: "▼ menor é melhor", v: C, fmt: moeda, sub: [el("b", null, inteiro(nC)), " O.S"] },
+        { rot: "Preventiva", v: P, fmt: moeda, sub: [el("b", null, inteiro(nP)), " O.S"] },
+        { rot: "Custo total", v: C + P, fmt: moeda, sub: [el("b", null, inteiro(comDado)), comDado === 1 ? " mês com dados" : " meses com dados"] },
+      ],
+      blocos: [
+        ["Custo por mês", "corretiva e preventiva, pela abertura da O.S", b => {
+          b.append(legenda([["Corretiva (R$ mil)", "var(--g1)"], ["Preventiva", "var(--g2)"]]));
+          colunas(b, M.map(m => ({
+            rot: nomeDoMes(m.ym).slice(0, 3), atual: m.ym === ymAtual,
+            txt: m.tem ? nf1.format((m.c + m.p) / 1000) : "",
+            partes: [{ v: m.c, cor: "var(--g1)" }, { v: m.p, cor: "var(--g2)" }],
+            dica: !m.tem ? ["Sem dados deste mês"]
+              : [nomeDoMes(m.ym) + (m.ym === ymAtual ? " (em andamento)" : ""), "Corretiva: " + moeda(m.c) + " (" + inteiro(m.nc) + " O.S)",
+                 "Preventiva: " + moeda(m.p) + " (" + inteiro(m.np) + " O.S)", "Total: " + moeda(m.c + m.p)],
+          })));
+        }, "Meses fechados vêm do arquivo de cada mês; o mês corrente é o acumulado até o último dia dos dados.", { larga: true }],
+      ] },
+    { titulo: "Caixinha · Ano " + ANO.ano, cor: verde,
+      resumo: [
+        { rot: "Gastos com Caixinha", extra: "pago à vista no ano", cor: verde, v: cxTotal, fmt: moeda, sub: [el("b", null, inteiro(cxN)), " pagamentos"] },
+        { rot: "Média por mês", cor: verde, v: cxMeses ? cxTotal / cxMeses : null, fmt: moeda, sub: [el("b", null, inteiro(cxMeses)), cxMeses === 1 ? " mês" : " meses"] },
+        { rot: "Maior mês", cor: verde, v: maiorCx && !maiorCx.vazio ? maiorCx.v : null, fmt: moeda,
+          sub: maiorCx && !maiorCx.vazio ? [el("b", null, nomeDoMes(maiorCx.mes)), " · ", el("b", null, inteiro(maiorCx.n)), " pagamentos"] : "sem pagamentos" },
+      ],
+      cols: 1,
+      blocos: [
+        ["Caixinha por mês", "pago à vista", b => {
+          b.append(legenda([["Pago (R$ mil)", verde], ["Projeção do mês", verdeProj]]));
+          colunas(b, cm.map(m => {
+            const atual = m.mes === ymAtual, resto = atual ? (pj.resto || 0) : 0;
+            return { rot: nomeDoMes(m.mes).slice(0, 3), atual, txt: m.vazio ? "" : nf1.format(m.v / 1000),
+              partes: [{ v: m.v, cor: verde }, ...(resto ? [{ v: resto, cor: verdeProj }] : [])],
+              dica: m.vazio ? ["Sem dados deste mês"]
+                : atual ? ["Pago até " + D.ate.slice(0, 5) + ": " + moeda(m.v) + " (" + inteiro(m.n) + " pagamentos)", "Projeção do mês: " + moeda(m.v + resto)]
+                : [moeda(m.v), inteiro(m.n) + " pagamentos"] };
+          }));
+        }, "Mesma regra dos cards: pagos, aprovados pelos gestores da manutenção, despesa de veículo.", { larga: true }],
+      ] },
+  ] };
+}
+
 const TELAS = {
   tiago(a, pid) {
+    if (pid === "ano") return telaTiagoAno(a);
     const r = pid === "custom" ? tiagoIntervalo(a, estado.d1, estado.d2) : a[pid], cx = r.caixinha || {};
     const pc = r.total ? 100 * r.Corretiva.valor / r.total : null;
     const [d1, d2] = diasDoPeriodo(pid), ndias = d2 - d1 + 1;
@@ -1856,12 +1909,36 @@ const SO_MES = new Set(["mirella"]);
 function periodosDaArea(id) {
   /* 02/12: o filtro tem só o Mês e o Personalizável; as semanas saíram. Onde não há registro
      por dia, o Personalizável fica clicável e a tela avisa (em vez de aparecer desligado). */
-  return new Set(["mes", "custom"]);
+  return new Set(COM_ANO.has(id) ? ["mes", "custom", "ano"] : ["mes", "custom"]);
+}
+/* Ano 2026: visão mês a mês, só para quem tem série mensal (Tiago). ANO guarda o custo de cada mês, montado ao escolher o filtro. */
+const COM_ANO = new Set(["tiago"]);
+const CACHE_MES = {};
+let ANO = null;
+async function carregaAno() {
+  const a = D.areas.tiago, ano = D.ini_iso.slice(0, 4), atual = ymDe(D.ini_iso);
+  const meses = Array.from({ length: 12 }, (_, k) => ({ ym: ano + "-" + String(k + 1).padStart(2, "0"), c: 0, nc: 0, p: 0, np: 0, tem: false }));
+  for (const x of a.custo_mes || []) {
+    const m = meses.find(z => z.ym === x.mes);
+    if (m && (x.nc || x.np)) Object.assign(m, { c: x.c, nc: x.nc, p: x.p, np: x.np, tem: true });
+  }
+  for (const mm of MESES) {
+    const m = meses.find(z => z.ym === mm.ym); if (!m) continue;
+    let t = a;
+    if (mm.ym !== atual) {
+      if (!(mm.ym in CACHE_MES)) CACHE_MES[mm.ym] = await buscaJSON("dados-" + mm.ym + ".json");
+      t = CACHE_MES[mm.ym] && CACHE_MES[mm.ym].areas ? CACHE_MES[mm.ym].areas.tiago : null;
+    }
+    const r = t && t.mes;
+    if (r && r.Corretiva) Object.assign(m, { c: r.Corretiva.valor, nc: r.Corretiva.n, p: r.Preventiva.valor, np: r.Preventiva.n, tem: true });
+  }
+  ANO = { ano, atual, meses };
 }
 if (!periodosDaArea(estado.area).has(estado.periodo)) estado.periodo = "mes";
 function diasDoPeriodo(pid) {
   if (pid === "custom") return [estado.d1, estado.d2];
-  const p = D.periodos.find(x => x.id === pid);
+  if (pid === "ano") pid = "mes";
+  const p =D.periodos.find(x => x.id === pid);
   return [p.d1, p.d2];
 }
 /* Soma no navegador as O.S e o Caixinha do intervalo de dias (mesmas regras do gerador) */
@@ -2035,11 +2112,14 @@ function vaiParaMes(ym) {
 const filtroPer = suspenso(document.getElementById("periodos"), {
   icone: "calendario", rotulo: "Período",
   opcoes: MESES.map(m => ({ id: "m:" + m.ym, nome: m.nome, sub: m.faixa + (m.andamento ? "*" : "") }))
-    .concat([{ id: "custom", nome: "Personalizável", sub: "escolher datas", sep: true, sempre: true,
+    .concat([{ id: "ano", nome: "Ano " + D.ini_iso.slice(0, 4), sub: "mês a mês", sep: true, curto: "Ano " + D.ini_iso.slice(0, 4),
+               subBtn: () => "janeiro a dezembro" },
+             { id: "custom", nome: "Personalizável", sub: "escolher datas", sempre: true,
                curto: "Personalizado", subBtn: () => COM_PERSONALIZADO.has(estado.area) && estado.d1 ? diaMes(estado.d1) + " a " + diaMes(estado.d2) : "indisponível nesta área" }]),
-  atual: () => estado.periodo === "custom" ? "custom" : "m:" + ymDe(D.ini_iso),
-  escolhe: id => id !== "custom" ? vaiParaMes(id.slice(2)) : COM_PERSONALIZADO.has(estado.area) ? abrePersonalizado() : troca({ periodo: "custom" }),
-  desligado: id => id !== "custom" ? false : !periodosDaArea(estado.area).has(id),
+  atual: () => estado.periodo === "custom" || estado.periodo === "ano" ? estado.periodo : "m:" + ymDe(D.ini_iso),
+  escolhe: id => id === "ano" ? carregaAno().then(() => troca({ periodo: "ano" }))
+    : id !== "custom" ? vaiParaMes(id.slice(2)) : COM_PERSONALIZADO.has(estado.area) ? abrePersonalizado() : troca({ periodo: "custom" }),
+  desligado: id => id !== "custom" && id !== "ano" ? false : !periodosDaArea(estado.area).has(id),
 });
 /* Painel de datas do período personalizado (início e fim dentro do mês carregado) */
 const caixaPer = document.getElementById("periodos");
@@ -2048,7 +2128,7 @@ function fechaPersonalizado() { if (painelPer) painelPer.remove(); painelPer = n
 function abrePersonalizado() {
   fechaPersonalizado();
   const iso = d => D.ini_iso.slice(0, 8) + String(d).padStart(2, "0");
-  const [a1, a2] = diasDoPeriodo(estado.periodo);
+  const [a1, a2] = estado.d1 ? [estado.d1, estado.d2] : [1, Number(D.fim_iso.slice(8, 10))];
   painelPer = el("div", "filtro__custom");
   const ini = el("input"), fim = el("input");
   [ini, fim].forEach(x => { x.type = "date"; x.min = D.ini_iso; x.max = D.fim_iso; });
