@@ -2154,7 +2154,7 @@ async function listarBases() {
   return lista;
 }
 
-let pastaAberta = null;
+let pastaAberta = null, subpastaAberta = null;
 async function abrirGerenciador() {
   const ov = document.getElementById("dev-overlay");
   ov.hidden = false;
@@ -2188,12 +2188,41 @@ async function abrirGerenciador() {
   bases.forEach((b, i) => { const g = grupoDoArquivo(b.nome); (porGrupo[g] || (porGrupo[g] = [])).push({ ...b, idx: i }); });
   if (!porGrupo[pastaAberta]) pastaAberta = null;
 
+  // Subpastas por mês (só na pasta Ordem de Serviço): mês vem do nome do arquivo; sem ano no nome, usa o ano do envio
+  const MESES_PT = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  const MESES_ROT = ["JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"];
+  function mesDoArquivo(b) {
+    const n = String(b.nome).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    const m = MESES_PT.findIndex(x => n.includes(x));
+    if (m < 0) return { chave: "9999-99", rotulo: "SEM MÊS" };
+    const y4 = n.match(/20\d\d/);
+    const env = b.data ? new Date(b.data) : new Date();
+    const ano = y4 ? Number(y4[0]) : (m <= env.getMonth() ? env.getFullYear() : env.getFullYear() - 1);
+    return { chave: ano + "-" + String(m + 1).padStart(2, "0"), rotulo: MESES_ROT[m] + "/" + ano };
+  }
+  const usaMeses = pastaAberta === "Ordem de Serviço";
+  const porMes = {};
+  if (usaMeses) porGrupo[pastaAberta].forEach(b => { const k = mesDoArquivo(b); (porMes[k.chave] || (porMes[k.chave] = { rotulo: k.rotulo, arqs: [] })).arqs.push(b); });
+  if (!usaMeses || !porMes[subpastaAberta]) subpastaAberta = null;
+
   let tabelaHtml = "";
-  if (bases.length && pastaAberta) {
+  if (bases.length && usaMeses && !subpastaAberta) {
     tabelaHtml = '<div class="dev-pasta-topo"><button class="dev-pasta-voltar" id="dev-pasta-voltar">← Pastas</button>'
-      + '<span class="dev-pasta-titulo">' + ICONE_PASTA(18) + pastaAberta + '</span></div>'
+      + '<span class="dev-pasta-titulo">' + ICONE_PASTA(18) + pastaAberta + '</span></div><div class="dev-pastas">';
+    Object.keys(porMes).sort().forEach(k => {
+      const q = porMes[k].arqs.length;
+      tabelaHtml += '<button class="dev-pasta" data-subpasta="' + k + '">' + ICONE_PASTA(52)
+        + '<span class="dev-pasta__nome">' + porMes[k].rotulo + '</span>'
+        + '<span class="dev-pasta__qtd">' + q + (q === 1 ? ' arquivo' : ' arquivos') + '</span></button>';
+    });
+    tabelaHtml += '</div>';
+  } else if (bases.length && pastaAberta) {
+    const lista = usaMeses ? porMes[subpastaAberta].arqs : porGrupo[pastaAberta];
+    const titulo = usaMeses ? pastaAberta + ' / ' + porMes[subpastaAberta].rotulo : pastaAberta;
+    tabelaHtml = '<div class="dev-pasta-topo"><button class="dev-pasta-voltar" id="dev-pasta-voltar">← ' + (usaMeses ? pastaAberta : 'Pastas') + '</button>'
+      + '<span class="dev-pasta-titulo">' + ICONE_PASTA(18) + titulo + '</span></div>'
       + '<table class="dev-arq-tabela"><thead><tr><th>Arquivo</th><th>Tamanho</th><th>Enviado</th><th></th></tr></thead><tbody>';
-    porGrupo[pastaAberta].forEach(b => {
+    lista.forEach(b => {
       tabelaHtml += '<tr><td>' + b.nome + '</td><td>' + tam(b.tamanho) + '</td><td>' + dtFmt(b.data) + '</td>'
         + '<td><button class="apagar" data-idx="' + b.idx + '">Apagar</button></td></tr>';
     });
@@ -2230,9 +2259,10 @@ async function abrirGerenciador() {
   document.getElementById("dev-recalcular").addEventListener("click", recalcularPainel);
   document.getElementById("dev-limpar").addEventListener("click", limparTudo);
   document.getElementById("dev-exportar").addEventListener("click", exportarDados);
-  ov.querySelectorAll(".dev-pasta").forEach(btn => btn.addEventListener("click", () => { pastaAberta = btn.dataset.pasta; abrirGerenciador(); }));
+  ov.querySelectorAll(".dev-pasta[data-pasta]").forEach(btn => btn.addEventListener("click", () => { pastaAberta = btn.dataset.pasta; subpastaAberta = null; abrirGerenciador(); }));
+  ov.querySelectorAll(".dev-pasta[data-subpasta]").forEach(btn => btn.addEventListener("click", () => { subpastaAberta = btn.dataset.subpasta; abrirGerenciador(); }));
   const voltar = document.getElementById("dev-pasta-voltar");
-  if (voltar) voltar.addEventListener("click", () => { pastaAberta = null; abrirGerenciador(); });
+  if (voltar) voltar.addEventListener("click", () => { if (subpastaAberta) subpastaAberta = null; else pastaAberta = null; abrirGerenciador(); });
   ov.querySelectorAll(".apagar").forEach(btn => btn.addEventListener("click", () => apagarArquivo(Number(btn.dataset.idx))));
 }
 
