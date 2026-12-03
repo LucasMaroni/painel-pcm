@@ -2164,18 +2164,20 @@ async function abrirGerenciador() {
 
   // Agrupamento por departamento baseado nos padrões de BASES do painel-calculo.js
   const GRUPOS = [
-    { nome: "Geral", icone: "🗂️", ids: ["historico"] },
-    { nome: "Manutenção", icone: "🔧", ids: ["o706", "oficina"] },
-    { nome: "Tiago", icone: "👤", ids: ["b141", "caixinha"] },
-    { nome: "José Marcos", icone: "👤", ids: ["osPowerBI"] },
-    { nome: "Wesley", icone: "👤", ids: ["abastecimentos"] },
-    { nome: "Carlos", icone: "👤", ids: ["carlos"] },
-    { nome: "Mirella", icone: "👤", ids: ["perifericos", "cameras"] },
-    { nome: "Outros", icone: "📄", ids: [] },
+    { nome: "Portal de Disponibilidade", ids: ["historico"] },
+    { nome: "Ordem de Serviço", ids: ["o706"] },
+    { nome: "Gerencia Geral 1", ids: ["b141", "caixinha"] },
+    { nome: "Gerencia Geral 2", ids: ["osPowerBI"] },
+    { nome: "Sinistros", ids: ["abastecimentos"] },
+    { nome: "Periféricos", ids: ["perifericos", "cameras"] },
+    { nome: "Oficina Interna", ids: ["oficina"] },
+    { nome: "Telemetria", ids: ["carlos"] },
+    { nome: "S.O.S", ids: [] },
+    { nome: "Outros", ids: [] },
   ];
   const BASES_PCM = window.PAINEL_CALCULO ? window.PAINEL_CALCULO.BASES : [];
   function grupoDoArquivo(nome) {
-    const base = BASES_PCM.find(b => b.re && b.re.test(nome));
+    const base = window.PAINEL_CALCULO ? window.PAINEL_CALCULO.baseDoArquivo(nome) : null;
     if (!base) return "Outros";
     for (const g of GRUPOS) if (g.ids.includes(base.id)) return g.nome;
     return "Outros";
