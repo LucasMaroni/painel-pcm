@@ -2211,11 +2211,9 @@ async function abrirGerenciador() {
   }
 
   ov.innerHTML = '<div class="dev-painel">'
-    + '<div class="dev-painel__cab"><div><h2>Gerenciador de arquivos</h2><small>Bases do Painel de Indicadores</small></div>'
+    + '<div class="dev-painel__cab"><div><h2>Gerenciador de arquivos</h2><small>' + (bases.length ? bases.length + (bases.length === 1 ? ' arquivo' : ' arquivos') + ' em ' + Object.keys(porGrupo).length + (Object.keys(porGrupo).length === 1 ? ' pasta' : ' pastas') : 'Nenhum arquivo enviado') + '</small></div>'
     + '<button class="fechar" id="dev-fechar" aria-label="Fechar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
     + '<div class="dev-painel__corpo">'
-    + '<p>Envie as planilhas do Painel de Indicadores (706, 141, Caixinha, Revisões do Carlos, Abastecimentos, Custo Periféricos, Câmeras, O.S Power BI). '
-    + 'Depois clique em <b>Recalcular</b> para gerar o painel a partir das bases.</p>'
     + (bases.length ? tabelaHtml : '<div class="dev-vazio">Nenhum arquivo enviado ainda.</div>')
     + '<p class="dev-status" id="dev-status"></p>'
     + '</div>'
