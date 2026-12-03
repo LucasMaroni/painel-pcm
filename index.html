@@ -975,10 +975,10 @@ function telaAnoAjusta(tela, a) {
   const maiorCx = cm.reduce((mx, m) => (!mx || m.v > mx.v ? m : mx), null), temMaior = maiorCx && !maiorCx.vazio && maiorCx.v > 0;
 
   tela.secoes[0].blocos[2] = ["Custo por mês", "corretiva e preventiva, pela abertura da O.S", b => {
-    b.append(legenda([["Corretiva (R$ mil)", "var(--g1)"], ["Preventiva", "var(--g2)"]]));
+    b.append(legenda([["Corretiva", "var(--g1)"], ["Preventiva", "var(--g2)"]]));
     colunas(b, M.map(m => ({
       rot: nomeDoMes(m.ym).slice(0, 3),
-      txt: m.tem ? nf1.format((m.c + m.p) / 1000) : "",
+      txt: m.tem ? moeda(m.c + m.p) : "",
       partes: [{ v: m.c, cor: "var(--g1)" }, { v: m.p, cor: "var(--g2)" }],
       dica: !m.tem ? ["Sem dados deste mês"]
         : [nomeDoMes(m.ym) + (m.ym === ymAtual ? " (em andamento)" : ""), "Corretiva: " + moeda(m.c) + " (" + inteiro(m.nc) + " O.S)",
@@ -994,10 +994,10 @@ function telaAnoAjusta(tela, a) {
       sub: temMaior ? [el("b", null, nomeDoMes(maiorCx.mes)), " · ", el("b", null, inteiro(maiorCx.n)), " pagamentos"] : "sem pagamentos" },
   ];
   s1.blocos = [["Caixinha por mês", "pago à vista", b => {
-    b.append(legenda([["Pago (R$ mil)", verde], ["Projeção do mês", verdeProj]]));
+    b.append(legenda([["Pago", verde], ["Projeção do mês", verdeProj]]));
     colunas(b, cm.map(m => {
       const atual = m.mes === ymAtual, resto = atual ? (pj.resto || 0) : 0;
-      return { rot: nomeDoMes(m.mes).slice(0, 3), txt: m.vazio ? "" : nf1.format(m.v / 1000),
+      return { rot: nomeDoMes(m.mes).slice(0, 3), txt: m.vazio ? "" : moeda(m.v),
         partes: [{ v: m.v, cor: verde }, ...(resto ? [{ v: resto, cor: verdeProj }] : [])],
         dica: m.vazio ? ["Sem dados deste mês"]
           : atual ? ["Pago até " + D.ate.slice(0, 5) + ": " + moeda(m.v) + " (" + inteiro(m.n) + " pagamentos)", "Projeção do mês: " + moeda(m.v + resto) + ", se o ritmo continuar"]
