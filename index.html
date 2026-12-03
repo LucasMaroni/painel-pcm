@@ -966,47 +966,69 @@ function telaReparo(a, pid, nomeSetor, nota) {
   };
 }
 
-/* Ano: a mesma tela do Mês, somada no ano; o gráfico por dia dá lugar ao por mês (Custo por mês e Caixinha por mês). */
+/* Ano: a mesma tela do Mês, somada no ano; os gráficos por dia mostram o ano inteiro e entra a seção "Custo por mês". */
 function telaAnoAjusta(tela, a) {
-  const M = ANO.meses, ymAtual = ANO.atual, verde = "var(--verde-claro)", verdeProj = "color-mix(in srgb, var(--verde-claro) 30%, transparent)";
+  const M = ANO.meses, ymAtual = ANO.atual, verde = "var(--verde-claro)";
+  const TIPO = { util: "dia útil", sab: "sábado", dom: "domingo ou feriado" };
   const pj = a.cx_proj || {};
-  const cm = M.map(m => (a.cx_mes || []).find(x => x.mes === m.ym) || { mes: m.ym, v: 0, n: 0, vazio: true });
-  const cxTotal = cm.reduce((s, m) => s + m.v, 0), cxN = cm.reduce((s, m) => s + m.n, 0), cxMeses = cm.filter(m => !m.vazio).length;
-  const maiorCx = cm.reduce((mx, m) => (!mx || m.v > mx.v ? m : mx), null), temMaior = maiorCx && !maiorCx.vazio && maiorCx.v > 0;
+  const dd2 = n => String(n).padStart(2, "0");
+  const diaTxt = x => dd2(x.d) + "/" + x.ym.slice(5, 7);
+  /* Colunas finas (ano todo): só o 1º dia de cada mês leva rótulo, e o valor sai do topo (fica na dica) */
+  const ajustaAno = (b, itens) => {
+    const area = b.querySelector(".colunas"), rots = b.querySelector(".colunas__rots");
+    if (area) area.style.gap = "1px"; if (rots) rots.style.gap = "1px";
+    [...b.querySelectorAll(".colunas__rots span")].forEach((s, i) => {
+      if (itens[i].d === 1) { s.style.overflow = "visible"; s.style.textAlign = "left"; s.style.textOverflow = "clip"; s.style.fontWeight = "600"; }
+    });
+  };
 
-  tela.secoes[0].blocos[2] = ["Custo por mês", "corretiva e preventiva, pela abertura da O.S", b => {
+  const cxDias = ANO.dias.filter(x => x.cx && !x.cx.proj && !x.sem);
+  const cxTotalDias = cxDias.reduce((s, x) => s + x.cx.v, 0);
+  const maior = cxDias.reduce((mx, x) => (!mx || x.cx.v > mx.cx.v ? x : mx), null);
+  const s1 = tela.secoes[1];
+  s1.resumo[1] = { rot: "Média por dia", cor: verde, v: cxDias.length ? cxTotalDias / cxDias.length : null, fmt: moeda,
+    sub: [el("b", null, inteiro(cxDias.length)), cxDias.length === 1 ? " dia no período" : " dias no período"] };
+  s1.resumo[2] = { rot: "Maior dia", cor: verde, v: maior && maior.cx.v > 0 ? maior.cx.v : null, fmt: moeda,
+    sub: maior && maior.cx.v > 0 ? [el("b", null, diaTxt(maior)), " · ", el("b", null, inteiro(maior.cx.n)), " pagamentos"] : "sem pagamentos" };
+
+  tela.secoes[0].blocos[2] = ["Custo por dia", "corretiva e preventiva, pela abertura da O.S, no ano", b => {
     b.append(legenda([["Corretiva (R$ mil)", "var(--g1)"], ["Preventiva", "var(--g2)"]]));
-    colunas(b, M.map(m => ({
-      rot: nomeDoMes(m.ym).slice(0, 3), atual: m.ym === ymAtual,
-      txt: m.tem ? nf1.format((m.c + m.p) / 1000) : "",
-      partes: [{ v: m.c, cor: "var(--g1)" }, { v: m.p, cor: "var(--g2)" }],
-      dica: !m.tem ? ["Sem dados deste mês"]
-        : [nomeDoMes(m.ym) + (m.ym === ymAtual ? " (em andamento)" : ""), "Corretiva: " + moeda(m.c) + " (" + inteiro(m.nc) + " O.S)",
-           "Preventiva: " + moeda(m.p) + " (" + inteiro(m.np) + " O.S)", "Total: " + moeda(m.c + m.p)],
-    })));
+    const itens = ANO.dias.map(x => ({
+      d: x.d, rot: x.d === 1 ? nomeDoMes(x.ym).slice(0, 3) : "", txt: "",
+      partes: [{ v: x.c, cor: "var(--g1)" }, { v: x.p, cor: "var(--g2)" }],
+      dica: x.sem ? [diaTxt(x), "Sem dados"]
+        : [diaTxt(x), "Corretiva: " + moeda(x.c) + " (" + inteiro(x.nc) + " O.S)", "Preventiva: " + moeda(x.p) + " (" + inteiro(x.np) + " O.S)", "Total: " + moeda(x.c + x.p)],
+    }));
+    colunas(b, itens, { densa: true });
+    ajustaAno(b, itens);
   }, null, { larga: true }];
 
-  const s1 = tela.secoes[1];
-  s1.resumo = [
-    { rot: "Gastos com Caixinha", extra: "pago à vista", cor: verde, v: cxTotal, fmt: moeda, sub: [el("b", null, inteiro(cxN)), " pagamentos no ano"] },
-    { rot: "Média por mês", cor: verde, v: cxMeses ? cxTotal / cxMeses : null, fmt: moeda, sub: [el("b", null, inteiro(cxMeses)), cxMeses === 1 ? " mês" : " meses"] },
-    { rot: "Maior mês", cor: verde, v: temMaior ? maiorCx.v : null, fmt: moeda,
-      sub: temMaior ? [el("b", null, nomeDoMes(maiorCx.mes)), " · ", el("b", null, inteiro(maiorCx.n)), " pagamentos"] : "sem pagamentos" },
-  ];
-  s1.blocos = [["Caixinha por mês", "pago à vista", b => {
-    b.append(legenda([["Pago (R$ mil)", verde], ["Projeção do mês", verdeProj]]));
-    colunas(b, cm.map(m => {
-      const atual = m.mes === ymAtual, resto = atual ? (pj.resto || 0) : 0;
-      return { rot: nomeDoMes(m.mes).slice(0, 3), atual, txt: m.vazio ? "" : nf1.format(m.v / 1000),
-        partes: [{ v: m.v, cor: verde }, ...(resto ? [{ v: resto, cor: verdeProj }] : [])],
-        dica: m.vazio ? ["Sem dados deste mês"]
-          : atual ? ["Pago até " + D.ate.slice(0, 5) + ": " + moeda(m.v) + " (" + inteiro(m.n) + " pagamentos)", "Projeção do mês: " + moeda(m.v + resto) + ", se o ritmo continuar"]
-          : [moeda(m.v), inteiro(m.n) + " pagamentos"] };
-    }));
-  }, null, { larga: true }]];
+  s1.blocos = [["Caixinha por dia", null, b => {
+    b.append(legenda([["Realizado (R$ mil)", verde], ["Projeção por tipo de dia", "color-mix(in srgb, var(--verde-claro) 30%, transparent)"]]));
+    const itens = ANO.dias.map(x => {
+      const c = x.cx, v = c ? c.v : 0;
+      return { d: x.d, rot: x.d === 1 ? nomeDoMes(x.ym).slice(0, 3) : "", proj: c && c.proj, txt: "", partes: [{ v, cor: verde }],
+        dica: !c ? [diaTxt(x), "Sem dados"]
+          : c.proj ? [diaTxt(x), "Projeção: " + moeda(v), "média dos dias do tipo " + TIPO[c.tipo] + " no mês"]
+          : [diaTxt(x), moeda(v), inteiro(c.n) + " pagamentos · " + TIPO[c.tipo]] };
+    });
+    colunas(b, itens, { densa: true });
+    ajustaAno(b, itens);
+  }]];
 
-  const s2 = tela.secoes[2];
-  s2.blocos = s2.blocos.slice(1); s2.cols = 1;
+  /* Seção nova: custo mês a mês, logo depois dos custos do dia a dia */
+  tela.secoes.splice(1, 0, { titulo: "Custos da manutenção por mês", cols: 1,
+    blocos: [["Custo por mês", "corretiva e preventiva, pela abertura da O.S", b => {
+      b.append(legenda([["Corretiva (R$ mil)", "var(--g1)"], ["Preventiva", "var(--g2)"]]));
+      colunas(b, M.map(m => ({
+        rot: nomeDoMes(m.ym).slice(0, 3), atual: m.ym === ymAtual,
+        txt: m.tem ? nf1.format((m.c + m.p) / 1000) : "",
+        partes: [{ v: m.c, cor: "var(--g1)" }, { v: m.p, cor: "var(--g2)" }],
+        dica: !m.tem ? ["Sem dados deste mês"]
+          : [nomeDoMes(m.ym) + (m.ym === ymAtual ? " (em andamento)" : ""), "Corretiva: " + moeda(m.c) + " (" + inteiro(m.nc) + " O.S)",
+             "Preventiva: " + moeda(m.p) + " (" + inteiro(m.np) + " O.S)", "Total: " + moeda(m.c + m.p)],
+      })));
+    }]] });
   return tela;
 }
 
@@ -1922,7 +1944,7 @@ async function carregaAno() {
       t = CACHE_MES[mm.ym] && CACHE_MES[mm.ym].areas ? CACHE_MES[mm.ym].areas.tiago : null;
     }
     const r = t && t.mes;
-    if (r && r.Corretiva) Object.assign(m, { c: r.Corretiva.valor, nc: r.Corretiva.n, p: r.Preventiva.valor, np: r.Preventiva.n, tem: true, r });
+    if (r && r.Corretiva) Object.assign(m, { c: r.Corretiva.valor, nc: r.Corretiva.n, p: r.Preventiva.valor, np: r.Preventiva.n, tem: true, r, t });
   }
   /* Soma do ano no mesmo formato de a[pid], para a tela do Mês servir sem mudança */
   const soma = (l, f) => l.reduce((s, x) => s + f(x), 0);
@@ -1946,7 +1968,16 @@ async function carregaAno() {
   r.caixinha = { valor: cxValor, n: cxN, medio: cxN ? cxValor / cxN : null,
     aprovadores: juntaLista(cxR.flatMap(c => c.aprovadores || []), x => x.rot),
     solicitantes: juntaLista(cxR.flatMap(c => c.solicitantes || []), x => x.rot) };
-  ANO = { ano, atual, meses, r };
+  const dias = [], ultimo = Number(D.ate.slice(0, 2));
+  for (const m of meses) {
+    const dm = new Date(+ano, +m.ym.slice(5, 7), 0).getDate(), t = m.t;
+    const os = (t && t.reg && t.reg.os) || [], cxd = (t && t.cx_dia) || [];
+    const arr = Array.from({ length: dm }, (_, k) => ({ ym: m.ym, d: k + 1, c: 0, p: 0, nc: 0, np: 0,
+      sem: !t || (m.ym === atual && k + 1 > ultimo), cx: cxd.find(x => x.d === k + 1) || null }));
+    for (const [d, cat, , v] of os) { const x = arr[d - 1]; if (!x) continue; if (cat) { x.p += v; x.np++; } else { x.c += v; x.nc++; } }
+    dias.push(...arr);
+  }
+  ANO = { ano, atual, meses, r, dias };
 }
 if (!periodosDaArea(estado.area).has(estado.periodo)) estado.periodo = "mes";
 function diasDoPeriodo(pid) {
