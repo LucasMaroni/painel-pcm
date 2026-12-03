@@ -441,8 +441,18 @@ body {
   letter-spacing: .04em; color: var(--tinta-3); padding: 8px 10px; border-bottom: 1px solid var(--hairline); }
 .dev-arq-tabela td { padding: 8px 10px; color: var(--tinta-2); border-bottom: 1px solid color-mix(in srgb, var(--hairline) 50%, transparent); }
 .dev-arq-tabela td:first-child { color: var(--tinta); font-weight: 600; }
-.dev-arq-grupo td { background: color-mix(in srgb, var(--maroni) 10%, transparent); color: var(--maroni) !important; font-size: .78rem; font-weight: 700 !important; letter-spacing: .05em; text-transform: uppercase; padding: 6px 10px; border-bottom: none; }
-.dev-arq-nome { padding-left: 28px !important; }
+.dev-pastas { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+.dev-pasta { font: inherit; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 8px;
+  background: none; border: 1px solid var(--hairline); border-radius: 10px; cursor: pointer; color: var(--maroni);
+  transition: background .15s, transform .15s, border-color .15s; }
+.dev-pasta:hover { background: color-mix(in srgb, var(--maroni) 10%, transparent); border-color: var(--maroni); transform: translateY(-2px); }
+.dev-pasta__nome { color: var(--tinta); font-weight: 700; font-size: .88rem; text-align: center; }
+.dev-pasta__qtd { color: var(--tinta-3); font-size: .74rem; }
+.dev-pasta-topo { display: flex; align-items: center; gap: 14px; }
+.dev-pasta-voltar { font: inherit; font-size: .82rem; font-weight: 600; background: none; color: var(--tinta-2);
+  border: 1px solid var(--hairline); border-radius: 6px; padding: .3rem .7rem; cursor: pointer; }
+.dev-pasta-voltar:hover { color: var(--tinta); border-color: var(--tinta); }
+.dev-pasta-titulo { display: inline-flex; align-items: center; gap: 8px; color: var(--maroni); font-weight: 700; font-size: .95rem; }
 .dev-arq-tabela .apagar {
   font: inherit; font-size: .78rem; font-weight: 600; color: var(--ruim); background: none;
   border: 1px solid color-mix(in srgb, var(--ruim) 40%, transparent); border-radius: 6px;
@@ -2144,6 +2154,7 @@ async function listarBases() {
   return lista;
 }
 
+let pastaAberta = null;
 async function abrirGerenciador() {
   const ov = document.getElementById("dev-overlay");
   ov.hidden = false;
@@ -2170,23 +2181,31 @@ async function abrirGerenciador() {
     return "Outros";
   }
 
+  const ICONE_PASTA = t => '<svg width="' + t + '" height="' + t + '" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>';
+  const porGrupo = {};
+  bases.forEach((b, i) => { const g = grupoDoArquivo(b.nome); (porGrupo[g] || (porGrupo[g] = [])).push({ ...b, idx: i }); });
+  if (!porGrupo[pastaAberta]) pastaAberta = null;
+
   let tabelaHtml = "";
-  if (bases.length) {
-    const porGrupo = {};
-    bases.forEach((b, i) => { const g = grupoDoArquivo(b.nome); (porGrupo[g] || (porGrupo[g] = [])).push({ ...b, idx: i }); });
-    tabelaHtml = '<table class="dev-arq-tabela"><thead><tr><th>Arquivo</th><th>Tamanho</th><th>Enviado</th><th></th></tr></thead><tbody>';
+  if (bases.length && pastaAberta) {
+    tabelaHtml = '<div class="dev-pasta-topo"><button class="dev-pasta-voltar" id="dev-pasta-voltar">← Pastas</button>'
+      + '<span class="dev-pasta-titulo">' + ICONE_PASTA(18) + pastaAberta + '</span></div>'
+      + '<table class="dev-arq-tabela"><thead><tr><th>Arquivo</th><th>Tamanho</th><th>Enviado</th><th></th></tr></thead><tbody>';
+    porGrupo[pastaAberta].forEach(b => {
+      tabelaHtml += '<tr><td>' + b.nome + '</td><td>' + tam(b.tamanho) + '</td><td>' + dtFmt(b.data) + '</td>'
+        + '<td><button class="apagar" data-idx="' + b.idx + '">Apagar</button></td></tr>';
+    });
+    tabelaHtml += '</tbody></table>';
+  } else if (bases.length) {
+    tabelaHtml = '<div class="dev-pastas">';
     for (const g of GRUPOS) {
       const arqs = porGrupo[g.nome];
       if (!arqs || !arqs.length) continue;
-      tabelaHtml += '<tr class="dev-arq-grupo"><td colspan="4">'
-        + '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;margin-right:6px;opacity:.8"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>'
-        + g.nome + '</td></tr>';
-      arqs.forEach(b => {
-        tabelaHtml += '<tr><td class="dev-arq-nome">' + b.nome + '</td><td>' + tam(b.tamanho) + '</td><td>' + dtFmt(b.data) + '</td>'
-          + '<td><button class="apagar" data-idx="' + b.idx + '">Apagar</button></td></tr>';
-      });
+      tabelaHtml += '<button class="dev-pasta" data-pasta="' + g.nome + '">' + ICONE_PASTA(52)
+        + '<span class="dev-pasta__nome">' + g.nome + '</span>'
+        + '<span class="dev-pasta__qtd">' + arqs.length + (arqs.length === 1 ? ' arquivo' : ' arquivos') + '</span></button>';
     }
-    tabelaHtml += '</tbody></table>';
+    tabelaHtml += '</div>';
   }
 
   ov.innerHTML = '<div class="dev-painel">'
@@ -2211,6 +2230,9 @@ async function abrirGerenciador() {
   document.getElementById("dev-recalcular").addEventListener("click", recalcularPainel);
   document.getElementById("dev-limpar").addEventListener("click", limparTudo);
   document.getElementById("dev-exportar").addEventListener("click", exportarDados);
+  ov.querySelectorAll(".dev-pasta").forEach(btn => btn.addEventListener("click", () => { pastaAberta = btn.dataset.pasta; abrirGerenciador(); }));
+  const voltar = document.getElementById("dev-pasta-voltar");
+  if (voltar) voltar.addEventListener("click", () => { pastaAberta = null; abrirGerenciador(); });
   ov.querySelectorAll(".apagar").forEach(btn => btn.addEventListener("click", () => apagarArquivo(Number(btn.dataset.idx))));
 }
 
