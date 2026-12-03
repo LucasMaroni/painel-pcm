@@ -977,7 +977,7 @@ function telaAnoAjusta(tela, a) {
   tela.secoes[0].blocos[2] = ["Custo por mês", "corretiva e preventiva, pela abertura da O.S", b => {
     b.append(legenda([["Corretiva (R$ mil)", "var(--g1)"], ["Preventiva", "var(--g2)"]]));
     colunas(b, M.map(m => ({
-      rot: nomeDoMes(m.ym).slice(0, 3), atual: m.ym === ymAtual,
+      rot: nomeDoMes(m.ym).slice(0, 3),
       txt: m.tem ? nf1.format((m.c + m.p) / 1000) : "",
       partes: [{ v: m.c, cor: "var(--g1)" }, { v: m.p, cor: "var(--g2)" }],
       dica: !m.tem ? ["Sem dados deste mês"]
@@ -997,7 +997,7 @@ function telaAnoAjusta(tela, a) {
     b.append(legenda([["Pago (R$ mil)", verde], ["Projeção do mês", verdeProj]]));
     colunas(b, cm.map(m => {
       const atual = m.mes === ymAtual, resto = atual ? (pj.resto || 0) : 0;
-      return { rot: nomeDoMes(m.mes).slice(0, 3), atual, txt: m.vazio ? "" : nf1.format(m.v / 1000),
+      return { rot: nomeDoMes(m.mes).slice(0, 3), txt: m.vazio ? "" : nf1.format(m.v / 1000),
         partes: [{ v: m.v, cor: verde }, ...(resto ? [{ v: resto, cor: verdeProj }] : [])],
         dica: m.vazio ? ["Sem dados deste mês"]
           : atual ? ["Pago até " + D.ate.slice(0, 5) + ": " + moeda(m.v) + " (" + inteiro(m.n) + " pagamentos)", "Projeção do mês: " + moeda(m.v + resto) + ", se o ritmo continuar"]
