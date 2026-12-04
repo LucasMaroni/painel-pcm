@@ -766,10 +766,13 @@ const ENTRADA = new Promise(r => liberaEntrada = r);
 const PRONTO = new Promise(r => avisaPronto = r);
 const PULA_ENTRADA = "painel-pula-entrada";
 const espera = ms => new Promise(r => setTimeout(r, ms));
-/* Rugido de rinoceronte, sintetizado na hora (Web Audio, sem arquivo de áudio), no compasso da animação:
-   0–.3s o bufo de tomar fôlego; a boca abre em .38s e o rugido segura até ~1s. A voz é um grave rouco
-   (dois dentes-de-serra que sobem e caem, com tremor de ~26 Hz e distorção), moldada por formantes de garganta
-   grande, mais ar e um golpe de peito. ctx/destino/t0 vêm de fora para dar para renderizar fora do ar. */
+/* Rugido de rinoceronte, sintetizado na hora (Web Audio, sem arquivo de áudio), no compasso da animação.
+   O som sai um pouco ANTES de a boca abrir (voz em .14s; a boca abre entre .24s e .38s): entre criar o áudio e
+   o som sair do alto-falante o navegador leva de 50 a 150 ms, então assim ele chega junto com a boca.
+   0–.17s: o bufo de tomar fôlego; a voz segura até ~1s. A voz é um grave grosso e rouco (três dentes-de-serra
+   desafinados + um uma oitava abaixo, que sobem e caem, com tremor de ~18–28 Hz e distorção), moldada por
+   formantes de garganta grande, mais ar e um golpe de peito. ctx/destino/t0 vêm de fora para dar para
+   renderizar fora do ar. */
 function rugidoSom(ctx, destino, t0) {
   const ruido = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 1.6), ctx.sampleRate);
   const d = ruido.getChannelData(0);
@@ -777,53 +780,56 @@ function rugidoSom(ctx, destino, t0) {
   const fonteRuido = () => { const s = ctx.createBufferSource(); s.buffer = ruido; s.start(t0); s.stop(t0 + 1.5); return s; };
   const filtro = (tipo, f, q) => { const n = ctx.createBiquadFilter(); n.type = tipo; n.frequency.value = f; n.Q.value = q; return n; };
   const ganho = v => { const g = ctx.createGain(); g.gain.value = v; return g; };
+  const v = t0 + .14;                                              /* início da voz */
 
-  const mestre = ctx.createGain(); mestre.gain.value = .85;
+  const mestre = ctx.createGain(); mestre.gain.value = .6;
   const compressor = ctx.createDynamicsCompressor();
-  const grave = filtro("lowpass", 4200, .7);
-  mestre.connect(grave); grave.connect(compressor); compressor.connect(destino);
+  const corpo = filtro("lowshelf", 250, .7); corpo.gain.value = 7;  /* mais corpo no grave */
+  const teto = filtro("lowpass", 3600, .7);
+  mestre.connect(corpo); corpo.connect(teto); teto.connect(compressor); compressor.connect(destino);
 
-  /* bufo de tomar fôlego, antes da boca abrir */
+  /* bufo de tomar fôlego, logo antes da boca abrir */
   const bufo = ganho(0);
-  fonteRuido().connect(filtro("bandpass", 650, 1.1)).connect(bufo); bufo.connect(mestre);
-  bufo.gain.setValueAtTime(0, t0 + .02); bufo.gain.linearRampToValueAtTime(.55, t0 + .14); bufo.gain.linearRampToValueAtTime(0, t0 + .32);
+  fonteRuido().connect(filtro("bandpass", 600, 1.1)).connect(bufo); bufo.connect(mestre);
+  bufo.gain.setValueAtTime(0, t0 + .01); bufo.gain.linearRampToValueAtTime(.5, t0 + .08); bufo.gain.linearRampToValueAtTime(0, t0 + .17);
 
-  /* voz: dois dentes-de-serra levemente desafinados, o tom sobe no ataque e cai no fim */
+  /* voz: o tom sobe no ataque e cai no fim */
   const voz = ganho(0);
   const curva = new Float32Array(1024);
-  for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curva[i] = Math.tanh(x * 5); }
+  for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curva[i] = Math.tanh(x * 4); }
   const rouca = ctx.createWaveShaper(); rouca.curve = curva; rouca.oversample = "2x";
-  const tremor = ganho(.5), lfo = ctx.createOscillator(), lfoQuanto = ganho(.5);
-  lfo.type = "triangle"; lfo.frequency.setValueAtTime(20, t0 + .3); lfo.frequency.linearRampToValueAtTime(32, t0 + .8);
-  lfo.connect(lfoQuanto); lfoQuanto.connect(tremor.gain);          /* tremor.gain = .5 ± .5: o rosnado */
-  for (const [detune, nivel] of [[0, 1], [22, .7]]) {
+  const entrada = ganho(.45); entrada.connect(rouca);
+  const tremor = ganho(.65), lfo = ctx.createOscillator(), lfoQuanto = ganho(.35);
+  lfo.type = "triangle"; lfo.frequency.setValueAtTime(18, v); lfo.frequency.linearRampToValueAtTime(28, v + .5);
+  lfo.connect(lfoQuanto); lfoQuanto.connect(tremor.gain);          /* tremor.gain = .65 ± .35: o rosnado */
+  for (const [detune, nivel, mult] of [[0, 1, 1], [24, .75, 1], [-20, .75, 1], [0, .55, .5]]) {
     const o = ctx.createOscillator(); o.type = "sawtooth"; o.detune.value = detune;
-    o.frequency.setValueAtTime(68, t0 + .3);
-    o.frequency.linearRampToValueAtTime(128, t0 + .46);
-    o.frequency.linearRampToValueAtTime(108, t0 + .82);
-    o.frequency.exponentialRampToValueAtTime(58, t0 + 1.18);
-    const g = ganho(nivel); o.connect(g); g.connect(rouca); o.start(t0 + .3); o.stop(t0 + 1.3);
+    o.frequency.setValueAtTime(46 * mult, v);
+    o.frequency.linearRampToValueAtTime(92 * mult, v + .16);
+    o.frequency.linearRampToValueAtTime(78 * mult, v + .52);
+    o.frequency.exponentialRampToValueAtTime(42 * mult, v + .9);
+    const g = ganho(nivel); o.connect(g); g.connect(entrada); o.start(v); o.stop(v + 1);
   }
-  lfo.start(t0 + .3); lfo.stop(t0 + 1.3);
+  lfo.start(v); lfo.stop(v + 1);
   rouca.connect(tremor);
   const garganta = ganho(1);                                          /* formantes de uma garganta grande */
-  for (const [f, q, nivel] of [[480, 4, 1], [1050, 5, .65], [2400, 6, .28]]) {
+  for (const [f, q, nivel] of [[160, 3, .9], [400, 4, 1], [850, 5, .7], [1900, 6, .3]]) {
     const b = filtro("bandpass", f, q), g = ganho(nivel); tremor.connect(b); b.connect(g); g.connect(garganta);
   }
   garganta.connect(voz); voz.connect(mestre);
-  voz.gain.setValueAtTime(0, t0 + .3); voz.gain.linearRampToValueAtTime(1.1, t0 + .4); voz.gain.setValueAtTime(1.1, t0 + .86);
-  voz.gain.linearRampToValueAtTime(0, t0 + 1.25);
+  voz.gain.setValueAtTime(0, v); voz.gain.linearRampToValueAtTime(1.2, v + .1); voz.gain.setValueAtTime(1.2, v + .56);
+  voz.gain.linearRampToValueAtTime(0, v + .96);
 
   /* ar rouco junto com a voz */
   const ar = ganho(0);
-  fonteRuido().connect(filtro("bandpass", 1000, .8)).connect(ar); ar.connect(mestre);
-  ar.gain.setValueAtTime(0, t0 + .3); ar.gain.linearRampToValueAtTime(.3, t0 + .42); ar.gain.setValueAtTime(.3, t0 + .86); ar.gain.linearRampToValueAtTime(0, t0 + 1.2);
+  fonteRuido().connect(filtro("bandpass", 800, .8)).connect(ar); ar.connect(mestre);
+  ar.gain.setValueAtTime(0, v); ar.gain.linearRampToValueAtTime(.28, v + .12); ar.gain.setValueAtTime(.28, v + .56); ar.gain.linearRampToValueAtTime(0, v + .9);
 
   /* golpe de peito */
   const peito = ctx.createOscillator(), peitoG = ganho(0);
-  peito.type = "sine"; peito.frequency.setValueAtTime(70, t0 + .32); peito.frequency.exponentialRampToValueAtTime(38, t0 + .75);
-  peito.connect(peitoG); peitoG.connect(mestre); peito.start(t0 + .32); peito.stop(t0 + .8);
-  peitoG.gain.setValueAtTime(0, t0 + .32); peitoG.gain.linearRampToValueAtTime(.9, t0 + .38); peitoG.gain.exponentialRampToValueAtTime(.001, t0 + .78);
+  peito.type = "sine"; peito.frequency.setValueAtTime(62, v + .02); peito.frequency.exponentialRampToValueAtTime(34, v + .5);
+  peito.connect(peitoG); peitoG.connect(mestre); peito.start(v + .02); peito.stop(v + .55);
+  peitoG.gain.setValueAtTime(0, v + .02); peitoG.gain.linearRampToValueAtTime(1.1, v + .08); peitoG.gain.exponentialRampToValueAtTime(.001, v + .5);
 }
 function tocaRugido() {
   try {
@@ -831,7 +837,7 @@ function tocaRugido() {
     if (!AC) return;
     const ctx = new AC();
     if (ctx.state === "suspended") ctx.resume();
-    rugidoSom(ctx, ctx.destination, ctx.currentTime + .02);
+    rugidoSom(ctx, ctx.destination, ctx.currentTime + .01);
     setTimeout(() => ctx.close().catch(() => {}), 3000);
   } catch (e) {}
 }
