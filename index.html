@@ -767,7 +767,13 @@ async function carregarDados() {
   }
   D = atual;
   const pedido = new URLSearchParams(location.search).get("mes");
-  if (pedido && pedido !== MESES[0].ym) {
+  const maisRecente = MESES.length ? MESES[0].ym : null;
+  if (!pedido && maisRecente && maisRecente !== ymDe(atual.ini_iso)) {
+    let d = null;
+    try { d = await lerPCM("dados-calculados"); if (d && ymDe(d.ini_iso) !== maisRecente) d = null; } catch {}
+    if (!d) try { d = await lerPCM("dados-mes-" + maisRecente); } catch {}
+    if (d) { D = d; MESES = MESES.map(m => m.ym === maisRecente ? infoMes(maisRecente, d) : m); }
+  } else if (pedido && pedido !== MESES[0].ym) {
     let d = MESES.some(m => m.ym === pedido) ? await buscaJSON("dados-" + pedido + ".json") : null;
     if (!d) try { d = await lerPCM("dados-mes-" + pedido); } catch {}
     if (d) { D = d; MESES = MESES.map(m => m.ym === pedido ? infoMes(pedido, d) : m); }
