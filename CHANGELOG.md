@@ -13,6 +13,24 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.2.0 — 04/12/2026
+
+**Feito com apoio do Claude Code (IA)**; mudanças revisadas e aprovadas por Lucas Alves.
+
+### Novo
+- **Todos os meses no filtro de período**: ao Recalcular com planilhas mensais (706 e 141 de cada mês), o painel computa cada mês separadamente e disponibiliza todos no filtro — antes, só o mês mais recente e os que tivessem arquivo `dados-AAAA-MM.json` publicado no repositório.
+- **Visão Ano 2026 completa**: o gráfico "Custo por mês" do Tiago agora preenche todos os meses que foram calculados localmente, mesmo sem JSON publicado.
+- **Exportar todos os meses**: "Exportar dados.json" agora baixa também os `dados-AAAA-MM.json` de cada mês fechado, prontos para publicar no repositório.
+- **`calcular(entrada, mesAlvo)`** no `painel-calculo.js`: parâmetro opcional que faz o cálculo para um mês específico (O.S posteriores ignoradas, encerramentos futuros tratados como abertos).
+- **`mesesDisponiveis(entrada)`**: função auxiliar que descobre quais meses têm dados de O.S no 706.
+
+### Técnico
+- Resultados por mês gravados no IndexedDB (`dados-mes-AAAA-MM`, `dados-meses-lista`); `limparTudo` apaga tudo.
+- `carregarDados()` e `carregaAno()` consultam IndexedDB quando o JSON do servidor não existe.
+- Versão do cálculo: `2026-12-04.1`.
+
+---
+
 ## v1.1.1 — 02/12/2026
 
 **Publicado por:** Paulo Araujo (pnepomuceno20).

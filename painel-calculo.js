@@ -790,14 +790,26 @@
    *                      abastecimentos: [...], perifericos: {nome, linhas}|null, cameras: [...], camerasHist: [...],
    *                      historico: {nome, linhas}|null, osPowerBI: {nome, linhas}|null, agora: Date }
    */
-  function calcular(b) {
-    const o0 = ler706(b.o706, b.oficina);
+  function calcular(b, mesAlvo) {
+    let o0 = ler706(b.o706, b.oficina);
     const n = ler141(b.b141);
     const cx = lerCaixinha(b.caixinha);
-    const ult = maxDe(o0.map((x) => x.abertura));
-    if (ult === null) throw new Error("O 706 não tem nenhuma O.S com data de entrada.");
-    const iniMes = inicioMes(ult), ultimoDia = diaDe(ult);
-    const momentoExtracao = Math.max(ult, maxDe(o0.map((x) => x.enc)) ?? ult);
+    let iniMes, ultimoDia, momentoExtracao;
+    if (mesAlvo) {
+      const [anoA, mesA] = mesAlvo.split("-").map(Number);
+      iniMes = Date.UTC(anoA, mesA - 1, 1);
+      const fimMes = somaMeses(iniMes, 1);
+      o0 = o0.filter((x) => x.abertura === null || x.abertura < fimMes);
+      o0.forEach((x) => { if (x.enc !== null && x.enc >= fimMes) { x.enc = null; x.horas = null; } });
+      if (!o0.some((x) => x.abertura !== null)) throw new Error("Nenhuma O.S com abertura até " + mesAlvo + ".");
+      ultimoDia = fimMes - DIA;
+      momentoExtracao = fimMes - 60000;
+    } else {
+      const ult = maxDe(o0.map((x) => x.abertura));
+      if (ult === null) throw new Error("O 706 não tem nenhuma O.S com data de entrada.");
+      iniMes = inicioMes(ult); ultimoDia = diaDe(ult);
+      momentoExtracao = Math.max(ult, maxDe(o0.map((x) => x.enc)) ?? ult);
+    }
     const periodos = montarPeriodos(iniMes, ultimoDia);
     const iniAnt = inicioMes(iniMes - DIA);
     const temMesAnt = o0.some((x) => x.abertura !== null && x.abertura < iniMes) && o0.some((x) => x.abertura !== null && x.abertura >= iniAnt);
@@ -1192,9 +1204,18 @@
   // Versão das REGRAS deste arquivo. O cálculo guardado no SharePoint só vale com a mesma versão: mudou uma
   // regra (ou o formato do D), suba este número para todos recalcularem. Versão nova do portal sem mudança
   // aqui NÃO obriga a recalcular (quem abrisse primeiro esperaria a leitura das bases).
-  const VERSAO = "2026-12-03.2";   // custo de manutenção mês a mês do ano (Tiago)
+  function mesesDisponiveis(b) {
+    try {
+      const o0 = ler706(b.o706, b.oficina);
+      const meses = new Set();
+      for (const x of o0) if (x.abertura !== null) meses.add(fAM(x.abertura));
+      return [...meses].sort();
+    } catch { return []; }
+  }
 
-  const API = { VERSAO, calcular, baseDoArquivo, reduzir, mesDoNome, BASES, r2, montarPeriodos, feriados, nomeClassificacao, nomeMecanico, nomeSetor, data,
+  const VERSAO = "2026-12-04.1";   // cálculo por mês-alvo: todos os meses disponíveis no filtro
+
+  const API = { VERSAO, calcular, mesesDisponiveis, baseDoArquivo, reduzir, mesDoNome, BASES, r2, montarPeriodos, feriados, nomeClassificacao, nomeMecanico, nomeSetor, data,
     CONFIG: { META_ACEITE_SOS, PROJETOS_PCM, CAIXINHA_DESDE, APROVADORES_CAIXINHA } };
   raiz.PAINEL_CALCULO = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;

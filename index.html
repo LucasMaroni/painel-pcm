@@ -692,7 +692,7 @@ body {
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
-const VERSAO_PAINEL = "1.1.1";
+const VERSAO_PAINEL = "1.2.0";
 let D = null;
 let PORTAL = null;
 let quieto = false;
@@ -735,7 +735,22 @@ async function existeArquivo(arq) { try { const r = await fetch(arq, { method: "
 async function carregarDados() {
   const atual = await buscaJSON("dados.json");
   if (!atual) {
-    try { const d = await lerPCM("dados-calculados"); if (d) { D = d; PORTAL = D.portal || null; MESES = [infoMes(ymDe(D.ini_iso), D)]; return true; } } catch {}
+    try { const d = await lerPCM("dados-calculados"); if (d) {
+      D = d; PORTAL = D.portal || null;
+      MESES = [infoMes(ymDe(D.ini_iso), D)];
+      const mesesLista = await lerPCM("dados-meses-lista");
+      if (mesesLista) {
+        for (const ym of mesesLista) if (ym !== ymDe(D.ini_iso)) MESES.push(infoMes(ym));
+        MESES.sort((a, b) => b.ym.localeCompare(a.ym));
+      }
+      const pedido = new URLSearchParams(location.search).get("mes");
+      if (pedido && pedido !== MESES[0].ym) {
+        const dm = MESES.some(m => m.ym === pedido) ? await lerPCM("dados-mes-" + pedido) : null;
+        if (dm) { D = dm; PORTAL = dm.portal || null; MESES = MESES.map(m => m.ym === pedido ? infoMes(pedido, dm) : m); }
+        else AVISO_MES = "Não há dados de " + pedido.slice(5, 7) + "/" + pedido.slice(0, 4) + " · mostrando o mês corrente";
+      }
+      return true;
+    }} catch {}
     return false;
   }
   MESES = [infoMes(ymDe(atual.ini_iso), atual)];
@@ -744,10 +759,17 @@ async function carregarDados() {
     if (!(await existeArquivo("dados-" + ym + ".json"))) break;
     MESES.push(infoMes(ym));
   }
+  const mesesLista = await lerPCM("dados-meses-lista");
+  if (mesesLista) {
+    const jaTem = new Set(MESES.map(m => m.ym));
+    for (const ym of mesesLista) if (!jaTem.has(ym)) MESES.push(infoMes(ym));
+    MESES.sort((a, b) => b.ym.localeCompare(a.ym));
+  }
   D = atual;
   const pedido = new URLSearchParams(location.search).get("mes");
   if (pedido && pedido !== MESES[0].ym) {
-    const d = MESES.some(m => m.ym === pedido) ? await buscaJSON("dados-" + pedido + ".json") : null;
+    let d = MESES.some(m => m.ym === pedido) ? await buscaJSON("dados-" + pedido + ".json") : null;
+    if (!d) try { d = await lerPCM("dados-mes-" + pedido); } catch {}
     if (d) { D = d; MESES = MESES.map(m => m.ym === pedido ? infoMes(pedido, d) : m); }
     else AVISO_MES = "Não há dados de " + pedido.slice(5, 7) + "/" + pedido.slice(0, 4) + " · mostrando o mês corrente";
   }
@@ -2223,7 +2245,10 @@ async function carregaAno() {
     const m = meses.find(z => z.ym === mm.ym); if (!m) continue;
     let t = a;
     if (mm.ym !== atual) {
-      if (!(mm.ym in CACHE_MES)) CACHE_MES[mm.ym] = await buscaJSON("dados-" + mm.ym + ".json");
+      if (!(mm.ym in CACHE_MES)) {
+        CACHE_MES[mm.ym] = await buscaJSON("dados-" + mm.ym + ".json");
+        if (!CACHE_MES[mm.ym]) try { CACHE_MES[mm.ym] = await lerPCM("dados-mes-" + mm.ym); } catch {}
+      }
       t = CACHE_MES[mm.ym] && CACHE_MES[mm.ym].areas ? CACHE_MES[mm.ym].areas.tiago : null;
     }
     const r = t && t.mes;
@@ -2728,6 +2753,9 @@ async function limparTudo() {
     for (const b of bases) await apagarPCM(b.id);
     await apagarPCM("bases-lista");
     await apagarPCM("dados-calculados");
+    const mesesLista = await lerPCM("dados-meses-lista");
+    if (mesesLista) for (const ym of mesesLista) await apagarPCM("dados-mes-" + ym);
+    await apagarPCM("dados-meses-lista");
   } catch {}
   D = null; PORTAL = null;
   fecharDev();
@@ -2735,15 +2763,31 @@ async function limparTudo() {
   mostrarTelaUpload();
 }
 
-function exportarDados() {
-  if (!D) return alert("Nenhum dado calculado. Importe os arquivos primeiro.");
-  const json = JSON.stringify(D);
-  const blob = new Blob([json], { type: "application/json" });
+function baixarJSON(dados, nome) {
+  const blob = new Blob([JSON.stringify(dados)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "dados.json";
+  a.download = nome;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+async function exportarDados() {
+  if (!D) return alert("Nenhum dado calculado. Importe os arquivos primeiro.");
+  baixarJSON(D, "dados.json");
+  const mesesLista = await lerPCM("dados-meses-lista");
+  if (mesesLista && mesesLista.length > 1) {
+    const mesAtual = ymDe(D.ini_iso);
+    let exportados = 1;
+    for (const ym of mesesLista) {
+      if (ym === mesAtual) continue;
+      const dm = ym === mesAtual ? D : await lerPCM("dados-mes-" + ym);
+      if (dm) { await new Promise(r => setTimeout(r, 300)); baixarJSON(dm, "dados-" + ym + ".json"); exportados++; }
+    }
+    if (exportados > 1) {
+      const status = document.getElementById("dev-status");
+      if (status) status.textContent = exportados + " arquivos exportados (dados.json + " + (exportados - 1) + " meses fechados).";
+    }
+  }
 }
 
 async function recalcularPainel() {
@@ -2777,12 +2821,28 @@ async function recalcularPainel() {
         entrada.historico = { ...entrada.historico, nome: entrada.historico.nome + " + " + b.nome, linhas: [...entrada.historico.linhas, ...arq.linhas.slice(1)] };
       } else entrada[baseInfo.id] = arq;
     }
-    if (status) status.textContent = "Calculando os indicadores…";
+    if (status) status.textContent = "Identificando os meses disponíveis…";
     await new Promise(r => setTimeout(r, 50));
-    const resultado = PAINEL_CALCULO.calcular({ ...entrada, agora: new Date() });
+    const mesesDisp = PAINEL_CALCULO.mesesDisponiveis(entrada);
+    const mesAtual = mesesDisp[mesesDisp.length - 1];
+    const resultados = {};
+    for (let mi = 0; mi < mesesDisp.length; mi++) {
+      const mes = mesesDisp[mi];
+      if (status) status.textContent = "Calculando " + mes + " (" + (mi + 1) + "/" + mesesDisp.length + ")…";
+      await new Promise(r => setTimeout(r, 10));
+      try { resultados[mes] = PAINEL_CALCULO.calcular({ ...entrada, agora: new Date() }, mes === mesAtual ? undefined : mes); } catch {}
+    }
+    if (!resultados[mesAtual]) throw new Error("Nenhum resultado para o mês mais recente.");
+    const resultado = resultados[mesAtual];
     D = resultado;
     PORTAL = resultado.portal || null;
     await gravarPCM("dados-calculados", resultado);
+    const mesesGravados = Object.keys(resultados).sort();
+    for (const mes of mesesGravados) {
+      if (mes !== mesAtual) await gravarPCM("dados-mes-" + mes, resultados[mes]);
+    }
+    await gravarPCM("dados-meses-lista", mesesGravados);
+    MESES = mesesGravados.map(ym => ym === mesAtual ? infoMes(ym, resultado) : infoMes(ym, resultados[ym])).reverse();
     fecharDev();
     document.querySelector(".app").innerHTML = APP_HTML_ORIGINAL;
     renderizarDashboard();
