@@ -1721,20 +1721,20 @@ const TELAS = {
         ] } },
       ],
       blocos: [
-        ["Em manutenção por marca", "veículos nas concessionárias · " + (ea.fonte === "portal" ? "pelo portal" : "pela O.S"), b => {
-          if (!ea.total) { b.append(el("p", "bloco__nota", "Nenhuma O.S aberta nas concessionárias.")); return; }
+        ["Em manutenção por marca", "veículos nas concessionárias · " + (ea.fonte === "portal" ? "pelo portal" : ea.fonte === "706" ? "pela O.S" : ""), b => {
+          if (!ea.total) { b.append(el("p", "bloco__nota", a.emAberto ? "Nenhum veículo em aberto nas concessionárias." : "Recalcule para ver o cenário atual.")); return; }
           colunas(b, ea.porMarca.map(x => ({
             rot: x.rot, txt: inteiro(x.n), partes: [{ v: x.n, cor: "var(--g1)" }],
             dica: [inteiro(x.n) + " veículos"] })));
         }],
-        ["Em manutenção por tempo", "O.S em aberto nas concessionárias", b => {
-          if (!ea.total) { b.append(el("p", "bloco__nota", "Nenhuma O.S aberta.")); return; }
+        ["Em manutenção por tempo", "tempo de abertura · " + (ea.fonte === "portal" ? "pelo portal" : ea.fonte === "706" ? "pela O.S" : ""), b => {
+          if (!ea.total) { b.append(el("p", "bloco__nota", a.emAberto ? "Nenhum veículo em aberto." : "Recalcule para ver o cenário atual.")); return; }
           barras(b, ea.porFaixa.filter(f => f.n > 0).map(f => ({
             rot: f.rot, partes: [{ v: f.n, cor: "var(--g1)" }],
             txt: inteiro(f.n), dica: [inteiro(f.n) + " veículos"] })));
         }],
         ["Veículos em manutenção", ea.total ? inteiro(ea.total) + " nas concessionárias · em " + (ea.momento || "") : null, b => {
-          if (!ea.lista || !ea.lista.length) { b.append(el("p", "bloco__nota", "Nenhum veículo em manutenção.")); return; }
+          if (!ea.lista || !ea.lista.length) { b.append(el("p", "bloco__nota", a.emAberto ? "Nenhum veículo em manutenção." : "Recalcule para ver o cenário atual.")); return; }
           lista(b, ea.lista.map(x => ({
             titulo: x.placa || "—", meio: x.marca + (x.situacao ? " · " + x.situacao : ""),
             fim: "há " + dias(x.dias), alerta: x.dias >= 7 })),

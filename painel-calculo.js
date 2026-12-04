@@ -1088,7 +1088,7 @@
 
     // ---- Flávio: cenário atual de veículos nas concessionárias (fonte: Portal) ----
     if (casosPortal && casosPortal.length) {
-      const concAbertos = casosPortal.filter((c) => c.dep === "CONCESSIONARIAS" && c.situacao !== "ENCERRADA" && c.fechada === null);
+      const concAbertos = casosPortal.filter((c) => c.dep === "CONCESSIONARIAS" && c.situacao !== "ENCERRADA");
       if (concAbertos.length) {
         const abrevMarca = (m) => ({ "MERCEDES BENZ": "MB", VOLKSWAGEN: "VW" }[m] || m || "SEM MARCA");
         const placaMarca = new Map();
