@@ -1088,31 +1088,28 @@
     const casosPortal = lerHistorico(b.historico);
     const portal = construirPortal(casosPortal, periodos, iniMes) || {};
 
-    // ---- Flávio: cenário atual de veículos nas concessionárias (fonte: Portal) ----
-    if (casosPortal && casosPortal.length) {
-      const concAbertos = casosPortal.filter((c) => c.dep === "CONCESSIONARIAS" && c.situacao === "ABERTA" && !c.status.toLowerCase().includes("aguardando"));
-      if (concAbertos.length) {
-        const abrevMarca = (m) => ({ "MERCEDES BENZ": "MB", VOLKSWAGEN: "VW" }[m] || m || "SEM MARCA");
-        const placaMarca = new Map();
-        for (const x of oTodas) if (x.Placa && x.Marca) placaMarca.set(x.Placa.replace(/[^A-Z0-9]/g, ""), abrevMarca(x.Marca));
-        const marcaDe = (c) => placaMarca.get((c.placa || "").replace(/[^A-Z0-9]/g, "")) || "SEM MARCA";
-        const diasAb = (c) => Math.max(0, Math.floor((momentoExtracao - c.abertura) / DIA));
-        const porMarca = contar(concAbertos.map(marcaDe)).map(([rot, n]) => ({ rot, n }));
-        const porFaixa = FAIXAS_ABERTA.map(([rot, b2], i) => {
-          const lim = i === 0 ? 0 : FAIXAS_ABERTA[i - 1][1];
-          return { rot, n: concAbertos.filter((c) => { const h = (momentoExtracao - c.abertura) / 3600000; return h > lim && h <= b2; }).length };
-        });
-        const listaConc = concAbertos.map((c) => ({
-          placa: c.placa || "—", marca: marcaDe(c), dias: diasAb(c),
-          situacao: c.situacao || null, os: c.os || null,
-        })).sort((a2, b2) => b2.dias - a2.dias);
-        areas.flavio.emAberto = {
-          total: concAbertos.length, porMarca, porFaixa, fonte: "portal",
-          lista: listaConc.slice(0, 50),
-          momento: fDM(momentoExtracao) + " " + fHM(momentoExtracao),
-        };
-      }
+    // ---- cenário atual de veículos parados (fonte: Portal) ----
+    function emAbertoDep(dep) {
+      if (!casosPortal || !casosPortal.length) return null;
+      const abertos = casosPortal.filter((c) => c.dep === dep && c.situacao === "ABERTA" && !c.status.toLowerCase().includes("aguardando"));
+      if (!abertos.length) return null;
+      const abrevMarca = (m) => ({ "MERCEDES BENZ": "MB", VOLKSWAGEN: "VW" }[m] || m || "SEM MARCA");
+      const placaMarca = new Map();
+      for (const x of oTodas) if (x.Placa && x.Marca) placaMarca.set(x.Placa.replace(/[^A-Z0-9]/g, ""), abrevMarca(x.Marca));
+      const marcaDe = (c) => placaMarca.get((c.placa || "").replace(/[^A-Z0-9]/g, "")) || "SEM MARCA";
+      const porMarca = contar(abertos.map(marcaDe)).map(([rot, n]) => ({ rot, n }));
+      const porFaixa = FAIXAS_ABERTA.map(([rot, b2], i) => {
+        const lim = i === 0 ? 0 : FAIXAS_ABERTA[i - 1][1];
+        return { rot, n: abertos.filter((c) => { const h = (momentoExtracao - c.abertura) / 3600000; return h > lim && h <= b2; }).length };
+      });
+      const lista = abertos.map((c) => ({
+        placa: c.placa || "—", marca: marcaDe(c), dias: Math.max(0, Math.floor((momentoExtracao - c.abertura) / DIA)),
+        situacao: c.situacao || null, os: c.os || null,
+      })).sort((a2, b2) => b2.dias - a2.dias);
+      return { total: abertos.length, porMarca, porFaixa, fonte: "portal", lista: lista.slice(0, 100), momento: fDM(momentoExtracao) + " " + fHM(momentoExtracao) };
     }
+    areas.flavio.emAberto = emAbertoDep("CONCESSIONARIAS");
+    areas.wesley.emAberto = emAbertoDep("SINISTROS");
 
     if (casosPortal && casosPortal.length) {
       const osAbertas706 = new Map();
@@ -1266,7 +1263,7 @@
     } catch { return []; }
   }
 
-  const VERSAO = "2026-12-04.5";   // exclui "aguardando validação" do cenário concessionárias
+  const VERSAO = "2026-12-04.6";   // cenário atual reutilizável (Flávio + Wesley)
 
   const API = { VERSAO, calcular, mesesDisponiveis, baseDoArquivo, reduzir, mesDoNome, BASES, r2, montarPeriodos, feriados, nomeClassificacao, nomeMecanico, nomeSetor, data,
     CONFIG: { META_ACEITE_SOS, PROJETOS_PCM, CAIXINHA_DESDE, APROVADORES_CAIXINHA } };

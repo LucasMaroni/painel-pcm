@@ -686,13 +686,13 @@ body {
 
 <!-- Libs opcionais para recalcular (o desenvolvedor coloca ao lado do index.html) -->
 <script src="xlsx-bundle.js" onerror=""></script>
-<script src="painel-calculo.js?v=20261203" onerror=""></script>
+<script src="painel-calculo.js?v=20261204b" onerror=""></script>
 
 <script>
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
-const VERSAO_PAINEL = "1.2.0";
+const VERSAO_PAINEL = "1.3.0";
 let D = null;
 let PORTAL = null;
 let quieto = false;
@@ -1772,8 +1772,31 @@ const TELAS = {
             dica: [inteiro(m.n) + (m.n === 1 ? " sinistro em " : " sinistros em ") + milhoes(m.km)]
               .concat(m.parcial ? ["mês em andamento, até " + D.ate.slice(0, 5)] : []) })));
         }, nota],
-        ["Tempo de reparo por faixa", "O.S de sinistro encerradas no período", b => faixasTempo(b, t), "Setor Sinistro do 706."],
-        ["Taxa de acidentes por motorista", null, semFonte],
+        ...(() => {
+          const ea = a.emAberto || {};
+          const depNome = "sinistros";
+          return [
+            ["Em manutenção por marca", "veículos em sinistro · " + (ea.fonte === "portal" ? "pelo portal" : ""), b => {
+              if (!ea.total) { b.append(el("p", "bloco__nota", a.emAberto ? "Nenhum veículo em aberto em sinistros." : "Recalcule para ver o cenário atual.")); return; }
+              colunas(b, ea.porMarca.map(x => ({
+                rot: x.rot, txt: inteiro(x.n), partes: [{ v: x.n, cor: "var(--g1)" }],
+                dica: [inteiro(x.n) + " veículos"] })));
+            }],
+            ["Em manutenção por tempo", "tempo de abertura · " + (ea.fonte === "portal" ? "pelo portal" : ""), b => {
+              if (!ea.total) { b.append(el("p", "bloco__nota", a.emAberto ? "Nenhum veículo em aberto." : "Recalcule para ver o cenário atual.")); return; }
+              barras(b, ea.porFaixa.filter(f => f.n > 0).map(f => ({
+                rot: f.rot, partes: [{ v: f.n, cor: "var(--g1)" }],
+                txt: inteiro(f.n), dica: [inteiro(f.n) + " veículos"] })));
+            }],
+            ["Veículos em manutenção", ea.total ? inteiro(ea.total) + " em sinistros · em " + (ea.momento || "") : null, b => {
+              if (!ea.lista || !ea.lista.length) { b.append(el("p", "bloco__nota", a.emAberto ? "Nenhum veículo em manutenção." : "Recalcule para ver o cenário atual.")); return; }
+              lista(b, ea.lista.map(x => ({
+                titulo: x.placa || "—", meio: x.marca + (x.situacao ? " · " + x.situacao : ""),
+                fim: "há " + dias(x.dias), alerta: x.dias >= 7 })),
+                "Nenhum veículo em sinistros.");
+            }],
+          ];
+        })(),
       ],
     };
   },
