@@ -481,17 +481,17 @@ body {
   50% { transform: scale(1.03); filter: drop-shadow(0 0 14px rgba(245, 197, 24, .6)) drop-shadow(0 0 40px rgba(245, 197, 24, .26)); }
 }
 @keyframes entrada-halo { 0%, 100% { opacity: .75; transform: scale(1); } 50% { opacity: 1; transform: scale(1.05); } }
-/* Recolhe (toma fôlego), cresce rugindo, treme e volta. O escudo não gira: quem se mexe é a boca. */
+/* Recolhe (toma fôlego), cresce rugindo girando um pouco para a esquerda, treme e volta. */
 @keyframes entrada-ruge {
   0%   { transform: none; }
-  20%  { transform: translateY(1.5%) scale(.95); }
-  32%  { transform: translateY(-2%) scale(1.1); filter: drop-shadow(0 0 8px rgba(245, 197, 24, .9)) drop-shadow(0 0 50px rgba(245, 197, 24, .5)); }
-  38%  { transform: translate(1.2%, -2%) scale(1.1); }
-  44%  { transform: translate(-1.2%, -2.4%) scale(1.1); }
-  50%  { transform: translate(1.2%, -2%) scale(1.1); }
-  56%  { transform: translate(-1.2%, -2.4%) scale(1.1); }
-  62%  { transform: translate(.5%, -2%) scale(1.09); filter: drop-shadow(0 0 8px rgba(245, 197, 24, .85)) drop-shadow(0 0 46px rgba(245, 197, 24, .42)); }
-  84%  { transform: translateY(-.5%) scale(1.02); }
+  20%  { transform: rotate(2deg) translateY(1.5%) scale(.95); }
+  32%  { transform: rotate(-7deg) translateY(-2%) scale(1.1); filter: drop-shadow(0 0 8px rgba(245, 197, 24, .9)) drop-shadow(0 0 50px rgba(245, 197, 24, .5)); }
+  38%  { transform: rotate(-6.5deg) translate(1.2%, -2%) scale(1.1); }
+  44%  { transform: rotate(-7.5deg) translate(-1.2%, -2.4%) scale(1.1); }
+  50%  { transform: rotate(-6.5deg) translate(1.2%, -2%) scale(1.1); }
+  56%  { transform: rotate(-7.5deg) translate(-1.2%, -2.4%) scale(1.1); }
+  62%  { transform: rotate(-7deg) translate(.5%, -2%) scale(1.09); filter: drop-shadow(0 0 8px rgba(245, 197, 24, .85)) drop-shadow(0 0 46px rgba(245, 197, 24, .42)); }
+  84%  { transform: rotate(-2deg) translateY(-.5%) scale(1.02); }
   100% { transform: none; filter: drop-shadow(0 0 9px rgba(245, 197, 24, .4)) drop-shadow(0 0 28px rgba(245, 197, 24, .15)); }
 }
 /* A cabeça sobe (anti-horário) e a mandíbula desce, no mesmo compasso */
