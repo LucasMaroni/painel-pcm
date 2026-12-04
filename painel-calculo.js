@@ -591,6 +591,7 @@
     const iFechada = cab.indexOf("FechadaEm");
     const iSit = cab.indexOf("Situacao");
     const iStatus = cab.indexOf("Status");
+    const iOp = cab.indexOf("Operacao");
     if (iDep < 0 || iAberta < 0) return null;
     const casos = [];
     for (let r = 1; r < linhas.length; r++) {
@@ -612,6 +613,7 @@
         situacao: iSit >= 0 ? String(l[iSit] ?? "").trim() : "",
         tipoVeiculo: iTipo >= 0 ? String(l[iTipo] ?? "").trim() : "",
         status: iStatus >= 0 ? String(l[iStatus] ?? "").trim() : "",
+        operacao: iOp >= 0 ? String(l[iOp] ?? "").trim() : "",
       });
     }
     return casos.length ? casos : null;
@@ -1104,7 +1106,7 @@
       });
       const lista = abertos.map((c) => ({
         placa: c.placa || "—", marca: marcaDe(c), dias: Math.max(0, Math.floor((momentoExtracao - c.abertura) / DIA)),
-        situacao: c.situacao || null, os: c.os || null,
+        situacao: c.situacao || null, os: c.os || null, operacao: c.operacao || null,
       })).sort((a2, b2) => b2.dias - a2.dias);
       return { total: abertos.length, porMarca, porFaixa, fonte: "portal", lista: lista.slice(0, 100), momento: fDM(momentoExtracao) + " " + fHM(momentoExtracao) };
     }
@@ -1263,7 +1265,7 @@
     } catch { return []; }
   }
 
-  const VERSAO = "2026-12-04.6";   // cenário atual reutilizável (Flávio + Wesley)
+  const VERSAO = "2026-12-04.7";   // operacao no emAberto
 
   const API = { VERSAO, calcular, mesesDisponiveis, baseDoArquivo, reduzir, mesDoNome, BASES, r2, montarPeriodos, feriados, nomeClassificacao, nomeMecanico, nomeSetor, data,
     CONFIG: { META_ACEITE_SOS, PROJETOS_PCM, CAIXINHA_DESDE, APROVADORES_CAIXINHA } };

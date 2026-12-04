@@ -686,7 +686,7 @@ body {
 
 <!-- Libs opcionais para recalcular (o desenvolvedor coloca ao lado do index.html) -->
 <script src="xlsx-bundle.js" onerror=""></script>
-<script src="painel-calculo.js?v=20261204b" onerror=""></script>
+<script src="painel-calculo.js?v=20261204c" onerror=""></script>
 
 <script>
 /* Painel de PCM — versão standalone.
@@ -1774,26 +1774,19 @@ const TELAS = {
         }, nota],
         ...(() => {
           const ea = a.emAberto || {};
-          const depNome = "sinistros";
+          const msgVazio = a.emAberto ? "Nenhum veículo em sinistro." : "Recalcule para ver o cenário atual.";
           return [
-            ["Em manutenção por marca", "veículos em sinistro · " + (ea.fonte === "portal" ? "pelo portal" : ""), b => {
-              if (!ea.total) { b.append(el("p", "bloco__nota", a.emAberto ? "Nenhum veículo em aberto em sinistros." : "Recalcule para ver o cenário atual.")); return; }
+            ["Sinistros por marca", ea.total ? inteiro(ea.total) + " veículos · " + (ea.fonte === "portal" ? "pelo portal" : "") : null, b => {
+              if (!ea.total) { b.append(el("p", "bloco__nota", msgVazio)); return; }
               colunas(b, ea.porMarca.map(x => ({
                 rot: x.rot, txt: inteiro(x.n), partes: [{ v: x.n, cor: "var(--g1)" }],
                 dica: [inteiro(x.n) + " veículos"] })));
             }],
-            ["Em manutenção por tempo", "tempo de abertura · " + (ea.fonte === "portal" ? "pelo portal" : ""), b => {
-              if (!ea.total) { b.append(el("p", "bloco__nota", a.emAberto ? "Nenhum veículo em aberto." : "Recalcule para ver o cenário atual.")); return; }
-              barras(b, ea.porFaixa.filter(f => f.n > 0).map(f => ({
-                rot: f.rot, partes: [{ v: f.n, cor: "var(--g1)" }],
-                txt: inteiro(f.n), dica: [inteiro(f.n) + " veículos"] })));
-            }],
-            ["Veículos em manutenção", ea.total ? inteiro(ea.total) + " em sinistros · em " + (ea.momento || "") : null, b => {
-              if (!ea.lista || !ea.lista.length) { b.append(el("p", "bloco__nota", a.emAberto ? "Nenhum veículo em manutenção." : "Recalcule para ver o cenário atual.")); return; }
-              lista(b, ea.lista.map(x => ({
-                titulo: x.placa || "—", meio: x.marca + (x.situacao ? " · " + x.situacao : ""),
-                fim: "há " + dias(x.dias), alerta: x.dias >= 7 })),
-                "Nenhum veículo em sinistros.");
+            ["Casos abertos", ea.total ? inteiro(ea.total) + " em sinistros · em " + (ea.momento || "") : null, b => {
+              if (!ea.lista || !ea.lista.length) { b.append(el("p", "bloco__nota", msgVazio)); return; }
+              tabela(b, ["Placa", "Marca", "Operação"], ea.lista.map(x => ({
+                celulas: [x.placa || "—", x.marca || "—", x.operacao || "—"]
+              })));
             }],
           ];
         })(),
