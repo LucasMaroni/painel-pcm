@@ -461,7 +461,9 @@ body {
 }
 .entrada.pronta #entrada-dica { animation: entrada-pisca 2.4s ease-in-out infinite; }
 /* O rugido */
-.entrada.ruge .entrada__rino { animation: entrada-ruge 1.2s ease forwards, entrada-respira 3.2s ease-in-out 1.2s infinite; }
+/* Depois do rugido, a respiração volta com keyframes de outro nome (-pos): com o mesmo nome, o navegador mantém a
+   animação que já estava rodando, que fica ativa por cima do rugido e anula o giro, o tremor e o zoom. */
+.entrada.ruge .entrada__rino { animation: entrada-ruge 1.2s ease forwards, entrada-respira-pos 3.2s ease-in-out 1.2s infinite; }
 .entrada.ruge .entrada__cabeca { animation: entrada-cabeca 1.2s ease forwards; }
 .entrada.ruge .entrada__mandibula { animation: entrada-mandibula 1.2s ease forwards; }
 .entrada.ruge .entrada__ondas > span { animation: entrada-onda .8s ease-out .34s forwards; }
@@ -470,7 +472,7 @@ body {
 .entrada.ruge .entrada__ondas > span:nth-child(4) { animation-delay: .64s; }
 .entrada.ruge .entrada__choque { animation: entrada-choque 1s ease-out .34s forwards; }
 .entrada.ruge .entrada__choque + .entrada__choque { animation-delay: .5s; }
-.entrada.ruge .entrada__halo { animation: entrada-halo-ruge 1.2s ease forwards, entrada-halo 3.2s ease-in-out 1.2s infinite; }
+.entrada.ruge .entrada__halo { animation: entrada-halo-ruge 1.2s ease forwards, entrada-halo-pos 3.2s ease-in-out 1.2s infinite; }
 .entrada.ruge .entrada__aneis { animation: entrada-aneis 1.2s cubic-bezier(.2, .7, .3, 1) forwards; }
 .entrada.ruge.pronta .entrada__dica { opacity: 0; }
 @keyframes entrada-surge { from { opacity: 0; transform: translateY(10px) scale(.96); } }
@@ -480,7 +482,12 @@ body {
   0%, 100% { transform: scale(1); filter: drop-shadow(0 0 9px rgba(245, 197, 24, .4)) drop-shadow(0 0 28px rgba(245, 197, 24, .15)); }
   50% { transform: scale(1.03); filter: drop-shadow(0 0 14px rgba(245, 197, 24, .6)) drop-shadow(0 0 40px rgba(245, 197, 24, .26)); }
 }
+@keyframes entrada-respira-pos {
+  0%, 100% { transform: scale(1); filter: drop-shadow(0 0 9px rgba(245, 197, 24, .4)) drop-shadow(0 0 28px rgba(245, 197, 24, .15)); }
+  50% { transform: scale(1.03); filter: drop-shadow(0 0 14px rgba(245, 197, 24, .6)) drop-shadow(0 0 40px rgba(245, 197, 24, .26)); }
+}
 @keyframes entrada-halo { 0%, 100% { opacity: .75; transform: scale(1); } 50% { opacity: 1; transform: scale(1.05); } }
+@keyframes entrada-halo-pos { 0%, 100% { opacity: .75; transform: scale(1); } 50% { opacity: 1; transform: scale(1.05); } }
 /* Recolhe (toma fôlego), cresce rugindo girando um pouco para a esquerda, treme e volta. */
 @keyframes entrada-ruge {
   0%   { transform: none; }
