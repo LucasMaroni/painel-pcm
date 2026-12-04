@@ -1721,7 +1721,7 @@ const TELAS = {
         ] } },
       ],
       blocos: [
-        ["Em manutenção por marca", "veículos nas concessionárias · O.S em aberto", b => {
+        ["Em manutenção por marca", "veículos nas concessionárias · " + (ea.fonte === "portal" ? "pelo portal" : "pela O.S"), b => {
           if (!ea.total) { b.append(el("p", "bloco__nota", "Nenhuma O.S aberta nas concessionárias.")); return; }
           colunas(b, ea.porMarca.map(x => ({
             rot: x.rot, txt: inteiro(x.n), partes: [{ v: x.n, cor: "var(--g1)" }],
@@ -1736,7 +1736,7 @@ const TELAS = {
         ["Veículos em manutenção", ea.total ? inteiro(ea.total) + " nas concessionárias · em " + (ea.momento || "") : null, b => {
           if (!ea.lista || !ea.lista.length) { b.append(el("p", "bloco__nota", "Nenhum veículo em manutenção.")); return; }
           lista(b, ea.lista.map(x => ({
-            titulo: x.placa || "—", meio: x.marca + (x.classif ? " · " + x.classif : ""),
+            titulo: x.placa || "—", meio: x.marca + (x.situacao ? " · " + x.situacao : ""),
             fim: "há " + dias(x.dias), alerta: x.dias >= 7 })),
             "Nenhum veículo nas concessionárias.");
         }],
