@@ -13,6 +13,39 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.3.1 — 04/12/2026
+
+**Feito com apoio do Claude Code (IA)**; mudanças revisadas e aprovadas por Lucas Alves.
+
+### Corrigido
+- **Cenário atual contava 50 veículos nas concessionárias (Portal: 39).** Ao guardar a planilha do Portal, o cálculo descartava as colunas `EstadoAtual` e `Operacao`, e o filtro nunca funcionava no navegador. A regra agora é a mesma do Portal: caso aberto com o veículo **em manutenção**, um por placa — saem os entregues a validar, os aguardando aceite e os sinistros positivos/negativos. Flávio conta só cavalos, como o "Em manutenção por marca" do Portal.
+- **Recalcular só com o histórico do Portal** (sem 706) troca só o cenário atual do mês corrente. Antes dava erro e nada mudava.
+- **Recarregar a página depois de Recalcular** voltava para o `dados.json` publicado (e o Exportar baixava o antigo). Agora vale o cálculo do navegador quando é mais novo que o publicado.
+- **Mês fechado** não mostra cenário atual (ele é uma foto de agora): aparece "O cenário atual aparece só no mês corrente."
+- O erro do Recalcular mostra a causa real, em vez de "Nenhum resultado para o mês mais recente".
+
+### Técnico
+- `dados.json` guarda `marcas` (placa → marca, pela 706) para o recálculo só com o Portal ter marca.
+- Versão do cálculo: `2026-12-04.9`.
+
+### Dados publicados
+- `dados.json`: só o cenário atual mudou (Portal de 04/12 12:09 — Flávio 39: SCANIA 29, MB 7, VOLVO 2, VW 1; Wesley 10); o resto é o cálculo de 04/12 13:04.
+- `dados-2026-11.json`: sem o cenário atual.
+
+---
+
+## v1.3.0 — 04/12/2026
+
+**Feito com apoio do Claude Code (IA)**; mudanças revisadas e aprovadas por Lucas Alves.
+
+### Novo
+- **Flávio:** "Tempo de reparo por faixa" deu lugar ao cenário atual das concessionárias, pelo Portal de Disponibilidade: em manutenção por marca, por tempo e a lista de veículos.
+- **Wesley:** "Tempo de reparo por faixa" deu lugar a "Sinistros por marca" e à tabela "Casos abertos" (placa, marca, operação), pelo Portal.
+- **Gerenciador de arquivos:** todas as pastas aparecem, mesmo vazias.
+- O repositório publica só `dados.json` e os meses fechados que precisam de arquivo; os demais meses ficam no navegador de quem recalcula.
+
+---
+
 ## v1.2.0 — 04/12/2026
 
 **Feito com apoio do Claude Code (IA)**; mudanças revisadas e aprovadas por Lucas Alves.

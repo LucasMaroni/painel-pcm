@@ -686,13 +686,13 @@ body {
 
 <!-- Libs opcionais para recalcular (o desenvolvedor coloca ao lado do index.html) -->
 <script src="xlsx-bundle.js" onerror=""></script>
-<script src="painel-calculo.js?v=20261204e" onerror=""></script>
+<script src="painel-calculo.js?v=20261204f" onerror=""></script>
 
 <script>
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
-const VERSAO_PAINEL = "1.3.0";
+const VERSAO_PAINEL = "1.3.1";
 let D = null;
 let PORTAL = null;
 let quieto = false;
@@ -779,9 +779,20 @@ async function carregarDados() {
     if (d) { D = d; MESES = MESES.map(m => m.ym === pedido ? infoMes(pedido, d) : m); }
     else AVISO_MES = "Não há dados de " + pedido.slice(5, 7) + "/" + pedido.slice(0, 4) + " · mostrando o mês corrente";
   }
+  // O cálculo deste navegador vale sobre o publicado do mesmo mês quando é mais novo: recarregar depois de
+  // Recalcular não volta para o dados.json do servidor (e o Exportar baixa o que está na tela).
+  if (D === atual) {
+    let local = null;
+    try { local = await lerPCM("dados-calculados"); } catch {}
+    if (local && ymDe(local.ini_iso) === ymDe(atual.ini_iso) && geradoMs(local) > geradoMs(atual)) {
+      D = local;
+      MESES = MESES.map(m => m.ym === ymDe(local.ini_iso) ? infoMes(m.ym, local) : m);
+    }
+  }
   PORTAL = D.portal || null;
   return true;
 }
+const geradoMs = d => { const m = /^(\d\d)\/(\d\d)\/(\d{4}) (\d\d):(\d\d)/.exec(d.gerado || ""); return m ? Date.UTC(+m[3], m[2] - 1, +m[1], +m[4], +m[5]) : 0; };
 
 const APP_HTML_ORIGINAL = document.querySelector(".app").innerHTML;
 
@@ -1235,6 +1246,9 @@ function tabela(alvo, colunas, linhas) {
   });
   t.append(thead, tb); alvo.append(t);
 }
+/* O cenário atual (Flávio e Wesley) é uma foto do Portal de agora: só existe no mês corrente. */
+const semCenario = () => MESES.length && ymDe(D.ini_iso) !== MESES[0].ym
+  ? "O cenário atual aparece só no mês corrente." : "Recalcule para ver o cenário atual.";
 /* Indicador do documento oficial ainda sem fonte de dados (17/11, decisão do Tiago): fica na tela, em stand-by. */
 function semFonte(alvo) {
   const q = el("div", "semfonte");
@@ -1721,20 +1735,20 @@ const TELAS = {
         ] } },
       ],
       blocos: [
-        ["Em manutenção por marca", "veículos nas concessionárias · " + (ea.fonte === "portal" ? "pelo portal" : ea.fonte === "706" ? "pela O.S" : ""), b => {
-          if (!ea.total) { b.append(el("p", "bloco__nota", a.emAberto ? "Nenhum veículo em aberto nas concessionárias." : "Recalcule para ver o cenário atual.")); return; }
+        ["Em manutenção por marca", "cavalos nas concessionárias · pelo portal", b => {
+          if (!ea.total) { b.append(el("p", "bloco__nota", a.emAberto ? "Nenhum veículo em aberto nas concessionárias." : semCenario())); return; }
           colunas(b, ea.porMarca.map(x => ({
             rot: x.rot, txt: inteiro(x.n), partes: [{ v: x.n, cor: "var(--g1)" }],
             dica: [inteiro(x.n) + " veículos"] })));
         }],
-        ["Em manutenção por tempo", "tempo de abertura · " + (ea.fonte === "portal" ? "pelo portal" : ea.fonte === "706" ? "pela O.S" : ""), b => {
-          if (!ea.total) { b.append(el("p", "bloco__nota", a.emAberto ? "Nenhum veículo em aberto." : "Recalcule para ver o cenário atual.")); return; }
+        ["Em manutenção por tempo", "tempo desde a abertura do caso · pelo portal", b => {
+          if (!ea.total) { b.append(el("p", "bloco__nota", a.emAberto ? "Nenhum veículo em aberto." : semCenario())); return; }
           barras(b, ea.porFaixa.filter(f => f.n > 0).map(f => ({
             rot: f.rot, partes: [{ v: f.n, cor: "var(--g1)" }],
             txt: inteiro(f.n), dica: [inteiro(f.n) + " veículos"] })));
         }],
         ["Veículos em manutenção", ea.total ? inteiro(ea.total) + " nas concessionárias · em " + (ea.momento || "") : null, b => {
-          if (!ea.lista || !ea.lista.length) { b.append(el("p", "bloco__nota", a.emAberto ? "Nenhum veículo em manutenção." : "Recalcule para ver o cenário atual.")); return; }
+          if (!ea.lista || !ea.lista.length) { b.append(el("p", "bloco__nota", a.emAberto ? "Nenhum veículo em manutenção." : semCenario())); return; }
           lista(b, ea.lista.map(x => ({
             titulo: x.placa || "—", meio: x.marca + (x.situacao ? " · " + x.situacao : ""),
             fim: "há " + dias(x.dias), alerta: x.dias >= 7 })),
@@ -1774,7 +1788,7 @@ const TELAS = {
         }, nota],
         ...(() => {
           const ea = a.emAberto || {};
-          const msgVazio = a.emAberto ? "Nenhum veículo em sinistro." : "Recalcule para ver o cenário atual.";
+          const msgVazio = a.emAberto ? "Nenhum veículo em sinistro." : semCenario();
           return [
             ["Sinistros por marca", ea.total ? inteiro(ea.total) + " veículos · " + (ea.fonte === "portal" ? "pelo portal" : "") : null, b => {
               if (!ea.total) { b.append(el("p", "bloco__nota", msgVazio)); return; }
@@ -2863,15 +2877,29 @@ async function recalcularPainel() {
     if (status) status.textContent = "Identificando os meses disponíveis…";
     await new Promise(r => setTimeout(r, 50));
     const mesesDisp = PAINEL_CALCULO.mesesDisponiveis(entrada);
+    if (!mesesDisp.length) {
+      // Sem 706: dá para trocar só o cenário atual (Flávio e Wesley) do mês corrente pelo histórico do Portal.
+      if (!entrada.historico) throw new Error("Envie as planilhas 706 para calcular o painel.");
+      if (!D || (MESES.length && ymDe(D.ini_iso) !== MESES[0].ym)) throw new Error("Sem 706: abra o mês corrente para atualizar só o cenário atual do Portal.");
+      if (status) status.textContent = "Sem 706: atualizando só o cenário atual com o Portal…";
+      D = PAINEL_CALCULO.atualizarCenarioAtual(D, entrada.historico);
+      await gravarPCM("dados-calculados", D);
+      fecharDev();
+      document.querySelector(".app").innerHTML = APP_HTML_ORIGINAL;
+      renderizarDashboard();
+      return;
+    }
     const mesAtual = mesesDisp[mesesDisp.length - 1];
     const resultados = {};
+    let erroAtual = null;
     for (let mi = 0; mi < mesesDisp.length; mi++) {
       const mes = mesesDisp[mi];
       if (status) status.textContent = "Calculando " + mes + " (" + (mi + 1) + "/" + mesesDisp.length + ")…";
       await new Promise(r => setTimeout(r, 10));
-      try { resultados[mes] = PAINEL_CALCULO.calcular({ ...entrada, agora: new Date() }, mes === mesAtual ? undefined : mes); } catch {}
+      try { resultados[mes] = PAINEL_CALCULO.calcular({ ...entrada, agora: new Date() }, mes === mesAtual ? undefined : mes); }
+      catch (e) { if (mes === mesAtual) erroAtual = e; }
     }
-    if (!resultados[mesAtual]) throw new Error("Nenhum resultado para o mês mais recente.");
+    if (!resultados[mesAtual]) throw erroAtual || new Error("Nenhum resultado para o mês mais recente.");
     const resultado = resultados[mesAtual];
     D = resultado;
     PORTAL = resultado.portal || null;
@@ -2886,19 +2914,6 @@ async function recalcularPainel() {
     document.querySelector(".app").innerHTML = APP_HTML_ORIGINAL;
     renderizarDashboard();
   } catch (e) {
-    if (D && entrada.historico && PAINEL_CALCULO.atualizarCenarioAtual) {
-      if (status) status.textContent = "Atualizando cenário atual com o Portal…";
-      await new Promise(r => setTimeout(r, 50));
-      try {
-        D = PAINEL_CALCULO.atualizarCenarioAtual(D, entrada.historico);
-        PORTAL = D.portal || null;
-        await gravarPCM("dados-calculados", D);
-        fecharDev();
-        document.querySelector(".app").innerHTML = APP_HTML_ORIGINAL;
-        renderizarDashboard();
-        return;
-      } catch {}
-    }
     if (status) status.textContent = "Erro: " + (e.message || e);
     if (btn) btn.disabled = false;
   }
