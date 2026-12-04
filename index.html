@@ -686,7 +686,7 @@ body {
 
 <!-- Libs opcionais para recalcular (o desenvolvedor coloca ao lado do index.html) -->
 <script src="xlsx-bundle.js" onerror=""></script>
-<script src="painel-calculo.js?v=20261204c" onerror=""></script>
+<script src="painel-calculo.js?v=20261204d" onerror=""></script>
 
 <script>
 /* Painel de PCM — versão standalone.
@@ -2719,7 +2719,7 @@ async function abrirGerenciador() {
     tabelaHtml = '<div class="dev-pastas">';
     for (const g of GRUPOS) {
       const arqs = porGrupo[g.nome] || [];
-      if (!arqs.length && !PASTAS_MES[g.nome] && !SUBPASTAS[g.nome]) continue;
+      if (!arqs.length && !PASTAS_MES[g.nome] && !SUBPASTAS[g.nome] && !g.ids.length) continue;
       tabelaHtml += btnPasta("data-pasta", g.nome, g.nome, arqs.length);
     }
     tabelaHtml += '</div>';
