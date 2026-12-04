@@ -369,9 +369,8 @@ body {
 
 /* ── Tela de entrada (03/12): só na carga da página. O rino da marca aceso, com anéis de luz girando,
    espera um clique ou uma tecla; aí ruge abrindo a boca e a cena avança para dentro do painel.
-   A boca: a mesma imagem duas vezes, cortada por clip-path — a cabeça e a mandíbula (a cunha do queixo,
-   abaixo do entalhe da boca). A mandíbula gira no canto de trás da boca. A cabeça desce 0,8% além do
-   corte para as duas se sobreporem: fechada, a emenda não aparece. ── */
+   A boca: a mesma imagem três vezes, cortada por clip-path (escudo, cabeça, mandíbula). Nos cortes que passam
+   pelo amarelo, a camada de baixo vai um pouco além do corte: fechada, a emenda não aparece. ── */
 .entrada {
   --amarelo: #f5c518; --rino: clamp(7rem, 22vmin, 13rem);
   position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; overflow: hidden;
@@ -423,12 +422,7 @@ body {
 }
 .entrada__rino > img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 /* O logo é recortado em três: o escudo (fixo), a cabeça e a mandíbula. A boca é a faixa diagonal do logo:
-   a cabeça sobe e a mandíbula desce, as duas girando no canto da boca. Por baixo, o fundo escuro da boca
-   acompanha as bordas das duas (mesmos tempos de entrada-cabeca / entrada-mandibula). */
-.entrada__boca {
-  position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle at 75% 88%, #3b2a06 0%, #17120a 30%, #0c0d10 60%);
-  clip-path: polygon(30.66% 64.84%, 32.03% 65.63%, 32.81% 67.19%, 33.98% 68.75%, 34.77% 70.31%, 35.94% 71.88%, 37.11% 73.44%, 38.28% 75%, 39.45% 76.56%, 41.02% 78.13%, 44.92% 79.3%, 48.83% 80.86%, 52.73% 82.42%, 56.64% 83.98%, 60.55% 85.55%, 64.45% 87.11%, 67.58% 88.67%, 69.92% 90.23%, 72.27% 91.8%, 74.22% 92.97%, 63.28% 94.14%, 63.28% 92.19%, 59.77% 90.63%, 55.86% 89.06%, 51.95% 87.5%, 48.05% 85.94%, 44.14% 84.38%, 40.23% 82.81%, 36.33% 81.25%, 35.16% 79.69%, 33.98% 78.13%, 32.81% 76.56%, 31.64% 75%, 30.47% 73.44%, 29.3% 71.88%, 28.91% 70.31%, 28.91% 68.75%, 29.3% 66.41%);
-}
+   a cabeça sobe e a mandíbula desce, as duas girando no canto da boca. Aberta, a boca mostra o fundo da tela. */
 .entrada__escudo { clip-path: polygon(0% 0%, 100% 0%, 100% 46.68%, 79.49% 46.68%, 79.49% 7.23%, 11.91% 7.23%, 11.91% 46.88%, 31.05% 64.45%, 31.05% 65.82%, 0% 65.82%); }
 .entrada__cabeca { clip-path: polygon(11.72% 6.84%, 79.88% 6.84%, 79.88% 46.68%, 100% 46.68%, 100% 94.53%, 68.75% 94.53%, 67.77% 92.19%, 64.84% 90.63%, 61.72% 89.06%, 58.2% 87.5%, 54.3% 85.94%, 50.39% 84.38%, 46.48% 82.81%, 42.58% 81.25%, 40.04% 79.69%, 37.5% 78.13%, 36.13% 76.56%, 34.96% 75%, 33.79% 73.44%, 32.62% 71.88%, 31.84% 70.31%, 31.45% 68.75%, 30.86% 67.19%, 30.66% 64.84%, 11.72% 47.27%); transform-origin: 30.66% 64.84%; }
 .entrada__mandibula { clip-path: polygon(0% 65.43%, 30.66% 64.84%, 30.86% 67.19%, 31.45% 68.75%, 31.84% 70.31%, 32.62% 71.88%, 33.79% 73.44%, 34.96% 75%, 36.13% 76.56%, 37.5% 78.13%, 40.04% 79.69%, 42.58% 81.25%, 46.48% 82.81%, 50.39% 84.38%, 54.3% 85.94%, 58.2% 87.5%, 61.72% 89.06%, 64.84% 90.63%, 67.77% 92.19%, 68.75% 94.53%, 68.75% 100%, 0% 100%); transform-origin: 30.66% 64.84%; }
@@ -444,7 +438,8 @@ body {
   15% { opacity: 1; }
   100% { opacity: 0; transform: rotate(var(--a)) translateX(calc(var(--rino) * var(--l, .55))) scaleX(1); }
 }
-/* As ondas do rugido saem da frente da boca */.entrada__ondas { position: absolute; left: 82%; top: 90%; width: 0; height: 0; transform: rotate(28deg); }
+/* As ondas do rugido saem da frente da boca */
+.entrada__ondas { position: absolute; left: 82%; top: 90%; width: 0; height: 0; transform: rotate(28deg); }
 .entrada__ondas > span {
   position: absolute; left: calc(var(--rino) * -.13); top: calc(var(--rino) * -.13);
   width: calc(var(--rino) * .26); height: calc(var(--rino) * .26); border-radius: 50%;
@@ -469,7 +464,6 @@ body {
 .entrada.ruge .entrada__rino { animation: entrada-ruge 1.2s ease forwards, entrada-respira 3.2s ease-in-out 1.2s infinite; }
 .entrada.ruge .entrada__cabeca { animation: entrada-cabeca 1.2s ease forwards; }
 .entrada.ruge .entrada__mandibula { animation: entrada-mandibula 1.2s ease forwards; }
-.entrada.ruge .entrada__boca { animation: entrada-goela 1.2s ease forwards, entrada-boca-luz 1.2s linear forwards; }
 .entrada.ruge .entrada__ondas > span { animation: entrada-onda .8s ease-out .34s forwards; }
 .entrada.ruge .entrada__ondas > span:nth-child(2) { animation-delay: .44s; }
 .entrada.ruge .entrada__ondas > span:nth-child(3) { animation-delay: .54s; }
@@ -500,7 +494,7 @@ body {
   84%  { transform: translateY(-.5%) scale(1.02); }
   100% { transform: none; filter: drop-shadow(0 0 9px rgba(245, 197, 24, .4)) drop-shadow(0 0 28px rgba(245, 197, 24, .15)); }
 }
-/* A cabeça sobe (anti-horário) e a mandíbula desce, no mesmo compasso; entrada-goela usa os mesmos ângulos */
+/* A cabeça sobe (anti-horário) e a mandíbula desce, no mesmo compasso */
 @keyframes entrada-cabeca {
   0%, 20%, 86%, 100% { transform: none; }
   32%, 48% { transform: rotate(-15deg); }
@@ -512,13 +506,6 @@ body {
   32%, 48% { transform: rotate(15deg); }
   40%, 56% { transform: rotate(12deg); }
   64% { transform: rotate(14deg); }
-}
-@keyframes entrada-boca-luz { 0%, 20% { opacity: 0; } 25%, 80% { opacity: 1; } 86%, 100% { opacity: 0; } }
-@keyframes entrada-goela {
-  0%, 20%, 86%, 100% { clip-path: polygon(30.66% 64.84%, 32.03% 65.63%, 32.81% 67.19%, 33.98% 68.75%, 34.77% 70.31%, 35.94% 71.88%, 37.11% 73.44%, 38.28% 75%, 39.45% 76.56%, 41.02% 78.13%, 44.92% 79.3%, 48.83% 80.86%, 52.73% 82.42%, 56.64% 83.98%, 60.55% 85.55%, 64.45% 87.11%, 67.58% 88.67%, 69.92% 90.23%, 72.27% 91.8%, 74.22% 92.97%, 63.28% 94.14%, 63.28% 92.19%, 59.77% 90.63%, 55.86% 89.06%, 51.95% 87.5%, 48.05% 85.94%, 44.14% 84.38%, 40.23% 82.81%, 36.33% 81.25%, 35.16% 79.69%, 33.98% 78.13%, 32.81% 76.56%, 31.64% 75%, 30.47% 73.44%, 29.3% 71.88%, 28.91% 70.31%, 28.91% 68.75%, 29.3% 66.41%); }
-  32%, 48% { clip-path: polygon(30.66% 64.84%, 32.19% 65.24%, 33.35% 66.55%, 34.88% 67.76%, 36.04% 69.06%, 37.58% 70.27%, 39.11% 71.48%, 40.65% 72.68%, 42.19% 73.89%, 44.1% 74.99%, 48.18% 75.11%, 52.35% 75.61%, 56.53% 76.11%, 60.71% 76.61%, 64.89% 77.11%, 69.06% 77.61%, 72.49% 78.31%, 75.16% 79.21%, 77.82% 80.11%, 80.01% 80.74%, 54.59% 101.58%, 55.09% 99.7%, 52.1% 97.28%, 48.73% 94.76%, 45.36% 92.24%, 42% 89.72%, 38.63% 87.2%, 35.26% 84.68%, 31.89% 82.16%, 31.16% 80.34%, 30.43% 78.53%, 29.71% 76.72%, 28.98% 74.91%, 28.25% 73.09%, 27.52% 71.28%, 27.55% 69.67%, 27.96% 68.16%, 28.94% 66%); }
-  40%, 56% { clip-path: polygon(30.66% 64.84%, 32.16% 65.32%, 33.25% 66.69%, 34.72% 67.97%, 35.81% 69.34%, 37.28% 70.62%, 38.76% 71.91%, 40.23% 73.19%, 41.7% 74.48%, 43.55% 75.68%, 47.62% 76.02%, 51.76% 76.73%, 55.91% 77.45%, 60.05% 78.17%, 64.2% 78.88%, 68.34% 79.6%, 71.73% 80.48%, 74.34% 81.52%, 76.96% 82.56%, 79.11% 83.3%, 56.48% 100.28%, 56.88% 98.37%, 53.77% 96.11%, 50.27% 93.77%, 46.78% 91.43%, 43.28% 89.09%, 39.79% 86.75%, 36.29% 84.41%, 32.79% 82.07%, 31.97% 80.3%, 31.15% 78.53%, 30.33% 76.75%, 29.51% 74.98%, 28.69% 73.21%, 27.86% 71.44%, 27.81% 69.83%, 28.13% 68.3%, 29% 66.09%); }
-  64% { clip-path: polygon(30.66% 64.84%, 32.18% 65.27%, 33.32% 66.6%, 34.83% 67.83%, 35.97% 69.16%, 37.48% 70.39%, 39% 71.62%, 40.51% 72.86%, 42.03% 74.09%, 43.92% 75.23%, 47.99% 75.42%, 52.16% 75.99%, 56.33% 76.56%, 60.5% 77.13%, 64.67% 77.7%, 68.84% 78.27%, 72.25% 79.03%, 74.9% 79.98%, 77.55% 80.93%, 79.73% 81.6%, 55.22% 101.16%, 55.7% 99.27%, 52.66% 96.9%, 49.25% 94.44%, 45.84% 91.98%, 42.43% 89.52%, 39.02% 87.06%, 35.6% 84.59%, 32.19% 82.13%, 31.43% 80.33%, 30.67% 78.53%, 29.91% 76.73%, 29.15% 74.93%, 28.4% 73.13%, 27.64% 71.34%, 27.64% 69.72%, 28.01% 68.21%, 28.96% 66.03%); }
 }
 @keyframes entrada-onda { 0% { opacity: 0; transform: scale(.35); } 18% { opacity: 1; } 100% { opacity: 0; transform: scale(2.8); } }
 @keyframes entrada-choque { 0% { opacity: .9; transform: scale(.9); } 100% { opacity: 0; transform: scale(2.9); } }
@@ -650,7 +637,6 @@ body {
       <span class="entrada__choque"></span><span class="entrada__choque"></span>
       <span class="entrada__rino">
         <img class="entrada__escudo" src="logo-maroni-escuro-marca.png" alt="" draggable="false">
-        <span class="entrada__boca"></span>
         <img class="entrada__mandibula" src="logo-maroni-escuro-marca.png" alt="" draggable="false">
         <img class="entrada__cabeca" src="logo-maroni-escuro-marca.png" alt="" draggable="false">
         <span class="entrada__faiscas"><i style="--a:-40deg;--l:.5"></i><i style="--a:-18deg;--d:.4s"></i><i style="--a:0deg;--l:.7"></i><i style="--a:14deg;--d:.44s;--l:.6"></i><i style="--a:28deg"></i><i style="--a:42deg;--d:.4s;--l:.65"></i><i style="--a:58deg;--l:.45"></i><i style="--a:72deg;--d:.46s;--l:.5"></i><i style="--a:-28deg;--d:.5s;--l:.4"></i><i style="--a:8deg;--d:.52s;--l:.8"></i></span>
