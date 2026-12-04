@@ -53,6 +53,9 @@
   const CAIXINHA_DESDE = "2026-01-01";   // gráfico Caixinha por mês: daqui, no máximo os últimos 12 meses
   const APROVADORES_CAIXINHA = ["Dilton Dantas", "José Marcos", "Lucas Martins", "Tiago Baldo Ribeiro", "José Witalo",
     "Alex de França Silva", "Wesley Duarte Assumpcao", "Flávio Marcante", "Carlos Silva Cipriano"];
+  // Marca das placas que não aparecem em nenhuma 706 (o histórico do Portal não traz a marca), informada pelo PCM
+  // em 04/12. Só preenche o que falta: quando a 706 tem a placa, vale a 706.
+  const MARCAS_INFORMADAS = { TLO5C22: "SCANIA", TPS2E59: "MERCEDES BENZ", UPJ0J04: "VOLKSWAGEN" };
   const MARCAS_CAMINHAO = new Set(["SCANIA", "VOLVO", "VOLKSWAGEN", "MERCEDES BENZ", "IVECO", "FIAT", "RENAULT", "DAF", "FORD", "INTERNATIONAL"]);
   const SETOR = {
     sos: "MANUTENÇÃO EXTERNA S.O.S", oficina: "OFICINA INTERNA", carretas: "MANUTENÇÃO CARRETAS",
@@ -637,7 +640,7 @@
       if (!porPlaca.has(p) || c.abertura > porPlaca.get(p).abertura) porPlaca.set(p, c);
     }
     const lista = [...porPlaca].map(([p, c]) => ({
-      placa: c.placa || "—", marca: marcas[p] || "SEM MARCA", horas: (momento - c.abertura) / 3600000,
+      placa: c.placa || "—", marca: marcas[p] || abrevMarca(MARCAS_INFORMADAS[p]) || "SEM MARCA", horas: (momento - c.abertura) / 3600000,
       situacao: c.situacao, os: c.os || null, operacao: c.operacao || null,
     })).sort((x, y) => y.horas - x.horas);
     const porFaixa = FAIXAS_ABERTA.map(([rot, ate], i) => {
@@ -1266,7 +1269,7 @@
     } catch { return []; }
   }
 
-  const VERSAO = "2026-12-04.9";   // cenário atual com a regra do Portal (EstadoAtual) e colunas no reduzir
+  const VERSAO = "2026-12-04.10";   // marcas informadas para placas fora da 706
 
   // Troca só o cenário atual de um resultado do mês corrente por um histórico novo do Portal, sem reenviar as
   // 706: a marca vem do mapa da frota guardado no último cálculo completo.

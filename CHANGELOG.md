@@ -13,6 +13,14 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.3.2 — 04/12/2026
+
+### Corrigido
+- **Wesley:** três veículos em sinistro apareciam "SEM MARCA" porque não constam em nenhuma 706 (TLO5C22 SCANIA, TPS2E59 MERCEDES BENZ, UPJ0J04 VOLKSWAGEN). A marca informada pelo PCM fica em `MARCAS_INFORMADAS`, no topo do `painel-calculo.js`, e só vale quando a 706 não tem a placa — continua valendo no próximo Recalcular.
+- Versão do cálculo: `2026-12-04.10`. `dados.json` republicado só com essa mudança no Wesley (SCANIA 3, VW 3, VOLVO 2, MB 1, IVECO 1).
+
+---
+
 ## v1.3.1 — 04/12/2026
 
 **Feito com apoio do Claude Code (IA)**; mudanças revisadas e aprovadas por Lucas Alves.
