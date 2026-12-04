@@ -446,7 +446,7 @@ body {
   border: 3px solid transparent; border-right-color: var(--amarelo); opacity: 0;
 }
 .entrada__titulo {
-  margin-top: 1.2rem; font-size: clamp(1.15rem, 2.2vw, 1.55rem); font-weight: 700; letter-spacing: .08em;
+  margin-top: 1.2rem; padding: 0 1.2rem; text-wrap: balance; font-size: clamp(1rem, 2.2vw, 1.55rem); font-weight: 700; letter-spacing: .08em;
   text-transform: uppercase; color: var(--amarelo); text-shadow: 0 0 18px rgba(245, 197, 24, .35);
   animation: entrada-surge .8s var(--ease) .25s backwards;
 }
@@ -629,7 +629,7 @@ body {
 </head>
 <body class="travada">
 <!-- Tela de entrada: espera um clique ou uma tecla; o rino ruge e o painel entra -->
-<div class="entrada" id="entrada" role="button" tabindex="0" aria-label="Entrar no Painel de Indicadores">
+<div class="entrada" id="entrada" role="button" tabindex="0" aria-label="Entrar no PCM - Maintenance Planning and Control">
   <div class="entrada__cena">
     <div class="entrada__emblema">
       <span class="entrada__halo"></span>
@@ -643,7 +643,7 @@ body {
         <span class="entrada__ondas"><span></span><span></span><span></span><span></span></span>
       </span>
     </div>
-    <div class="entrada__titulo">Painel de Indicadores</div>
+    <div class="entrada__titulo">PCM - Maintenance Planning and Control</div>
     <div class="entrada__sub">Grupo Maroni · Manutenção</div>
     <div class="entrada__dica"><span id="entrada-dica">Carregando os indicadores…</span></div>
   </div>
