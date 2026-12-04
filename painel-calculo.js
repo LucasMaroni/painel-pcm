@@ -1088,7 +1088,7 @@
 
     // ---- Flávio: cenário atual de veículos nas concessionárias (fonte: Portal) ----
     if (casosPortal && casosPortal.length) {
-      const concAbertos = casosPortal.filter((c) => c.dep === "CONCESSIONARIAS" && c.situacao !== "ENCERRADA");
+      const concAbertos = casosPortal.filter((c) => c.dep === "CONCESSIONARIAS" && c.situacao === "ABERTA");
       if (concAbertos.length) {
         const abrevMarca = (m) => ({ "MERCEDES BENZ": "MB", VOLKSWAGEN: "VW" }[m] || m || "SEM MARCA");
         const placaMarca = new Map();
@@ -1264,7 +1264,7 @@
     } catch { return []; }
   }
 
-  const VERSAO = "2026-12-04.2";   // cenário concessionárias (emAberto com Marca)
+  const VERSAO = "2026-12-04.3";   // filtro concessionárias: somente ABERTA
 
   const API = { VERSAO, calcular, mesesDisponiveis, baseDoArquivo, reduzir, mesDoNome, BASES, r2, montarPeriodos, feriados, nomeClassificacao, nomeMecanico, nomeSetor, data,
     CONFIG: { META_ACEITE_SOS, PROJETOS_PCM, CAIXINHA_DESDE, APROVADORES_CAIXINHA } };
