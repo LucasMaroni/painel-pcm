@@ -590,6 +590,7 @@
     const iAberta = cab.indexOf("CasoAbertoEm");
     const iFechada = cab.indexOf("FechadaEm");
     const iSit = cab.indexOf("Situacao");
+    const iStatus = cab.indexOf("Status");
     if (iDep < 0 || iAberta < 0) return null;
     const casos = [];
     for (let r = 1; r < linhas.length; r++) {
@@ -610,6 +611,7 @@
         dataOcorrencia: iDataOcor >= 0 ? data(l[iDataOcor]) : null,
         situacao: iSit >= 0 ? String(l[iSit] ?? "").trim() : "",
         tipoVeiculo: iTipo >= 0 ? String(l[iTipo] ?? "").trim() : "",
+        status: iStatus >= 0 ? String(l[iStatus] ?? "").trim() : "",
       });
     }
     return casos.length ? casos : null;
@@ -1088,7 +1090,7 @@
 
     // ---- Flávio: cenário atual de veículos nas concessionárias (fonte: Portal) ----
     if (casosPortal && casosPortal.length) {
-      const concAbertos = casosPortal.filter((c) => c.dep === "CONCESSIONARIAS" && c.situacao === "ABERTA" && c.tipoVeiculo !== "REBOQUE");
+      const concAbertos = casosPortal.filter((c) => c.dep === "CONCESSIONARIAS" && c.situacao === "ABERTA" && !c.status.toLowerCase().includes("aguardando"));
       if (concAbertos.length) {
         const abrevMarca = (m) => ({ "MERCEDES BENZ": "MB", VOLKSWAGEN: "VW" }[m] || m || "SEM MARCA");
         const placaMarca = new Map();
@@ -1264,7 +1266,7 @@
     } catch { return []; }
   }
 
-  const VERSAO = "2026-12-04.4";   // exclui reboques do cenário concessionárias
+  const VERSAO = "2026-12-04.5";   // exclui "aguardando validação" do cenário concessionárias
 
   const API = { VERSAO, calcular, mesesDisponiveis, baseDoArquivo, reduzir, mesDoNome, BASES, r2, montarPeriodos, feriados, nomeClassificacao, nomeMecanico, nomeSetor, data,
     CONFIG: { META_ACEITE_SOS, PROJETOS_PCM, CAIXINHA_DESDE, APROVADORES_CAIXINHA } };
