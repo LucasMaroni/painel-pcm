@@ -570,7 +570,7 @@
     SINISTROS: "Sinistros", MANUTENCAO_CARRETAS: "Manutenção Carretas", PERIFERICOS: "Periféricos",
     REVISAO_EXTERNA: "Revisão Externa", CWS_SCANIA: "CWS Scania",
   };
-  const AREAS_MTTR = new Set(["ruberval", "jose_marcos", "flavio"]);
+  const AREAS_MTTR = new Set(["ruberval", "jose_marcos", "flavio", "mirella"]);   // mirella: Periféricos (04/12)
 
   function parseDHM(s) {
     if (!s || typeof s !== "string") return null;
@@ -1269,7 +1269,7 @@
     } catch { return []; }
   }
 
-  const VERSAO = "2026-12-04.10";   // marcas informadas para placas fora da 706
+  const VERSAO = "2026-12-04.11";   // MTTR do Portal também para a Mirella (Periféricos)
 
   // Troca só o cenário atual de um resultado do mês corrente por um histórico novo do Portal, sem reenviar as
   // 706: a marca vem do mapa da frota guardado no último cálculo completo.

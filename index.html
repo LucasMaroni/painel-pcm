@@ -686,13 +686,13 @@ body {
 
 <!-- Libs opcionais para recalcular (o desenvolvedor coloca ao lado do index.html) -->
 <script src="xlsx-bundle.js" onerror=""></script>
-<script src="painel-calculo.js?v=20261204g" onerror=""></script>
+<script src="painel-calculo.js?v=20261204h" onerror=""></script>
 
 <script>
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
-const VERSAO_PAINEL = "1.3.2";
+const VERSAO_PAINEL = "1.4.0";
 let D = null;
 let PORTAL = null;
 let quieto = false;
@@ -1809,9 +1809,13 @@ const TELAS = {
   },
   /* Mirella (documento oficial, 17/11): item 3 = custo de manutenção ÷ veículos atendidos no mês, da planilha
      mensal dela (S.O.S e manutenção; o total é a soma dos dois); item 4 = frota com periféricos inoperantes,
-     sem fonte (stand-by). O dado é mensal: em qualquer período do filtro, vale o mês do painel. */
+     sem fonte (stand-by). O dado é mensal: em qualquer período do filtro, vale o mês do painel.
+     04/12: o cartão "Manutenção · custo por atendimento" deu lugar ao MTTR do Portal (departamento Periféricos, da
+     abertura do caso à entrega; PORTAL.mttr.mirella), como o do Flávio. O custo da manutenção segue na dica do gráfico. */
   mirella(a, pid) {
     const ms = a.meses || [];
+    const mt = PORTAL && PORTAL.mttr && PORTAL.mttr.mirella ? PORTAL.mttr.mirella[pid] || null : null;
+    const hM = mt && mt.mediaMs != null ? mt.mediaMs / 36e5 : null;
     const tk = (v, n) => v != null && n ? v / n : null;
     const tot = m => ({ v: (m.sos_v || 0) + (m.man_v || 0), n: (m.sos_n || 0) + (m.man_n || 0) });
     const atual = ms.find(m => m.mes === a.mes_atual) || null;
@@ -1843,8 +1847,11 @@ const TELAS = {
           chip: chip(varia, "menor", ant ? nomeDoMes(ant.mes) : null) },
         { rot: "S.O.S", extra: "custo por atendimento", v: atual ? tk(atual.sos_v, atual.sos_n) : null, fmt: moeda2, cor: "var(--o2)",
           sub: atual ? [el("b", null, moeda(atual.sos_v)), " em ", el("b", null, inteiro(atual.sos_n)), " atendimentos"] : falta },
-        { rot: "Manutenção", extra: "custo por atendimento", v: atual ? tk(atual.man_v, atual.man_n) : null, fmt: moeda2, cor: "var(--o3)",
-          sub: atual ? [el("b", null, moeda(atual.man_v)), " em ", el("b", null, inteiro(atual.man_n)), " atendimentos"] : falta },
+        { rot: "MTTR", extra: "pelo portal · ▼ menor é melhor", v: hM, fmt: fmtHoras(hM), cor: "var(--o3)",
+          sub: mt ? ["mediana ", el("b", null, horas(mt.medianaMs == null ? null : mt.medianaMs / 36e5)), " · ",
+                     inteiro(mt.n), mt.n === 1 ? " caso entregue" : " casos entregues", " · abertura do caso → entrega"]
+                  : "calculado com os casos do Portal de Disponibilidade",
+          chip: mt ? chip(mt.var, "menor", rotAnterior(pid)) : null },
         { rot: "Frota com periféricos inoperantes", extra: (cu ? nomeDoMes(cu.mes) + " · " : "") + "▼ menor é melhor",
           v: cu ? cu.n : null, fmt: inteiro, cor: "var(--s2)",
           sub: cu ? "veículos com câmera sem funcionar, pela relação da Mirella" : "Nenhuma fonte de dados fornecida",

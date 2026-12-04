@@ -13,6 +13,23 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.4.0 — 04/12/2026
+
+**Feito com apoio do Claude Code (IA)**; mudanças revisadas e aprovadas por Lucas Alves.
+
+### Novo
+- **Mirella:** o cartão "Manutenção · custo por atendimento" deu lugar ao **MTTR pelo Portal**, no mesmo modelo do Flávio. Conta os casos do departamento Periféricos entregues no período, da abertura do caso à entrega, e mostra a mediana, o número de casos e a comparação com o mesmo trecho do mês anterior. O custo da manutenção por atendimento continua na dica do gráfico "Custo por veículo atendido por mês".
+
+### Técnico
+- `AREAS_MTTR` passa a incluir `mirella` (o cálculo do Portal já ligava Periféricos à Mirella). Versão do cálculo: `2026-12-04.11`.
+
+### Dados publicados
+- `dados.json` e `dados-2026-11.json` só ganharam `portal.mttr.mirella`, calculado com o mesmo histórico do Portal (`Disponibilidade_Ocorrencias (3).xlsx`). Para conferir, o MTTR do Ruberval, do Flávio e do José Marcos e o tempo de aceite foram recalculados e saíram idênticos aos publicados.
+- Dezembro (01 a 03/12): 20,8 h, mediana 17,0 h, 31 casos. Novembro: 29,9 h, mediana 24,0 h, 206 casos.
+- O `gerado` do `dados.json` passou para 04/12/2026 15:44, para valer sobre cálculos locais anteriores (que não têm o MTTR da Mirella).
+
+---
+
 ## v1.3.2 — 04/12/2026
 
 ### Corrigido
