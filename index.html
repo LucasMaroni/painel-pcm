@@ -1705,6 +1705,8 @@ const TELAS = {
     const t = a.reparo[pid];
     const mt = PORTAL && PORTAL.mttr && PORTAL.mttr.flavio ? PORTAL.mttr.flavio[pid] || null : null;
     const hM = mt && mt.mediaMs != null ? mt.mediaMs / 36e5 : null;
+    const ea = a.emAberto || {};
+    const dias = n => inteiro(n) + (n === 1 ? " dia" : " dias");
     return {
       resumo: [
         { visoes: { id: "flavio-mttr", opcoes: [
@@ -1718,12 +1720,27 @@ const TELAS = {
             chip: chip(t.var, "menor", rotAnterior(pid)) },
         ] } },
       ],
-      blocos: [["Tempo de reparo por faixa", null, b => alternavel(b, "flavio-mttr", [
-        { nome: "o cálculo do portal", titulo: "Tempo de reparo por faixa", recorte: "pelo portal · casos entregues no período",
-          desenha: c => mt ? faixasTempo(c, mt, "casos entregues") : notaPortal(c) },
-        { nome: "o cálculo pela O.S", titulo: "Tempo de reparo por faixa", recorte: "pela O.S · encerradas no período",
-          desenha: c => faixasTempo(c, t) },
-      ])]],
+      blocos: [
+        ["Em manutenção por marca", "veículos nas concessionárias · O.S em aberto", b => {
+          if (!ea.total) { b.append(el("p", "bloco__nota", "Nenhuma O.S aberta nas concessionárias.")); return; }
+          colunas(b, ea.porMarca.map(x => ({
+            rot: x.rot, txt: inteiro(x.n), partes: [{ v: x.n, cor: "var(--g1)" }],
+            dica: [inteiro(x.n) + " veículos"] })));
+        }],
+        ["Em manutenção por tempo", "O.S em aberto nas concessionárias", b => {
+          if (!ea.total) { b.append(el("p", "bloco__nota", "Nenhuma O.S aberta.")); return; }
+          barras(b, ea.porFaixa.filter(f => f.n > 0).map(f => ({
+            rot: f.rot, partes: [{ v: f.n, cor: "var(--g1)" }],
+            txt: inteiro(f.n), dica: [inteiro(f.n) + " veículos"] })));
+        }],
+        ["Veículos em manutenção", ea.total ? inteiro(ea.total) + " nas concessionárias · em " + (ea.momento || "") : null, b => {
+          if (!ea.lista || !ea.lista.length) { b.append(el("p", "bloco__nota", "Nenhum veículo em manutenção.")); return; }
+          lista(b, ea.lista.map(x => ({
+            titulo: x.placa || "—", meio: x.marca + (x.classif ? " · " + x.classif : ""),
+            fim: "há " + dias(x.dias), alerta: x.dias >= 7 })),
+            "Nenhum veículo nas concessionárias.");
+        }],
+      ],
     };
   },
   /* Wesley (documento oficial). Item 3 (18/11): ÍNDICE DE SINISTRALIDADE = sinistros ÷ km rodado, por milhão de km.

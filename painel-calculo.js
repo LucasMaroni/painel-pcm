@@ -212,6 +212,7 @@
         servico: str(x["Servicos Solicitados"]).trim(),
         Classificacao: vazio(x.Classificacao) ? null : x.Classificacao, Total: x.Total,
         Placa: vazio(x.Placa) ? null : x.Placa, Conjunto: x.Conjunto,
+        Marca: ["", "NAN", "NONE"].includes(marca) ? null : marca,
       };
     });
   }
@@ -1030,6 +1031,29 @@
       areas[k] = { reparo: r, reparo_serie: sr };
     }
 
+    // ---- Flávio: cenário atual de veículos nas concessionárias ----
+    {
+      const mConc = setorEh(SETOR.concessionarias);
+      const concAberto = oTodas.filter((x) => mConc(x) && !x.cancelada && x.enc === null && x.abertura !== null);
+      const diasAb = (x) => Math.max(0, Math.floor((momentoExtracao - x.abertura) / DIA));
+      const abrevMarca = (m) => ({ "MERCEDES BENZ": "MB", VOLKSWAGEN: "VW" }[m] || m || "SEM MARCA");
+      const porMarca = contar(concAberto.map((x) => abrevMarca(x.Marca))).map(([rot, n]) => ({ rot, n }));
+      const porClassif = contar(concAberto.map((x) => x.cat || "Sem classificação")).map(([rot, n]) => ({ rot, n }));
+      const porFaixa = FAIXAS_ABERTA.map(([rot, b2], i) => {
+        const lim = i === 0 ? 0 : FAIXAS_ABERTA[i - 1][1];
+        return { rot, n: concAberto.filter((x) => { const h = (momentoExtracao - x.abertura) / 3600000; return h > lim && h <= b2; }).length };
+      });
+      const listaConc = concAberto.map((x) => ({
+        placa: x.Placa, marca: abrevMarca(x.Marca), dias: diasAb(x),
+        classif: x.cat || null, servico: (x.servico || "").slice(0, 60),
+      })).sort((a2, b2) => b2.dias - a2.dias);
+      areas.flavio.emAberto = {
+        total: concAberto.length, porMarca, porClassif, porFaixa,
+        lista: listaConc.slice(0, 50),
+        momento: fDM(momentoExtracao) + " " + fHM(momentoExtracao),
+      };
+    }
+
     // ---- Wesley: km rodado (índice de sinistralidade) ----
     const ab = lerAbastecimentos(b.abastecimentos);
     if (ab && ab.linhas.length) {
@@ -1213,7 +1237,7 @@
     } catch { return []; }
   }
 
-  const VERSAO = "2026-12-04.1";   // cálculo por mês-alvo: todos os meses disponíveis no filtro
+  const VERSAO = "2026-12-04.2";   // cenário concessionárias (emAberto com Marca)
 
   const API = { VERSAO, calcular, mesesDisponiveis, baseDoArquivo, reduzir, mesDoNome, BASES, r2, montarPeriodos, feriados, nomeClassificacao, nomeMecanico, nomeSetor, data,
     CONFIG: { META_ACEITE_SOS, PROJETOS_PCM, CAIXINHA_DESDE, APROVADORES_CAIXINHA } };
