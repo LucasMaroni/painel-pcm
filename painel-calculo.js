@@ -1265,9 +1265,40 @@
     } catch { return []; }
   }
 
-  const VERSAO = "2026-12-04.7";   // operacao no emAberto
+  const VERSAO = "2026-12-04.8";   // atualizarCenarioAtual standalone
 
-  const API = { VERSAO, calcular, mesesDisponiveis, baseDoArquivo, reduzir, mesDoNome, BASES, r2, montarPeriodos, feriados, nomeClassificacao, nomeMecanico, nomeSetor, data,
+  function atualizarCenarioAtual(dadosExistentes, historicoArq) {
+    if (!dadosExistentes || !historicoArq) return dadosExistentes;
+    const casos = lerHistorico(historicoArq);
+    if (!casos) return dadosExistentes;
+    const agora = new Date();
+    const placaMarca = new Map();
+    const abrevMarca = (m) => ({ "MERCEDES BENZ": "MB", VOLKSWAGEN: "VW" }[m] || m || "SEM MARCA");
+    for (const area of Object.values(dadosExistentes.areas || {})) {
+      if (area.emAberto && area.emAberto.lista) for (const it of area.emAberto.lista) if (it.placa && it.marca) placaMarca.set(it.placa.replace(/[^A-Z0-9]/g, ""), it.marca);
+    }
+    function emAb(dep) {
+      const ab = casos.filter((c) => c.dep === dep && c.situacao === "ABERTA" && !c.status.toLowerCase().includes("aguardando"));
+      if (!ab.length) return null;
+      const marcaDe = (c) => placaMarca.get((c.placa || "").replace(/[^A-Z0-9]/g, "")) || "SEM MARCA";
+      const porMarca = contar(ab.map(marcaDe)).map(([rot, n]) => ({ rot, n }));
+      const porFaixa = FAIXAS_ABERTA.map(([rot, b2], i) => {
+        const lim = i === 0 ? 0 : FAIXAS_ABERTA[i - 1][1];
+        return { rot, n: ab.filter((c) => { const h = (agora - c.abertura) / 3600000; return h > lim && h <= b2; }).length };
+      });
+      const lista = ab.map((c) => ({
+        placa: c.placa || "—", marca: marcaDe(c), dias: Math.max(0, Math.floor((agora - c.abertura) / DIA)),
+        situacao: c.situacao || null, os: c.os || null, operacao: c.operacao || null,
+      })).sort((a2, b2) => b2.dias - a2.dias);
+      return { total: ab.length, porMarca, porFaixa, fonte: "portal", lista: lista.slice(0, 100), momento: fDM(agora.getTime()) + " " + fHM(agora.getTime()) };
+    }
+    const D = JSON.parse(JSON.stringify(dadosExistentes));
+    if (D.areas.flavio) D.areas.flavio.emAberto = emAb("CONCESSIONARIAS");
+    if (D.areas.wesley) D.areas.wesley.emAberto = emAb("SINISTROS");
+    return D;
+  }
+
+  const API = { VERSAO, calcular, mesesDisponiveis, atualizarCenarioAtual, baseDoArquivo, reduzir, mesDoNome, BASES, r2, montarPeriodos, feriados, nomeClassificacao, nomeMecanico, nomeSetor, data,
     CONFIG: { META_ACEITE_SOS, PROJETOS_PCM, CAIXINHA_DESDE, APROVADORES_CAIXINHA } };
   raiz.PAINEL_CALCULO = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;

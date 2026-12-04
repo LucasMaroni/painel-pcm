@@ -686,7 +686,7 @@ body {
 
 <!-- Libs opcionais para recalcular (o desenvolvedor coloca ao lado do index.html) -->
 <script src="xlsx-bundle.js" onerror=""></script>
-<script src="painel-calculo.js?v=20261204d" onerror=""></script>
+<script src="painel-calculo.js?v=20261204e" onerror=""></script>
 
 <script>
 /* Painel de PCM — versão standalone.
@@ -2886,6 +2886,19 @@ async function recalcularPainel() {
     document.querySelector(".app").innerHTML = APP_HTML_ORIGINAL;
     renderizarDashboard();
   } catch (e) {
+    if (D && entrada.historico && PAINEL_CALCULO.atualizarCenarioAtual) {
+      if (status) status.textContent = "Atualizando cenário atual com o Portal…";
+      await new Promise(r => setTimeout(r, 50));
+      try {
+        D = PAINEL_CALCULO.atualizarCenarioAtual(D, entrada.historico);
+        PORTAL = D.portal || null;
+        await gravarPCM("dados-calculados", D);
+        fecharDev();
+        document.querySelector(".app").innerHTML = APP_HTML_ORIGINAL;
+        renderizarDashboard();
+        return;
+      } catch {}
+    }
     if (status) status.textContent = "Erro: " + (e.message || e);
     if (btn) btn.disabled = false;
   }
