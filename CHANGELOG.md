@@ -13,6 +13,35 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.5.0 — 07/12/2026
+
+**Feito com apoio do Claude Code (IA)**; mudanças revisadas e aprovadas por Lucas Alves.
+
+### Novo
+- **Tela da Amanda (Notas fiscais)**, a primeira versão, só com o que o 141 já entrega:
+  - **Notas de produtos** e **notas de serviços** lançadas no período (uma nota = fornecedor + número + série; "lançada" = `DAT. REFER`). Produto × serviço vem do que a nota traz: CFOP = produto, código de serviço = serviço; CT-e (frete) fica à parte. Confere com o `TIPONF` do 141.
+  - **Fora das regras de faturamento**, por ora só "sem OS": notas de manutenção (tarefa de manutenção, peças, guincho, pneu ou revisão) lançadas sem número de OS, com a lista (fornecedor, nota, tipo, data).
+  - **Notas lançadas por dia**, empilhadas por produto, serviço e CT-e/outras.
+  - **Pagamento atrasado**: em stand-by, sem fonte.
+- A comparação com o mês anterior só aparece quando o 141 tem esse trecho.
+
+### Em aberto (documento da Amanda)
+- **Emitidas × lançadas** (produtos e serviços): depende do arquivo da QIVE, em mapeamento (as notas de serviço ainda não existem lá).
+- **Prazo de pagamento (12 e 28), sem identificação e sem criação de OS/OC** (a OC não está no 141) e **pagamento atrasado com os motivos**: faltam a regra exata e a fonte.
+
+### Corrigido
+- Abrir um mês em que a área salva (ou o link `#área`) não existe deixava a tela em branco; agora o painel abre na primeira área disponível. Aparecia ao abrir novembro com a Amanda selecionada.
+
+### Técnico
+- `COLUNAS.b141` ganhou `DAT. REFER`, `EMISSÃO`, `TIPONF`, `TAREFA`, `CFOP` e `SERVIÇO`. **O 141 que já está guardado no navegador não tem essas colunas:** o Recalcular avisa e pede para remover o 141 no gerenciador e enviar de novo (sem isso a Amanda sumiria sem aviso).
+- Versão do cálculo: `2026-12-07.1`.
+
+### Dados publicados
+- `dados.json`: só ganhou `areas.amanda` (141 de 01 a 03/12: 287 notas, 109 de produtos, 163 de serviços, 15 CT-e/outras; 83 das 171 notas de manutenção sem OS), conferido contra a contagem direta no 141. O resto não mudou. `gerado`: 07/12/2026 11:19.
+- `dados-2026-11.json`: sem a Amanda (não há 141 de novembro para recalcular); aparece no próximo Recalcular com os 141 dos meses.
+
+---
+
 ## v1.4.0 — 04/12/2026
 
 **Feito com apoio do Claude Code (IA)**; mudanças revisadas e aprovadas por Lucas Alves.

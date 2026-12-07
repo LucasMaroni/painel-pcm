@@ -686,13 +686,13 @@ body {
 
 <!-- Libs opcionais para recalcular (o desenvolvedor coloca ao lado do index.html) -->
 <script src="xlsx-bundle.js" onerror=""></script>
-<script src="painel-calculo.js?v=20261204h" onerror=""></script>
+<script src="painel-calculo.js?v=20261207a" onerror=""></script>
 
 <script>
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
-const VERSAO_PAINEL = "1.4.0";
+const VERSAO_PAINEL = "1.5.0";
 let D = null;
 let PORTAL = null;
 let quieto = false;
@@ -1284,6 +1284,8 @@ const AREAS = [
   { id: "wesley", curto: "Wesley", gestor: "Wesley Duarte Assumpcao", area: "Acidentes", dia: "sexta" },
   /* Mirella (17/11): custo por veículo de periféricos (O.S canceladas não entram) + aceite, parados e vagas do portal. */
   { id: "mirella", curto: "Mirella", gestor: "Mirella Trindade", area: "Periféricos", dia: "sexta" },
+  /* Amanda (07/12): notas fiscais lançadas, pelo 141; emitidas aguardam o arquivo da QIVE. Só aparece quando o 141 do mês tem notas. */
+  { id: "amanda", curto: "Amanda", gestor: "Amanda", area: "Notas fiscais", dia: "sexta" },
 ].filter(a => D.areas[a.id]);   /* área sem planilha nesta extração não aparece */
 
 /* Rótulo da comparação. Mês: os mesmos dias do mês anterior, curto ("01 a 15/10"), para caber no cartão (17/11). */
@@ -1886,6 +1888,43 @@ const TELAS = {
       ],
     };
   },
+  /* Amanda (notas fiscais, 07/12). O documento pede: notas de produtos e de serviços emitidas × lançadas, notas fora
+     das regras de faturamento (prazo 12/28, sem identificação ou criação de OS/OC) e pagamento atrasado com os motivos.
+     Hoje, pelo 141: as notas LANÇADAS (produto × serviço) e as de manutenção sem OS. As EMITIDAS dependem do arquivo da
+     QIVE (ainda em mapeamento; as de serviço ainda não existem lá); prazo 12/28, OC e atraso de pagamento: sem fonte. */
+  amanda(a, pid) {
+    const t = a.notas ? a.notas[pid] || null : null;
+    const emitidas = "emitidas: aguardando o arquivo da QIVE";
+    const TIPO = { produto: "Produto", servico: "Serviço", cte: "CT-e", outro: "Outro" };
+    return {
+      resumo: [
+        { rot: "Notas de produtos", extra: "lançadas no período", v: t ? t.produtos : null, fmt: inteiro, cor: "var(--o2)",
+          sub: t ? emitidas : "Nenhuma fonte de dados fornecida", chip: t ? chip(t.var_produtos, "maior", rotAnterior(pid)) : null },
+        { rot: "Notas de serviços", extra: "lançadas no período", v: t ? t.servicos : null, fmt: inteiro, cor: "var(--o3)",
+          sub: t ? emitidas : "Nenhuma fonte de dados fornecida", chip: t ? chip(t.var_servicos, "maior", rotAnterior(pid)) : null },
+        { rot: "Fora das regras de faturamento", extra: "sem OS · ▼ menor é melhor", v: t ? t.semOS : null, fmt: inteiro, cor: "var(--s2)",
+          sub: t ? [el("b", null, inteiro(t.semOS)), " de ", el("b", null, inteiro(t.manut)), " notas de manutenção sem OS · prazo 12 e 28 em definição"]
+                 : "Nenhuma fonte de dados fornecida",
+          chip: t ? chip(t.var_semOS, "menor", rotAnterior(pid)) : null },
+        { rot: "Pagamento atrasado", extra: "▼ menor é melhor", v: null, fmt: inteiro, cor: "var(--s3)",
+          sub: "Nenhuma fonte de dados fornecida" },
+      ],
+      blocos: [
+        ["Notas lançadas por dia", "produtos × serviços · pelo 141", b => {
+          if (!t || !t.dias.length) { semFonte(b); return; }
+          colunas(b, t.dias.map(d => ({ rot: d.dia.slice(0, 2), atual: true, txt: inteiro(d.p + d.s + d.o),
+            partes: [{ v: d.p, cor: "var(--o2)" }, { v: d.s, cor: "var(--g1)" }, { v: d.o, cor: "var(--s3)" }],
+            dica: [d.dia, inteiro(d.p) + " de produtos · " + inteiro(d.s) + " de serviços" + (d.o ? " · " + inteiro(d.o) + " CT-e/outras" : "")] })),
+            { densa: t.dias.length > 8 });
+        }, "Data de lançamento (DAT. REFER) das notas do 141. Azul: produtos · amarelo: serviços · verde: CT-e e outras."],
+        ["Notas de manutenção sem OS", t ? inteiro(t.semOS) + " no período" : null, b => {
+          if (!t || !t.semOS) { b.append(el("p", "bloco__nota", t ? "Nenhuma nota de manutenção sem OS no período." : "Nenhuma fonte de dados fornecida")); return; }
+          tabela(b, ["Fornecedor", "Nota", "Tipo", "Lançada"], t.lista.map(x => ({ celulas: [x.fornecedor, x.docto, TIPO[x.tipo] || "—", x.lanc] })));
+          if (t.semOS > t.lista.length) b.append(el("p", "bloco__nota", "As " + inteiro(t.lista.length) + " mais recentes de " + inteiro(t.semOS) + "."));
+        }, "Notas cuja tarefa é manutenção, peças, guincho, pneu ou revisão e que entraram no 141 sem número de OS."],
+      ],
+    };
+  },
   carlos(a, pid) {
     const pd = a.pend, vc = a.venc, r = a[pid];
     const pctAg = vc.n ? 100 * vc.agendadas / vc.n : null;
@@ -2276,8 +2315,10 @@ function comPortal(areaId, pid, tela) {
 /* ───────── Montagem ───────── */
 /* Período ao abrir: o Mês (acumulado) (17/11, pedido do Tiago; antes era a última semana fechada). */
 const estado = { area: AREAS[0].id, periodo: D.periodos.some(p => p.id === "mes") ? "mes" : D.periodos[D.periodos.length - 1].id };
-try { const s = JSON.parse(localStorage.getItem("ind-estado") || "null"); if (s && TELAS[s.area]) estado.area = s.area; } catch (e) {}
-{ const [ha, hp] = location.hash.slice(1).split("/"); if (TELAS[ha]) estado.area = ha; if (hp === "mes") estado.periodo = hp; }   /* só Mês e Personalizável (02/12): links antigos de semana caem no Mês */
+/* Só vale a área que existe neste mês (07/12): sem o arquivo da área no mês, o painel abria em branco com a área salva ou do link. */
+const areaExiste = id => TELAS[id] && AREAS.some(a => a.id === id);
+try { const s = JSON.parse(localStorage.getItem("ind-estado") || "null"); if (s && areaExiste(s.area)) estado.area = s.area; } catch (e) {}
+{ const [ha, hp] = location.hash.slice(1).split("/"); if (areaExiste(ha)) estado.area = ha; if (hp === "mes") estado.periodo = hp; }   /* só Mês e Personalizável (02/12): links antigos de semana caem no Mês */
 
 const pagina = document.getElementById("pagina");
 /* Período personalizado: por enquanto só as telas que têm os registros por dia */
@@ -2895,6 +2936,12 @@ async function recalcularPainel() {
       document.querySelector(".app").innerHTML = APP_HTML_ORIGINAL;
       renderizarDashboard();
       return;
+    }
+    /* v1.5.0 (Amanda): o 141 guardado antes desta versão não tem a data de lançamento das notas, e a tela da Amanda sumiria sem aviso. */
+    if (entrada.b141) {
+      const h141 = entrada.b141.linhas.findIndex(l => (l || []).some(c => String(c ?? "").trim() === "VR. NOTA"));
+      if (h141 >= 0 && !(entrada.b141.linhas[h141] || []).some(c => String(c ?? "").trim() === "DAT. REFER"))
+        throw new Error("O 141 guardado é de uma versão anterior do painel (sem a data de lançamento das notas). Remova-o no gerenciador de arquivos e envie o 141 de novo; sem isso a tela da Amanda não aparece.");
     }
     const mesAtual = mesesDisp[mesesDisp.length - 1];
     const resultados = {};

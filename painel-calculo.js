@@ -258,6 +258,66 @@
     return out.sort((a, b) => (a.mes < b.mes ? -1 : 1));
   }
 
+  /**
+   * Amanda (notas fiscais, 04/12). O 141 lista os ITENS das notas lançadas; uma nota = fornecedor + nº + série.
+   * "Lançada" = DAT. REFER (a data em que entrou no sistema). Produto × serviço pelo que a própria nota traz: CFOP
+   * (produto) ou código de serviço (serviço); CT-e (frete) fica à parte. Isso bate com o TIPONF (NFS/NSM/NKS... = serviço).
+   * "De manutenção" = tarefa de manutenção, peças, guincho, pneu ou revisão: só nelas a OS é esperada na nota.
+   */
+  const TAREFA_MANUT = /MANUTEN|PE[ÇC]AS|GUINCHO|PNEU|REVIS/i;
+  const semCodigo = (s) => String(s ?? "").replace(/^[\d.\s]+-\s*/, "").trim();   // "9 - NFS MANUT..." → "NFS MANUT..."
+  function agruparNotas141(n141) {
+    if (!n141) return null;
+    const grupos = new Map();
+    for (const x of n141) {
+      const k = [str(x.FORNECEDOR), str(x["Nº DOCTO."]), str(x.SERIE)].join("|");
+      if (!grupos.has(k)) grupos.set(k, []);
+      grupos.get(k).push(x);
+    }
+    return [...grupos.values()].map((itens) => {
+      const x = itens[0], tiponf = txt(x.TIPONF), tarefa = semCodigo(x.TAREFA);
+      const temCfop = itens.some((i) => !vazio(i.CFOP));
+      const temServ = itens.some((i) => !vazio(i["SERVIÇO"]) && String(i["SERVIÇO"]).replace(/[\s-]/g, "") !== "");
+      return {
+        lanc: data(x["DAT. REFER"]), emissao: data(x["EMISSÃO"]),
+        tipo: tiponf === "CTE" ? "cte" : temCfop ? "produto" : temServ ? "servico" : "outro",
+        manut: TAREFA_MANUT.test(tarefa), os: itens.some((i) => !vazio(i.OS)),
+        fornecedor: semCodigo(x.FORNECEDOR), docto: String(x["Nº DOCTO."] ?? "").trim(), tarefa,
+      };
+    });
+  }
+  function indicadoresAmanda(notas, periodos, iniMes, ultimoDia) {
+    const iniAnt = inicioMes(iniMes - DIA);
+    const noP = (a, b) => notas.filter((x) => x.lanc !== null && x.lanc >= a && x.lanc < b);
+    const resumo = (l) => ({
+      total: l.length, produtos: l.filter((x) => x.tipo === "produto").length, servicos: l.filter((x) => x.tipo === "servico").length,
+      outros: l.filter((x) => x.tipo === "cte" || x.tipo === "outro").length,
+      manut: l.filter((x) => x.manut).length, semOS: l.filter((x) => x.manut && !x.os).length,
+    });
+    const out = {};
+    periodos.forEach((p, i) => {
+      const l = noP(p.ini, p.fim), r = resumo(l);
+      // Comparação com o mesmo trecho do mês anterior (mês) ou com a semana anterior; só quando o 141 tem esse trecho.
+      const ant = p.id === "mes" ? [iniAnt, iniAnt + (p.fim - p.ini)] : i > 0 ? [periodos[i - 1].ini, periodos[i - 1].fim] : null;
+      const la = ant ? noP(ant[0], ant[1]) : [];
+      const ra = la.length ? resumo(la) : null;
+      const dias = [];
+      for (let d = p.ini; d < Math.min(p.fim, ultimoDia + DIA); d += DIA) {
+        const ld = l.filter((x) => diaDe(x.lanc) === d);
+        dias.push({ dia: fDM(d), p: ld.filter((x) => x.tipo === "produto").length, s: ld.filter((x) => x.tipo === "servico").length,
+          o: ld.filter((x) => x.tipo === "cte" || x.tipo === "outro").length });
+      }
+      out[p.id] = {
+        ...r, var_total: ra ? cmp(r.total, ra.total) : null, var_produtos: ra ? cmp(r.produtos, ra.produtos) : null,
+        var_servicos: ra ? cmp(r.servicos, ra.servicos) : null, var_semOS: ra ? cmp(r.semOS, ra.semOS) : null,
+        dias,
+        lista: l.filter((x) => x.manut && !x.os).sort((a2, b2) => b2.lanc - a2.lanc || (a2.fornecedor < b2.fornecedor ? -1 : 1)).slice(0, 40)
+          .map((x) => ({ fornecedor: x.fornecedor, docto: x.docto, tipo: x.tipo, tarefa: x.tarefa, lanc: fDM(x.lanc) })),
+      };
+    });
+    return { notas: out, emitidas: null };   // emitidas: aguardando o arquivo da QIVE
+  }
+
   function lerAbastecimentos(arqs) {
     if (!arqs || !arqs.length) return null;
     const listas = porData(arqs).map((a) => objetos(a.linhas, 0));
@@ -1099,6 +1159,10 @@
     const cams = lerCameras(b.cameras, iniMes, b.camerasHist);
     areas.mirella = { meses: mp || [], mes_atual: fAM(iniMes), cameras: cams };
 
+    // ---- Amanda: notas fiscais lançadas (141) ----
+    const notasAmanda = agruparNotas141(n);
+    if (notasAmanda && notasAmanda.some((x) => x.lanc !== null && x.lanc >= iniMes)) areas.amanda = indicadoresAmanda(notasAmanda, periodos, iniMes, ultimoDia);
+
     // ---- Carlos Cipriano: revisões ----
     const cc = lerCarlos(b.carlos);
     if (cc) areas.carlos = indicadoresCarlos(cc, periodos);
@@ -1230,7 +1294,8 @@
   const COLUNAS = {
     o706: ["OS", "Data/Hora Entrada", "Data Encerramento", "Setor OS", "Situação Item", "Classificacao", "Total", "Placa",
       "Marca", "Modelo", "Tipo Veiculo", "Conjunto", "Funcionário Cadastro", "Servicos Solicitados", "Filial OS"],
-    b141: ["FORNECEDOR", "Nº DOCTO.", "SERIE", "QTD", "VL UNIT", "VR. NOTA", "OS"],
+    b141: ["FORNECEDOR", "Nº DOCTO.", "SERIE", "QTD", "VL UNIT", "VR. NOTA", "OS",
+      "DAT. REFER", "EMISSÃO", "TIPONF", "TAREFA", "CFOP", "SERVIÇO"],   // desde 04/12 (Amanda): lançamento, emissão, tipo e classificação da nota
     caixinha: ["ID", "Criado", "Status", "Classificação", "Finalidade", "Valor", "Gestor", "Solicitante"],
     abastecimentos: ["Cod Abastecimento", "Placa", "Data", "Diferença Km"],
     historico: ["Departamento", "TipoVeiculo", "TempoAteAceite", "Duracao", "CasoAbertoEm", "FechadaEm", "Situacao", "DuracaoNoDepartamento", "Placa", "OrdemServico", "DataOcorrencia",
@@ -1269,7 +1334,7 @@
     } catch { return []; }
   }
 
-  const VERSAO = "2026-12-04.11";   // MTTR do Portal também para a Mirella (Periféricos)
+  const VERSAO = "2026-12-07.1";   // tela da Amanda: notas fiscais lançadas (141)
 
   // Troca só o cenário atual de um resultado do mês corrente por um histórico novo do Portal, sem reenviar as
   // 706: a marca vem do mapa da frota guardado no último cálculo completo.
