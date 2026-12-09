@@ -44,7 +44,7 @@
     // ── Em desenvolvimento ──
     { projeto: "Módulo de checklists no posto 2.0",
       finalidade: "Nova versão do módulo de checklists já em produção. Inclui avisos de viabilidade para abertura de casos de manutenção em checklists inaptos e agendamento de serviço a partir do checklist recebido.",
-      status: "Em desenvolvimento", prazo: "2026-12-04" },
+      status: "Em desenvolvimento", prazo: "2027-01-08" },
     { projeto: "Indicadores de final de ano de todos os departamentos",
       finalidade: "Indicadores consolidados de encerramento do ano para todos os departamentos da manutenção.",
       status: "Em desenvolvimento", prazo: "2026-12-11" },
@@ -61,8 +61,8 @@
     { projeto: "Módulo de revisões preventivas com agendamento e gerenciamento de contratos",
       finalidade: "Controle das revisões preventivas de cavalos, carretas, Thermo King e tacógrafo em um único lugar, com gestão de contratos e reports para melhorar o fluxo operacional.",
       status: "Em análise", prazo: null },
-    { projeto: "Painel de Indicadores de Revisões Preventivas",
-      finalidade: "Dashboard com os principais indicadores de revisões preventivas para acompanhamento e tomada de decisão.",
+    { projeto: "Painel de Indicadores de Revisões Preventivas 2.0",
+      finalidade: "Dashboard com os principais indicadores de revisões preventivas para acompanhamento e tomada de decisão, visualizando diretamente no portal de disponibilidade em tempo real.",
       status: "Em análise", prazo: null },
   ];
   const CAIXINHA_DESDE = "2026-01-01";   // gráfico Caixinha por mês: daqui, no máximo os últimos 12 meses
@@ -225,6 +225,7 @@
       return {
         OS: num(x.OS), abertura, enc, setor: str(x["Setor OS"]).trim(), cancelada: x["Situação Item"] === "Cancelado",
         desistencia: str(x.Conjunto).trim().toUpperCase() === "DESISTÊNCIA",
+        retiradaPeca: /^77\s*RETIRADA DE PE/i.test(str(x.Conjunto).trim()),
         semirreboque: !MARCAS_CAMINHAO.has(marca) && (x["Tipo Veiculo"] === "CARRETA" || /\bSR|SEMI|REBOQUE/.test(modelo)),
         horas: abertura !== null && enc !== null ? (enc - abertura) / 3600000 : null,
         mec: ["", "NAN", "NONE"].includes(mecTxt) ? null : mecTxt,
@@ -1061,8 +1062,8 @@
       return { ...tendRot(w), sos: abertasEm(o, mSosSr, w.ini, w.fim).length, reparo: tr2.media, n: tr2.n }; });
     areas.carlao = c;
 
-    // ---- Ruberval: oficina interna ----
-    const mOf = setorEh(SETOR.oficina);
+    // ---- Ruberval: oficina interna (sem "77 RETIRADA DE PEÇA") ----
+    const mOf = (x) => x.setor === SETOR.oficina && !x.retiradaPeca;
     [tr, serie] = trArea(mOf);
     const rv = { reparo: tr, reparo_serie: serie, apc: {} };
     periodos.forEach((p, i) => {
@@ -1083,7 +1084,7 @@
     {
       const totais = new Map();
       for (const x of o) {
-        if (x.setor !== SETOR.oficina || !x.mec || x.cancelada) continue;
+        if (x.setor !== SETOR.oficina || x.retiradaPeca || !x.mec || x.cancelada) continue;
         if (!totais.has(x.mec)) totais.set(x.mec, { total: 0, elet: 0 });
         const t = totais.get(x.mec);
         t.total++;
