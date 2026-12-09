@@ -17,6 +17,10 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 **Feito com apoio do Claude Code (IA)**; mudanças revisadas e aprovadas por Lucas Alves.
 
+### Alterado
+- **Tiago abre no Mês (mais recente)** em vez do Ano. O filtro "Ano 2026" continua disponível no seletor de período.
+- **Custo mensal preservado ao recalcular:** quando o 706 de meses anteriores não está mais no gerenciador, o painel busca os custos salvos de cada mês no navegador (IndexedDB) e preenche automaticamente. Na sexta, basta enviar só o 706 de dezembro e recalcular — os meses anteriores não zeram.
+
 ### Corrigido
 - **Pastas vazias no gerenciador não abriam** (Oficina Interna, Telemetria, Gerência Geral | Custos): ao clicar, a pasta voltava para a tela inicial. Agora todas as pastas reconhecidas abrem normalmente, com a mensagem "Pasta vazia" e o nome do arquivo esperado.
 - **Contagem de arquivos nas subpastas de Sinistros** mostrava o total do grupo pai em vez de contar só a subpasta.

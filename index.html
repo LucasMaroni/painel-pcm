@@ -2474,8 +2474,8 @@ function render(anima = true) {
   atualizaFiltro();
   try { localStorage.setItem("ind-estado", JSON.stringify({ area: estado.area })); } catch (e) {}
 }function troca(mud) {
-  /* Trocou para o Tiago sem pedir período: abre no Ano */
-  if (mud.area === "tiago" && !mud.periodo && estado.area !== "tiago") { carregaAno().then(() => troca({ ...mud, periodo: "ano" })); return; }
+  /* Trocou para o Tiago sem pedir período: abre no Mês (mais recente) */
+  if (mud.area === "tiago" && !mud.periodo && estado.area !== "tiago") mud.periodo = "mes";
   Object.assign(estado, mud);
   if (!periodosDaArea(estado.area).has(estado.periodo)) estado.periodo = "mes";   /* tela sem dado deste período */
   /* trocou de área no Personalizado: se a nova área não tem registro por dia, ou ainda não há datas escolhidas, volta ao mês */
@@ -2639,8 +2639,8 @@ const rodapeFonte = document.getElementById("rodape-fonte");
 rodapeFonte.textContent = (AVISO_MES ? "⚠ " + AVISO_MES + " · " : "") + "v" + VERSAO_PAINEL
   + (D.gerado ? " · Dados de " + (D.ate || "") + " · gerado " + D.gerado : "");
 
-/* Tiago abre no Ano; ?mes= ou #area/mes pedem um mês específico */
-if (estado.area === "tiago" && !location.hash.slice(1).split("/")[1] && !new URLSearchParams(location.search).get("mes")) { await carregaAno(); estado.periodo = "ano"; }
+/* Tiago abre no Mês (mais recente); ?mes= ou #area/mes pedem um mês específico */
+if (estado.area === "tiago" && !location.hash.slice(1).split("/")[1] && !new URLSearchParams(location.search).get("mes")) estado.periodo = "mes";
 avisaPronto();
 await ENTRADA;
 render();
@@ -2964,6 +2964,23 @@ async function recalcularPainel() {
     }
     if (!resultados[mesAtual]) throw erroAtual || new Error("Nenhum resultado para o mês mais recente.");
     const resultado = resultados[mesAtual];
+    // Preencher custo_mes com dados de meses anteriores salvos (IndexedDB)
+    // para não perder o histórico quando o 706 antigo não está mais no gerenciador.
+    if (resultado.areas && resultado.areas.tiago && resultado.areas.tiago.custo_mes) {
+      const cm = resultado.areas.tiago.custo_mes;
+      for (let i = 0; i < cm.length - 1; i++) {
+        if (cm[i].c === 0 && cm[i].nc === 0 && cm[i].p === 0 && cm[i].np === 0) {
+          const ym = cm[i].mes;
+          let salvo = resultados[ym] || null;
+          if (!salvo) try { salvo = await lerPCM("dados-mes-" + ym); } catch {}
+          if (salvo && salvo.areas && salvo.areas.tiago && salvo.areas.tiago.mes) {
+            const t = salvo.areas.tiago.mes;
+            if (t.Corretiva) { cm[i].c = t.Corretiva.valor || 0; cm[i].nc = t.Corretiva.n || 0; }
+            if (t.Preventiva) { cm[i].p = t.Preventiva.valor || 0; cm[i].np = t.Preventiva.n || 0; }
+          }
+        }
+      }
+    }
     D = resultado;
     PORTAL = resultado.portal || null;
     await gravarPCM("dados-calculados", resultado);
