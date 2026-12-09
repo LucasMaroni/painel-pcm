@@ -13,6 +13,17 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.5.1 — 09/12/2026
+
+**Feito com apoio do Claude Code (IA)**; mudanças revisadas e aprovadas por Lucas Alves.
+
+### Corrigido
+- **Pastas vazias no gerenciador não abriam** (Oficina Interna, Telemetria, Gerência Geral | Custos): ao clicar, a pasta voltava para a tela inicial. Agora todas as pastas reconhecidas abrem normalmente, com a mensagem "Pasta vazia" e o nome do arquivo esperado.
+- **Contagem de arquivos nas subpastas de Sinistros** mostrava o total do grupo pai em vez de contar só a subpasta.
+- **Ano 2026 fixo nas subpastas de mês** do gerenciador: em janeiro de 2027 nenhum mês novo apareceria. Agora gera meses de 2026 até o ano/mês atual dinamicamente.
+
+---
+
 ## v1.5.0 — 07/12/2026
 
 **Feito com apoio do Claude Code (IA)**; mudanças revisadas e aprovadas por Lucas Alves.

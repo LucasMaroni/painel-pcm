@@ -686,13 +686,13 @@ body {
 
 <!-- Libs opcionais para recalcular (o desenvolvedor coloca ao lado do index.html) -->
 <script src="xlsx-bundle.js" onerror=""></script>
-<script src="painel-calculo.js?v=20261207a" onerror=""></script>
+<script src="painel-calculo.js?v=20261209a" onerror=""></script>
 
 <script>
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
-const VERSAO_PAINEL = "1.5.0";
+const VERSAO_PAINEL = "1.5.1";
 let D = null;
 let PORTAL = null;
 let quieto = false;
@@ -2741,14 +2741,18 @@ async function abrirGerenciador() {
   const porGrupo = {};
   bases.forEach((b, i) => { const g = grupoDoArquivo(b.nome); (porGrupo[g] || (porGrupo[g] = [])).push({ ...b, idx: i }); });
   const pastaMes = pastaAberta && PASTAS_MES[pastaAberta];
-  if (pastaAberta && !porGrupo[grupoBase(pastaAberta)] && !pastaMes && !SUBPASTAS[pastaAberta]) pastaAberta = null;
+  const grupoExiste = GRUPOS.some(g => g.nome === grupoBase(pastaAberta));
+  if (pastaAberta && !porGrupo[grupoBase(pastaAberta)] && !pastaMes && !SUBPASTAS[pastaAberta] && !grupoExiste) pastaAberta = null;
 
   const porMes = {};
   if (pastaMes) {
     if (pastaMes.fixos) {
       const hoje = new Date();
-      const ult = hoje.getFullYear() === 2026 ? hoje.getMonth() + 1 : (hoje.getFullYear() > 2026 ? 12 : 1);
-      for (let m = 1; m <= ult; m++) porMes["2026-" + String(m).padStart(2, "0")] = [];
+      const anoIni = 2026, anoFim = hoje.getFullYear();
+      for (let a = anoIni; a <= anoFim; a++) {
+        const ult = a === anoFim ? hoje.getMonth() + 1 : 12;
+        for (let m = 1; m <= ult; m++) porMes[a + "-" + String(m).padStart(2, "0")] = [];
+      }
     }
     if (pastaAberta === "Ordem de Serviço") porMes[SUB_POWERBI] = [];
     (porGrupo[grupoBase(pastaAberta)] || []).forEach(b => { const k = mesDoArquivo(b); (porMes[k] || (porMes[k] = [])).push(b); });
@@ -2765,18 +2769,23 @@ async function abrirGerenciador() {
   let tabelaHtml = "";
   if (SUBPASTAS[pastaAberta]) {
     tabelaHtml = topo("Pastas", pastaAberta) + '<div class="dev-pastas">'
-      + SUBPASTAS[pastaAberta].map(s => btnPasta("data-pasta", pastaAberta + " / " + s, s, (porGrupo[pastaAberta] || []).length)).join("") + '</div>';
+      + SUBPASTAS[pastaAberta].map(s => btnPasta("data-pasta", pastaAberta + " / " + s, s, (porGrupo[pastaAberta + " / " + s] || porGrupo[pastaAberta] || []).length)).join("") + '</div>';
   } else if (pastaMes && !subpastaAberta) {
     tabelaHtml = topo(paiDe(pastaAberta), pastaAberta) + '<div class="dev-pastas">'
       + Object.keys(porMes).sort().map(k => btnPasta("data-subpasta", k, rotuloMes(k), porMes[k].length)).join("") + '</div>';
   } else if (pastaAberta) {
-    const lista = pastaMes ? porMes[subpastaAberta] : porGrupo[grupoBase(pastaAberta)];
+    const lista = pastaMes ? porMes[subpastaAberta] : (porGrupo[grupoBase(pastaAberta)] || []);
     tabelaHtml = (pastaMes ? topo(pastaAberta, pastaAberta + ' / ' + rotuloMes(subpastaAberta)) : topo("Pastas", pastaAberta))
       + (lista.length
         ? '<table class="dev-arq-tabela"><thead><tr><th>Arquivo</th><th>Tamanho</th><th>Enviado</th><th></th></tr></thead><tbody>'
           + lista.map(b => '<tr><td>' + b.nome + '</td><td>' + tam(b.tamanho) + '</td><td>' + dtFmt(b.data) + '</td>'
             + '<td><button class="apagar" data-idx="' + b.idx + '">Apagar</button></td></tr>').join("") + '</tbody></table>'
-        : '<div class="dev-vazio">Pasta vazia. Use <b>Enviar arquivos</b> para anexar a planilha aqui.</div>');
+        : (() => {
+            const g = GRUPOS.find(x => x.nome === grupoBase(pastaAberta));
+            const exemplos = g ? BASES_PCM.filter(b => g.ids.includes(b.id)).map(b => b.exemplo) : [];
+            const dica = exemplos.length ? ' Ex: <b>' + exemplos.join('</b>, <b>') + '</b>' : '';
+            return '<div class="dev-vazio">Pasta vazia. Use <b>Enviar arquivos</b> para anexar a planilha aqui.' + dica + '</div>';
+          })());
   } else {
     tabelaHtml = '<div class="dev-pastas">';
     for (const g of GRUPOS) {
