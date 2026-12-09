@@ -25,6 +25,7 @@
   const META_ACEITE_SOS = { inicio: null, de: 20, ate: 10, passo: 5, dias: 15 };
   // Projetos do PCM (tela do Carlos): enviados pelo Tiago. Projeto com prazo e sem status = "Em desenvolvimento".
   const PROJETOS_PCM = [
+    // ── Entregues (por data de entrega) ──
     { projeto: "Alçada de aprovação orçamentária para emissão de notas fiscais",
       finalidade: "Governança e controle na emissão de notas fiscais de peças e serviços, com alçada de aprovação por consultor, coordenadores e líderes.",
       status: "Entregue", prazo: "2026-10-15" },
@@ -34,15 +35,29 @@
     { projeto: "Automação via Teams de veículos que entram no pátio com revisão pendente",
       finalidade: "Notificação automática a cada 5 minutos via Teams com atualização dos veículos no pátio que possuem revisão pendente.",
       status: "Entregue", prazo: "2026-11-05" },
-    { projeto: "Mapa inteligente de busca por prestador 2.0",
-      finalidade: "Nova versão do mapa de fornecedores existente, com localização do veículo, vínculo do parceiro comercial ao caso de manutenção e previsão de deslocamento até o prestador mais próximo.",
-      status: "Em testes finais", prazo: null },
     { projeto: "Módulo de solicitação de manobra",
       finalidade: "Solicitação de manobras, deslocamentos e todo o suporte geral do veículo.",
       status: "Entregue", prazo: "2026-12-02" },
+    { projeto: "Material de treinamento de manobra",
+      finalidade: "POP e vídeo de treinamento para utilização do módulo de solicitação de manobra por Operação, Manutenção e equipe de Manobra.",
+      status: "Entregue", prazo: "2026-12-09" },
+    // ── Em desenvolvimento ──
     { projeto: "Módulo de checklists no posto 2.0",
       finalidade: "Nova versão do módulo de checklists já em produção. Inclui avisos de viabilidade para abertura de casos de manutenção em checklists inaptos e agendamento de serviço a partir do checklist recebido.",
       status: "Em desenvolvimento", prazo: "2026-12-04" },
+    { projeto: "Indicadores de final de ano de todos os departamentos",
+      finalidade: "Indicadores consolidados de encerramento do ano para todos os departamentos da manutenção.",
+      status: "Em desenvolvimento", prazo: "2026-12-11" },
+    { projeto: "Indicadores financeiros no dashboard da Daily Manutenção",
+      finalidade: "Indicadores financeiros integrados ao dashboard da reunião diária de manutenção para acompanhamento de custos e orçamento.",
+      status: "Em desenvolvimento", prazo: "2026-12-23" },
+    { projeto: "Vinculação do cavalo e carreta de sinistros no portal de disponibilidade",
+      finalidade: "Inserir a vinculação do cavalo e carreta de sinistros no portal de disponibilidade para rastreabilidade completa do caso.",
+      status: "Em desenvolvimento", prazo: "2027-01-08" },
+    // ── Em análise ──
+    { projeto: "Mapa inteligente de busca por prestador 2.0",
+      finalidade: "Nova versão do mapa de fornecedores existente, com localização do veículo, vínculo do parceiro comercial ao caso de manutenção e previsão de deslocamento até o prestador mais próximo.",
+      status: "Em análise", prazo: null },
     { projeto: "Módulo de revisões preventivas com agendamento e gerenciamento de contratos",
       finalidade: "Controle das revisões preventivas de cavalos, carretas, Thermo King e tacógrafo em um único lugar, com gestão de contratos e reports para melhorar o fluxo operacional.",
       status: "Em análise", prazo: null },
@@ -1334,7 +1349,7 @@
     } catch { return []; }
   }
 
-  const VERSAO = "2026-12-07.1";   // tela da Amanda: notas fiscais lançadas (141)
+  const VERSAO = "2026-12-09.1";   // projetos atualizados + preservação de custo histórico
 
   // Troca só o cenário atual de um resultado do mês corrente por um histórico novo do Portal, sem reenviar as
   // 706: a marca vem do mapa da frota guardado no último cálculo completo.
