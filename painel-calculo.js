@@ -672,15 +672,17 @@
     const iSit = cab.indexOf("Situacao");
     const iEstado = cab.indexOf("EstadoAtual");
     const iOp = cab.indexOf("Operacao");
+    // EntregueEm (11/12): a última entrega da Manutenção à Operação. O Excel do Histórico ainda não traz esta coluna;
+    // quando trouxer, o MTTR do portal passa a parar na entrega, como o quadro de Indicadores (ver calcMttr).
+    const iEntregue = cab.indexOf("EntregueEm");
     if (iDep < 0 || iAberta < 0) return null;
-    const casos = [];
+    const casos = [], semDepartamento = [];
     for (let r = 1; r < linhas.length; r++) {
       const l = linhas[r]; if (!l) continue;
       const dep = String(l[iDep] ?? "").trim();
-      if (!dep) continue;
       const abertura = data(l[iAberta]);
       if (abertura === null) continue;
-      casos.push({
+      (dep ? casos : semDepartamento).push({
         dep,
         abertura,
         fechada: iFechada >= 0 ? data(l[iFechada]) : null,
@@ -694,9 +696,120 @@
         tipoVeiculo: iTipo >= 0 ? String(l[iTipo] ?? "").trim() : "",
         estadoAtual: iEstado >= 0 ? String(l[iEstado] ?? "").trim() : "",
         operacao: iOp >= 0 ? String(l[iOp] ?? "").trim() : "",
+        entregue: iEntregue >= 0 ? data(l[iEntregue]) : null,
       });
     }
+    // Casos sem departamento (ainda sem aceite, ou da Frota) só entram no MTTR geral, como no portal.
+    if (casos.length) casos.semDepartamento = semDepartamento;
     return casos.length ? casos : null;
+  }
+
+  /* ───────── Log de movimentações do portal (v1.6.0) ─────────
+     A lista "[Work - Ativos] Movimentacoes" do SharePoint (site MaroniDigital), baixada pela consulta do Power Query
+     na planilha "Movimentacoes-Portal.xlsx". É a fonte do quadro de Indicadores do portal: com ela o MTTR do painel
+     para na ENTREGA, como o do portal (o Excel do Histórico só tem a validação). Cópia de derivarOcorrencias,
+     tempoNoDepartamento e indicadorMTTR do portal (WORK_CDF v2.17.0, src/regras.js), conferida em 11/12/2026:
+     Periféricos nos últimos 15 dias deu 5h37, mediana 1h23, 91 casos (o portal mostrava 5h37, 1h24, 91).
+     A planilha vem em UTC (a data serial do Excel e o texto "…Z"); aqui vai para o horário de Brasília, a régua do
+     painel. Da Observacao (texto livre) o painel guarda só a marca de exclusão pelo Histórico (ver reduzir). */
+  const PREFIXO_EXCLUSAO_HIST = "EXCLUSÃO NO HISTÓRICO";
+  const placaNorm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  function dataUtc(v) {
+    if (vazio(v) || v === "") return null;
+    if (typeof v === "number") return Math.round((v - 25569) * DIA) - BRASILIA_MS;
+    if (v instanceof Date) return Number.isFinite(v.getTime()) ? v.getTime() - BRASILIA_MS : null;
+    const s = String(v).trim();
+    if (/^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d{2}:?\d{2})$/.test(s)) { const t = Date.parse(s); return Number.isFinite(t) ? t - BRASILIA_MS : null; }
+    const t = data(s);   // sem fuso no texto: como a data serial, em UTC
+    return t === null ? null : t - BRASILIA_MS;
+  }
+  const verdade = (v) => v === true || v === 1 || /^(true|verdadeiro|sim|1)$/i.test(String(v ?? "").trim());
+
+  function lerMovimentacoes(arq) {
+    if (!arq || !arq.linhas || arq.linhas.length < 2) return null;
+    const cab = (arq.linhas[0] || []).map((c) => String(c ?? "").trim());
+    const i = (n) => cab.indexOf(n);
+    const iPlaca = i("Placa"), iEv = i("Evento"), iDH = i("DataHora");
+    if (iPlaca < 0 || iEv < 0 || iDH < 0) return null;
+    const iDe = i("StatusDe"), iPara = i("StatusPara"), iTipo = i("TipoManutencao"), iObs = i("Observacao"),
+      iDOc = i("DataOcorrencia"), iDep = i("Departamento"), iSP = i("SinistroPositivo");
+    const txt = (l, k) => k >= 0 ? String(l[k] ?? "").trim() : "";
+    const movs = [];
+    for (let r = 1; r < arq.linhas.length; r++) {
+      const l = arq.linhas[r]; if (!l) continue;
+      const m = { placa: placaNorm(l[iPlaca]), ev: txt(l, iEv), de: txt(l, iDe), para: txt(l, iPara), tipo: txt(l, iTipo),
+        t: dataUtc(l[iDH]), dataOc: iDOc >= 0 ? dataUtc(l[iDOc]) : null, dep: txt(l, iDep),
+        exclHist: txt(l, iObs).startsWith(PREFIXO_EXCLUSAO_HIST) };
+      // Sinistro positivo (separarSinistroPositivo): a marca E o passo de ATIVOS para ATIVOS.
+      if (iSP >= 0 && verdade(l[iSP]) && m.de === "ATIVOS" && m.para === "ATIVOS") continue;
+      if (m.ev === "AGENDAMENTO" || m.ev === "AGENDAMENTO_CANCELADO" || !m.placa || m.t === null) continue;
+      movs.push(m);
+    }
+    return movs.length ? movs : null;
+  }
+
+  // derivarOcorrencias do portal: INSERCAO abre um caso; RECEBIMENTO, CANCELAMENTO ou EXCLUSAO fecham; OBSERVACAO e
+  // AJUSTE_DATA são anotações; o departamento do caso é o último informado (passo ou anotação).
+  function ocorrenciasDoLog(movs) {
+    const porPlaca = new Map();
+    for (const m of movs) { if (!porPlaca.has(m.placa)) porPlaca.set(m.placa, []); porPlaca.get(m.placa).push(m); }
+    const ocs = [];
+    for (const [placa, lista] of porPlaca) {
+      lista.sort((a, b2) => a.t - b2.t);
+      let atual = null;
+      const daPlaca = [];
+      for (const m of lista) {
+        if (m.ev === "EXCLUSAO" && m.exclHist && m.dataOc !== null) {   // exclusão feita pelo Histórico
+          const alvo = daPlaca.find((o) => o.aberta !== null && Math.floor(o.aberta / 1000) === Math.floor(m.dataOc / 1000));
+          if (alvo) alvo.excluida = true;
+          continue;
+        }
+        if (m.ev === "INSERCAO" || !atual) {
+          atual = { placa, aberta: m.ev === "INSERCAO" ? m.t : null, fila: null, eventos: [], notas: [], dep: "", excluida: false, cancelada: false };
+          ocs.push(atual); daPlaca.push(atual);
+        }
+        if (m.dep) atual.dep = m.dep;
+        if (m.ev === "OBSERVACAO" || m.ev === "AJUSTE_DATA") { atual.notas.push(m); continue; }
+        atual.eventos.push(m);
+        if (!atual.fila && (m.para === "FROTA" || m.para === "MANUTENCAO" || m.para === "MANOBRA")) atual.fila = m.para;
+        if (m.ev === "RECEBIMENTO" || m.ev === "CANCELAMENTO" || m.ev === "EXCLUSAO") {
+          atual.cancelada = m.ev === "CANCELAMENTO"; atual.excluida = m.ev === "EXCLUSAO"; atual = null;
+        }
+      }
+    }
+    for (const o of ocs) {
+      const e0 = o.eventos[0];
+      const manobra = o.fila === "MANOBRA" || !!(e0 && e0.ev === "INSERCAO" && e0.tipo === "MANOBRA");
+      o.manutencao = !manobra && (o.fila === "MANUTENCAO" || !!(e0 && e0.ev === "INSERCAO" && e0.tipo));
+      // Entrega = a ÚLTIMA ENTREGA/ENTREGA_PARCIAL da Manutenção para ENTREGUE (entrega recusada e refeita: vale a última).
+      o.entrega = null;
+      for (const m of o.eventos) if ((m.ev === "ENTREGA" || m.ev === "ENTREGA_PARCIAL") && m.para === "ENTREGUE" && (!m.de || m.de === "MANUTENCAO")) o.entrega = m.t;
+    }
+    return ocs;
+  }
+
+  // tempoNoDepartamento do portal: a soma dos intervalos em que o departamento esteve com o caso, até a entrega.
+  function tempoNoDepartamento(o, dep) {
+    const passos = [...o.eventos, ...o.notas].sort((a, b2) => a.t - b2.t);
+    let soma = 0, dentro = false, inicio = 0, atual = null;
+    for (const m of passos) {
+      if (m.t > o.entrega) break;
+      if (m.dep && m.dep !== atual) {
+        if (dentro) soma += Math.max(0, m.t - inicio);
+        atual = m.dep; dentro = atual === dep;
+        if (dentro) inicio = Math.max(m.t, o.aberta);
+      }
+    }
+    if (dentro) soma += Math.max(0, o.entrega - inicio);
+    return soma;
+  }
+
+  // As placas de cavalo, pelo TipoVeiculo do Excel do Histórico (o portal usa o cadastro de veículos; o log não tem o tipo).
+  function cavalosDoHistorico(casos) {
+    const s = new Set();
+    for (const c of [...(casos || []), ...((casos && casos.semDepartamento) || [])])
+      if (c.tipoVeiculo === "TRAÇÃO") s.add(placaNorm(c.placa));
+    return s;
   }
 
   // Cenário atual de um departamento com a regra do Portal (indicadores.js do CDF): caso ABERTO com o veículo
@@ -767,8 +880,10 @@
     return { carlao: { porPeriodo, meses } };
   }
 
-  function construirPortal(casos, periodos, iniMes) {
+  // movs (v1.6.0): o log de movimentações (lerMovimentacoes); com ele, o MTTR pelo portal para na entrega.
+  function construirPortal(casos, periodos, iniMes, movs) {
     if (!casos || !casos.length) return null;
+    const log = movs && movs.length ? { ocorrencias: ocorrenciasDoLog(movs), cavalos: cavalosDoHistorico(casos) } : null;
     const slaMs = SLA_ACEITE_MIN * 60000;
     const intervalos = periodos.map((p, i) => {
       const ant = p.id === "mes"
@@ -810,13 +925,29 @@
       return out;
     }
 
-    function calcMttr(lista, intv) {
+    /* MTTR pelo portal (11/12, alinhado ao quadro de Indicadores do portal, docs "Calculos-SLA-Aceite-e-MTTR"):
+       - só cavalos (TipoVeiculo = TRAÇÃO; sem cadastro também fica de fora) e só casos encerrados;
+       - por departamento: o tempo do time no caso (DuracaoNoDepartamento), no departamento final;
+         geral (José Marcos): da abertura do caso (CasoAbertoEm) ao fim, com os casos sem departamento;
+       - fim: a ENTREGA quando o Excel trouxer EntregueEm (período pela entrega e a espera pela validação descontada);
+         sem ela, a validação da Operação (FechadaEm), que soma a espera pela validação — o portal para na entrega.
+       Entregues ainda não validados entram no portal; aqui só quando o Excel trouxer o tempo deles. */
+    const ehCavalo = (c) => c.tipoVeiculo === "TRAÇÃO";
+    const fimMttr = (c) => c.entregue ?? c.fechada;
+    function tempoMttr(c, geral) {
+      if (c.situacao !== "ENCERRADA" || c.fechada === null || !ehCavalo(c)) return null;
+      const espera = c.entregue !== null ? Math.max(0, c.fechada - c.entregue) : 0;   // entrega → validação
+      const t = geral ? fimMttr(c) - c.abertura : (c.duracaoDepMs ?? c.duracaoMs) === null ? null : (c.duracaoDepMs ?? c.duracaoMs) - espera;
+      return t === null || t < 0 ? null : t;   // negativo = dado inválido; zero conta, como antes
+    }
+    function calcMttr(lista, intv, geral = false) {
       const out = {};
+      const fim = lista.some((c) => c.entregue !== null) ? "entrega" : "validacao";
+      const entra = (c, i0, i1) => { const f = fimMttr(c); return f !== null && f >= i0 && f < i1 && tempoMttr(c, geral) !== null; };
       for (const p of intv) {
-        const noP = lista.filter((c) => c.fechada !== null && c.fechada >= p.ini && c.fechada < p.fim
-          && (c.duracaoDepMs ?? c.duracaoMs) !== null && c.situacao === "ENCERRADA");
+        const noP = lista.filter((c) => entra(c, p.ini, p.fim));
         const n = noP.length;
-        const tempos = noP.map((c) => c.duracaoDepMs ?? c.duracaoMs).sort((a, b2) => a - b2);
+        const tempos = noP.map((c) => tempoMttr(c, geral)).sort((a, b2) => a - b2);
         const mediaMs = n ? Math.round(tempos.reduce((s, t) => s + t, 0) / n) : null;
         const meio = Math.floor(n / 2);
         const medianaMs = n ? (n % 2 ? tempos[meio] : Math.round((tempos[meio - 1] + tempos[meio]) / 2)) : null;
@@ -824,21 +955,58 @@
         const faixas = FAIXAS.map(([rot, a2, b2]) => ({ rot, n: horas.filter((v) => v >= a2 && v < b2).length }));
         let antMediaMs = null, varPct = null;
         if (p.ant) {
-          const noAnt = lista.filter((c) => c.fechada !== null && c.fechada >= p.ant.ini && c.fechada < p.ant.fim
-            && (c.duracaoDepMs ?? c.duracaoMs) !== null && c.situacao === "ENCERRADA");
-          antMediaMs = noAnt.length ? Math.round(noAnt.map((c) => c.duracaoDepMs ?? c.duracaoMs).reduce((s, t) => s + t, 0) / noAnt.length) : null;
+          const noAnt = lista.filter((c) => entra(c, p.ant.ini, p.ant.fim));
+          antMediaMs = noAnt.length ? Math.round(noAnt.map((c) => tempoMttr(c, geral)).reduce((s, t) => s + t, 0) / noAnt.length) : null;
           if (mediaMs != null && antMediaMs != null && antMediaMs > 0) varPct = r2(100 * (mediaMs - antMediaMs) / antMediaMs);
         }
-        out[p.id] = { mediaMs, medianaMs, n, faixas, antMediaMs, var: varPct };
+        out[p.id] = { mediaMs, medianaMs, n, faixas, antMediaMs, var: varPct, fim, geral };
       }
       return out;
     }
+
+    /* MTTR pelo log (v1.6.0), a conta do portal (indicadorMTTR): casos de manutenção de cavalo, sem cancelados nem
+       excluídos, com abertura e entrega; o período é o da ENTREGA (entregues ainda não validados entram). Por
+       departamento (`dep`): só os casos com aquele departamento final, com o tempo do departamento no caso até a
+       entrega (zero fica de fora); geral (dep = null): da abertura à entrega. */
+    function calcMttrLog(dep) {
+      const casosLog = [];
+      for (const o of log.ocorrencias) {
+        if (dep && o.dep !== dep) continue;
+        if (o.excluida || o.cancelada || o.aberta === null || o.entrega === null || !o.manutencao || !log.cavalos.has(o.placa)) continue;
+        const t = dep ? tempoNoDepartamento(o, dep) : Math.max(0, o.entrega - o.aberta);
+        if (dep && t === 0) continue;
+        casosLog.push({ entrega: o.entrega, t });
+      }
+      const media = (l) => l.length ? Math.round(l.reduce((s, c) => s + c.t, 0) / l.length) : null;
+      const out = {};
+      for (const p of intervalos) {
+        const noP = casosLog.filter((c) => c.entrega >= p.ini && c.entrega < p.fim);
+        const tempos = noP.map((c) => c.t).sort((a, b2) => a - b2);
+        const n = tempos.length, meio = Math.floor(n / 2);
+        const mediaMs = media(noP);
+        const medianaMs = n ? (n % 2 ? tempos[meio] : Math.round((tempos[meio - 1] + tempos[meio]) / 2)) : null;
+        const horas = tempos.map((t) => t / 3600000);
+        const faixas = FAIXAS.map(([rot, a2, b2]) => ({ rot, n: horas.filter((v) => v >= a2 && v < b2).length }));
+        let antMediaMs = null, varPct = null;
+        if (p.ant) {
+          antMediaMs = media(casosLog.filter((c) => c.entrega >= p.ant.ini && c.entrega < p.ant.fim));
+          if (mediaMs != null && antMediaMs != null && antMediaMs > 0) varPct = r2(100 * (mediaMs - antMediaMs) / antMediaMs);
+        }
+        out[p.id] = { mediaMs, medianaMs, n, faixas, antMediaMs, var: varPct, fim: "entrega", geral: !dep, fonte: "log" };
+      }
+      return out;
+    }
+    const depsDaArea = (a) => Object.keys(DEP_AREA).filter((d) => DEP_AREA[d] === a);
 
     for (const [a, lista] of Object.entries(porArea)) {
       if (a === "tiago") continue;
       const temAceite = lista.some((c) => c.aceiteMs !== null);
       if (temAceite) aceite[a] = calcAceite(lista, intervalos);
-      if (AREAS_MTTR.has(a)) mttr[a] = calcMttr(lista, intervalos);
+      if (!AREAS_MTTR.has(a)) continue;
+      if (log && (a === "jose_marcos" || depsDaArea(a).length === 1)) mttr[a] = calcMttrLog(a === "jose_marcos" ? null : depsDaArea(a)[0]);
+      else mttr[a] = a === "jose_marcos"   // sem o log: pelo Excel do Histórico, até a validação
+        ? calcMttr([...lista, ...(casos.semDepartamento || [])], intervalos, true)   // geral: abertura → fim, todos os casos
+        : calcMttr(lista, intervalos);
     }
 
     for (const [dep, a] of Object.entries(DEP_AREA)) {
@@ -1186,7 +1354,7 @@
     const agora = b.agora instanceof Date ? b.agora : new Date();
     const nomes = (l) => porData(l || []).map((a) => a.nome);            // do mais antigo ao mais novo, como o Python
     const casosPortal = lerHistorico(b.historico);
-    const portal = construirPortal(casosPortal, periodos, iniMes) || {};
+    const portal = construirPortal(casosPortal, periodos, iniMes, lerMovimentacoes(b.movimentacoes)) || {};
 
     // Cenário atual (Flávio e Wesley): o histórico é uma foto de agora, então só vale no mês corrente. Flávio
     // conta só cavalos, como o "em manutenção por marca" do Portal; Wesley, tudo o que está em Sinistros.
@@ -1275,7 +1443,7 @@
       fontes: { "706": nomes(b.o706), oficina: b.oficina ? b.oficina.nome : null, "141": b.b141 ? b.b141.nome : null, caixinha: nomes(b.caixinha).reverse().join(" + ") || null,
         carlos: b.carlos ? b.carlos.nome : null, perifericos: b.perifericos ? b.perifericos.nome : null,
         cameras: nomes(b.cameras).join(", ") || null, abastecimentos: nomes(b.abastecimentos).reverse().join(" + ") || null,
-        historico: b.historico ? b.historico.nome : null },
+        historico: b.historico ? b.historico.nome : null, movimentacoes: b.movimentacoes ? b.movimentacoes.nome : null },
       periodos: periodos.map((p) => ({ id: p.id, rotulo: p.rotulo, faixa: p.faixa, d1: diaN(p.ini), d2: diaN(Math.min(p.fim - DIA, ultimoDia)) })),
       areas,
       metas: { aceite: { dilton: META_ACEITE_SOS } },
@@ -1300,6 +1468,8 @@
     { id: "perifericos", rotulo: "Custo Periféricos (Mirella)", re: /^custo perif/i, exemplo: "Custo Periféricos.xlsx" },
     { id: "cameras", rotulo: "Câmeras com problemas (Mirella)", re: /^cameras com problema/i, varios: true, exemplo: "CAMERAS COM PROBLEMAS.xlsx" },
     { id: "historico", rotulo: "Histórico do Portal (aceite e MTTR)", re: /^disponibilidade_ocorrencias/i, exemplo: "Disponibilidade_Ocorrencias.xlsx" },
+    // v1.6.0: a lista Movimentacoes do SharePoint, pela consulta do Power Query (Dados → Atualizar Tudo e salvar).
+    { id: "movimentacoes", rotulo: "Movimentações do Portal (MTTR até a entrega)", re: /^movimenta/i, exemplo: "Movimentacoes-Portal.xlsx" },
     { id: "osPowerBI", rotulo: "O.S em aberto · Power BI (José Marcos)", re: /^ordem de servi/i, exemplo: "Ordem de Serviço Power BI.xlsx" },
   ];
   /**
@@ -1315,11 +1485,17 @@
     caixinha: ["ID", "Criado", "Status", "Classificação", "Finalidade", "Valor", "Gestor", "Solicitante"],
     abastecimentos: ["Cod Abastecimento", "Placa", "Data", "Diferença Km"],
     historico: ["Departamento", "TipoVeiculo", "TempoAteAceite", "Duracao", "CasoAbertoEm", "FechadaEm", "Situacao", "DuracaoNoDepartamento", "Placa", "OrdemServico", "DataOcorrencia",
-      "EstadoAtual", "Operacao"],
+      "EstadoAtual", "Operacao", "EntregueEm"],   // EntregueEm: quando o portal exportar (MTTR até a entrega)
+    // Observacao: só a marca de exclusão pelo Histórico fica guardada (ver reduzir), nunca o texto livre.
+    movimentacoes: ["Placa", "Evento", "StatusDe", "StatusPara", "TipoManutencao", "DataHora", "Observacao", "DataOcorrencia", "Departamento", "SinistroPositivo"],
   };
   COLUNAS.oficina = COLUNAS.o706;
   function reduzir(baseId, abas) {
-    const primeira = abas[Object.keys(abas)[0]] || [];
+    let primeira = abas[Object.keys(abas)[0]] || [];
+    if (baseId === "movimentacoes") {   // a aba da consulta (a planilha pode ter abas vazias)
+      const aba = Object.values(abas).find((l) => (l[0] || []).some((c) => String(c ?? "").trim() === "Evento"));
+      if (aba) primeira = aba;
+    }
     if (baseId === "carlos") {   // as abas que contam (a de postos homologados da REVISÕES PENDENTES não entra)
       return { linhas: primeira, abas: Object.fromEntries(Object.entries(abas).filter(([n]) => !/postos/i.test(n))) };
     }
@@ -1329,7 +1505,15 @@
     if (h < 0) return { linhas: primeira };
     const cab = (primeira[h] || []).map((c) => String(c ?? "").trim());
     const idx = COLUNAS[baseId].map((c) => cab.indexOf(c)).filter((i) => i >= 0);
-    return { linhas: [...new Array(h).fill([]), ...primeira.slice(h).map((l) => idx.map((i) => { const v = (l || [])[i]; return v === undefined ? null : v; }))] };
+    const linhas = [...new Array(h).fill([]), ...primeira.slice(h).map((l) => idx.map((i) => { const v = (l || [])[i]; return v === undefined ? null : v; }))];
+    if (baseId === "movimentacoes") {   // minimização: da Observacao (texto livre) só a marca de exclusão pelo Histórico
+      const iObs = (linhas[h] || []).indexOf("Observacao");
+      if (iObs >= 0) for (let r = h + 1; r < linhas.length; r++) {
+        const v = linhas[r][iObs];
+        linhas[r][iObs] = String(v ?? "").trim().startsWith(PREFIXO_EXCLUSAO_HIST) ? PREFIXO_EXCLUSAO_HIST : null;
+      }
+    }
+    return { linhas };
   }
 
   function baseDoArquivo(nome) {
@@ -1350,7 +1534,7 @@
     } catch { return []; }
   }
 
-  const VERSAO = "2026-12-09.1";   // projetos atualizados + preservação de custo histórico
+  const VERSAO = "2026-12-11.2";   // v1.6.0: MTTR pelo portal lido do log de movimentações (até a entrega, como o portal)
 
   // Troca só o cenário atual de um resultado do mês corrente por um histórico novo do Portal, sem reenviar as
   // 706: a marca vem do mapa da frota guardado no último cálculo completo.
