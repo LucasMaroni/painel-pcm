@@ -13,6 +13,69 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.6.0 — 11/12/2026
+
+**Publicado por:** Paulo Araujo (pnepomuceno20).
+**Feito com apoio do Claude Code (IA)**; mudanças revisadas e aprovadas por Paulo Araujo antes da publicação.
+
+### Novo
+- **MTTR pelo portal igual ao do portal** (Ruberval ⇄, José Marcos ⇄, Flávio e Mirella). Ele passa a sair do **log de movimentações do portal**, a lista "[Work - Ativos] Movimentacoes" do SharePoint (site MaroniDigital).
+  - **Como baixar:** a planilha `Movimentacoes-Portal.xlsx` tem uma consulta do Power Query que lê a lista inteira, página por página. A cada atualização: abrir a planilha, Dados → Atualizar Tudo, salvar e enviar no gerenciador (pasta "Portal de Disponibilidade", base "Movimentações do Portal").
+  - **A conta é a do quadro de Indicadores do portal** (WORK_CDF v2.17.0, `src/regras.js`):
+    - os casos são montados a partir do log;
+    - ficam de fora manobra, sinistro positivo, cancelados e excluídos;
+    - só cavalos, pelo tipo de veículo do Excel do Histórico;
+    - o relógio para na **entrega** à Operação (vale a última entrega) e os entregues ainda não validados entram;
+    - por departamento, conta o tempo em que o time esteve com o caso; no José Marcos (geral), da abertura do caso até a entrega.
+  - **Conferido com o portal:** com o log de 11/12/2026, Periféricos nos últimos 15 dias deu 5h37, mediana 1h23, 91 casos. O quadro do portal mostrava 5h37, 1h24, 91 casos. Em 30 dias: 10h20, 2h54, 194 casos (portal: 10h21, 2h55, 194). A diferença de 1 minuto vem do arredondamento dos segundos na planilha.
+  - **O número do cartão não é o mesmo do quadro do portal:** o painel mostra a semana e o mês do filtro, e o portal mostra os últimos 15 e 30 dias. A regra é a mesma; muda só o período, que conta pela data da entrega.
+  - **Os cartões dizem "casos entregues · até a entrega".** Sem a planilha de movimentações, o painel volta sozinho para o Excel do Histórico, e aí o cartão diz "casos encerrados · até a validação da Operação".
+  - **Proteção de dados:** da planilha, o painel guarda no navegador só as colunas da conta. Da Observacao, que é texto livre e pode ter nomes ou telefones, fica só a marca de "exclusão no histórico". Autor e os outros campos com nome de pessoa nem entram na consulta. No `dados.json` publicado só entram os totais.
+- **Data por área:** cada grupo é atualizado no dia da sua reunião, então o mesmo `dados.json` pode ter áreas com datas diferentes. O arquivo passa a ter `ate_area` (data de cada área) e o painel usa a data da área aberta:
+  - no rodapé ("Dados de …");
+  - nos textos do Caixinha do Tiago ("pago até", que entra na projeção do mês);
+  - no Personalizável (só deixa escolher até o último dia com dado da área);
+  - no "mês em andamento, até …" da sinistralidade do Wesley.
+  Sem `ate_area` (arquivos antigos e meses fechados), vale a data geral do arquivo, como antes.
+
+### Alterado
+- **Tiago passa a ser do grupo de quarta** (antes "terça" na lista de áreas; a reunião mudou de dia). O campo ainda não aparece na tela.
+- **MTTR pelo Excel do Histórico (usado quando falta a planilha de movimentações) mais perto do portal:**
+  - só cavalos (antes também entravam os semirreboques);
+  - José Marcos (geral) da abertura do caso, com todos os casos, inclusive os sem departamento;
+  - o texto do cartão diz "até a validação da Operação", que é onde esse relógio para. Antes dizia "entrega".
+  - Se o Excel do Histórico passar a trazer a coluna `EntregueEm`, esse cálculo também passa a parar na entrega (testado com uma coluna simulada).
+  - Tempo negativo (dado inválido) fica de fora; tempo zero continua contando.
+
+### Dados publicados
+- `dados.json` montado por área:
+  - **sexta, atualizado até 10/12/2026** (cálculo de 11/12/2026 09:57): José Marcos, Dilton, Flávio, Wesley e Mirella, com a parte do portal de cada um (aceite, MTTR, reincidência, "deveriam estar fechadas", sinistralidade). O Wesley passa a ter o km rodado (entrou o Relatório de Abastecimentos).
+  - **quarta e Amanda, sem mudança, até 08/12/2026** (cálculo de 09/12/2026 13:54): Tiago, Carlão, Ruberval, Carlos e Amanda. O cálculo de 11/12 foi feito sem o 141 e sem o Caixinha, e por isso não foi usado nessas áreas.
+  - Cada área foi conferida contra a sua fonte: idêntica, campo a campo.
+  - **Exceção: o MTTR pelo portal das 4 áreas foi recalculado com o log** (planilha de movimentações de 11/12/2026, com o Excel do Histórico de 11/12/2026 12:38 para saber quem é cavalo). Cada área foi cortada na data dela: Ruberval até 08/12, as outras até 10/12.
+
+    | Área | Regra anterior (até a validação) | v1.6.0 (até a entrega) | vs mesmo período de novembro |
+    |---|---|---|---|
+    | Mirella (01 a 10/12) | 27,8 h · mediana 17,0 h · 69 casos | 4,7 h · mediana 1,5 h · 53 casos | −61,1% |
+    | Ruberval (01 a 08/12) | 32,5 h · mediana 23,0 h · 44 casos | 14,7 h · mediana 10,3 h · 38 casos | −48,7% |
+    | Flávio (01 a 10/12) | 165,8 h · mediana 96,0 h · 58 casos | 118,7 h · mediana 51,3 h · 70 casos | −4,6% |
+    | José Marcos geral (01 a 10/12) | 72,6 h · mediana 24,0 h · 657 casos | 39,7 h · mediana 5,6 h · 530 casos | +11,5% |
+
+- Janeiro a novembro (`dados-2026-01` a `11`) não mudaram e continuam com o MTTR pela regra antiga. Quem abrir um desses meses vê o número da regra antiga. A comparação "vs mesmo período de novembro" do cartão de dezembro já sai do log, com a regra nova.
+- A tela da Amanda continua como está; o indicador passa a valer em 23/12/2026.
+
+### Testado antes de publicar
+- No Edge (Playwright), as 10 áreas abrem sem erro de JavaScript:
+  - rodapé com 08/12 nas áreas de quarta e na Amanda, e 10/12 nas de sexta;
+  - Caixinha do Tiago "pago até 08/12";
+  - Personalizável do Tiago até 08/12;
+  - a versão nova também abre o `dados.json` antigo (sem `ate_area`) como a v1.5.1.
+- Os cartões de MTTR pelo portal mostram os números da tabela acima, com "casos entregues" e "até a entrega". No José Marcos: "abertura do caso → entrega".
+- O cálculo do painel, rodado fora do navegador com as duas planilhas, reproduz o quadro do portal (5h37 · 91 casos em 15 dias). Sem a planilha de movimentações, volta ao Excel do Histórico (Mirella 28,0 h, "até a validação"). Da Observacao não fica nenhum texto guardado.
+- **Não testado no navegador:** o envio da planilha de movimentações pelo gerenciador, seguido de Recalcular, porque o teste não tem as 706. Conferir na próxima atualização.
+
+---
+
 ## v1.5.1 — 09/12/2026
 
 **Feito com apoio do Claude Code (IA)**; mudanças revisadas e aprovadas por Lucas Alves.

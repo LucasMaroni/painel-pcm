@@ -692,7 +692,7 @@ body {
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
-const VERSAO_PAINEL = "1.5.1";
+const VERSAO_PAINEL = "1.6.0";
 let D = null;
 let PORTAL = null;
 let quieto = false;
@@ -1272,9 +1272,21 @@ function serieTempo(alvo, serie, pid) {
   })));
 }
 
+/* Data dos dados de cada área (v1.6.0): cada grupo é atualizado no dia da sua reunião, então o mesmo dados.json
+   pode ter áreas com datas diferentes (D.ate_area). Sem ela, vale a data geral do arquivo. */
+/* Texto do MTTR pelo portal (v1.6.0): com a planilha de Movimentações do portal o relógio para na entrega,
+   como o quadro do portal (mt.fim = "entrega"); sem ela, vale o Excel do Histórico, que vai até a validação da
+   Operação. mt.geral = José Marcos (da abertura do caso). */
+const textoMttrPortal = mt => {
+  const ent = mt.fim === "entrega";
+  return [mt.n === 1 ? (ent ? " caso entregue" : " caso encerrado") : (ent ? " casos entregues" : " casos encerrados"),
+    mt.geral ? (ent ? " · abertura do caso → entrega" : " · abertura do caso → validação da Operação")
+             : (ent ? " · tempo do time no caso, até a entrega" : " · tempo do time no caso, até a validação da Operação")];
+};
+const ateArea = (id = estado.area) => (D.ate_area && D.ate_area[id]) || { ate: D.ate, fim_iso: D.fim_iso };
 /* ───────── Áreas (só as que já têm dados) ───────── */
 const AREAS = [
-  { id: "tiago", curto: "Tiago", gestor: "Tiago Baldo Ribeiro", area: "Custos da manutenção", dia: "terça" },
+  { id: "tiago", curto: "Tiago", gestor: "Tiago Baldo Ribeiro", area: "Custos da manutenção", dia: "quarta" },
   { id: "carlao", curto: "Carlão", gestor: "José Carlos de Oliveira", area: "Semirreboques", dia: "terça" },
   { id: "ruberval", curto: "Ruberval", gestor: "Ruberval Tamarindo", area: "Oficina interna", dia: "terça" },
   { id: "carlos", curto: "Carlos Cipriano", gestor: "Carlos Silva Cipriano", area: "Revisões", dia: "terça" },
@@ -1349,7 +1361,7 @@ function telaAnoAjusta(tela, a) {
       return { rot: nomeDoMes(m.mes).slice(0, 3), txt: m.vazio ? "" : moeda(m.v),
         partes: [{ v: m.v, cor: verde }, ...(resto ? [{ v: resto, cor: verdeProj }] : [])],
         dica: m.vazio ? ["Sem dados deste mês"]
-          : atual ? ["Pago até " + D.ate.slice(0, 5) + ": " + moeda(m.v) + " (" + inteiro(m.n) + " pagamentos)", "Projeção do mês: " + moeda(m.v + resto) + ", se o ritmo continuar"]
+          : atual ? ["Pago até " + ateArea().ate.slice(0, 5) + ": " + moeda(m.v) + " (" + inteiro(m.n) + " pagamentos)", "Projeção do mês: " + moeda(m.v + resto) + ", se o ritmo continuar"]
           : [moeda(m.v), inteiro(m.n) + " pagamentos"] };
     }));
   }, null, { larga: true }]];
@@ -1397,7 +1409,7 @@ const TELAS = {
              ainda cresce (nota fiscal que chega depois), e estimar o resto do mês com ele subestimaria o mês. */
           ["Custo por dia", "corretiva e preventiva, pela abertura da O.S", b => {
             const dm = new Date(+D.ini_iso.slice(0, 4), +D.ini_iso.slice(5, 7), 0).getDate();
-            const ultimo = Number(D.ate.slice(0, 2));
+            const ultimo = Number(ateArea().ate.slice(0, 2));
             const dias = Array.from({ length: dm }, (_, k) => ({ d: k + 1, c: 0, p: 0, nc: 0, np: 0 }));
             for (const [d, cat, , v] of (a.reg && a.reg.os) || []) {
               const x = dias[d - 1]; if (!x) continue;
@@ -1423,14 +1435,14 @@ const TELAS = {
           { rot: "Maior dia", cor: "var(--verde-claro)", v: maior ? maior.v : null, fmt: moeda,
             sub: maior ? [el("b", null, String(maior.d).padStart(2, "0") + "/" + mesTxt), " · ", el("b", null, inteiro(maior.n)), " pagamentos"] : "sem pagamentos" },
           { rot: "Projeção do mês", extra: "se o ritmo continuar", cor: "var(--verde-claro)", v: pj.mes, fmt: moeda,
-            sub: [el("b", null, moeda(pj.real)), " pago até " + D.ate.slice(0, 5) + " + ", el("b", null, moeda(pj.resto)), " estimado"] },
+            sub: [el("b", null, moeda(pj.real)), " pago até " + ateArea().ate.slice(0, 5) + " + ", el("b", null, moeda(pj.resto)), " estimado"] },
         ],
         cols: 1,
         blocos: [
           ["Caixinha por dia", null, b => {
             const dd = a.cx_dia || [], pf = pj.perfil || {};
             info(b, "Como a projeção foi calculada", [
-              "As colunas cheias mostram o valor efetivamente pago pelo Caixinha em cada dia, até " + D.ate.slice(0, 5) + ".",
+              "As colunas cheias mostram o valor efetivamente pago pelo Caixinha em cada dia, até " + ateArea().ate.slice(0, 5) + ".",
               "As colunas tracejadas são uma estimativa para os dias restantes do mês. Cada dia recebe a média já realizada no próprio mês para o mesmo tipo de dia:",
               "• Dias úteis: " + moeda(pf.util && pf.util.media) + " por dia (média de " + inteiro(pf.util && pf.util.dias) + " dias observados);",
               "• Sábados: " + moeda(pf.sab && pf.sab.media) + " por dia (" + inteiro(pf.sab && pf.sab.dias) + " dias observados);",
@@ -1462,7 +1474,7 @@ const TELAS = {
               return { rot: nomeDoMes(m.mes).slice(0, 3), txt: moeda(m.v),
                 partes: [{ v: m.v, cor }, ...(resto ? [{ v: resto, cor: corProj }] : [])],
                 dica: m.atual
-                  ? ["Pago até " + D.ate.slice(0, 5) + ": " + moeda(m.v) + " (" + inteiro(m.n) + " pagamentos)",
+                  ? ["Pago até " + ateArea().ate.slice(0, 5) + ": " + moeda(m.v) + " (" + inteiro(m.n) + " pagamentos)",
                      "Projeção do mês: " + moeda(m.v + resto) + ", se o ritmo continuar"]
                   : [moeda(m.v), inteiro(m.n) + " pagamentos"] };
             }));
@@ -1541,7 +1553,7 @@ const TELAS = {
             chip: chip(t.var, "menor", rotAnterior(pid)) },
           { nome: "o cálculo do portal", rot: "MTTR", extra: "pelo portal · ▼ menor é melhor", v: hM, fmt: fmtHoras(hM),
             sub: mt ? ["mediana ", el("b", null, horas(mt.medianaMs == null ? null : mt.medianaMs / 36e5)), " · ",
-                       inteiro(mt.n), mt.n === 1 ? " caso entregue" : " casos entregues", " · abertura do caso → entrega"]
+                       inteiro(mt.n), ...textoMttrPortal(mt)]
                     : "calculado com os casos do Portal de Disponibilidade",
             chip: mt ? chip(mt.var, "menor", rotAnterior(pid)) : null },
         ] } },
@@ -1655,7 +1667,7 @@ const TELAS = {
             sub: ["mediana ", el("b", null, horas(m.mediana)), " · ", inteiro(m.n), " O.S encerradas"], chip: chip(m.var, "menor", rotAnterior(pid)) },
           { nome: "o cálculo do portal", rot: "MTTR", extra: "pelo portal · ▼ menor é melhor", v: hMp, fmt: fmtHoras(hMp),
             sub: mp ? ["mediana ", el("b", null, horas(mp.medianaMs == null ? null : mp.medianaMs / 36e5)), " · ",
-                       inteiro(mp.n), mp.n === 1 ? " caso entregue" : " casos entregues", " · abertura do caso → entrega"]
+                       inteiro(mp.n), ...textoMttrPortal(mp)]
                     : "calculado com os casos do Portal de Disponibilidade",
             chip: mp ? chip(mp.var, "menor", rotAnterior(pid)) : null },
         ] } },
@@ -1675,8 +1687,8 @@ const TELAS = {
         ["MTTR por faixa", null, b => alternavel(b, "jm-mttr", [
           { nome: "o cálculo pela O.S", titulo: "MTTR por faixa", recorte: "pela O.S · todos os setores, menos lavagem e locação",
             desenha: c => faixasTempo(c, m) },
-          { nome: "o cálculo do portal", titulo: "MTTR por faixa", recorte: "pelo portal · casos entregues no período",
-            desenha: c => mp ? faixasTempo(c, mp, "casos entregues") : notaPortal(c) },
+          { nome: "o cálculo do portal", titulo: "MTTR por faixa", recorte: "pelo portal · casos " + (mp && mp.fim === "entrega" ? "entregues" : "encerrados") + " no período",
+            desenha: c => mp ? faixasTempo(c, mp, mp.fim === "entrega" ? "casos entregues" : "casos encerrados") : notaPortal(c) },
         ])],
       ] }, {
       titulo: "OS em aberto", cols: 3,
@@ -1728,7 +1740,7 @@ const TELAS = {
         { visoes: { id: "flavio-mttr", opcoes: [
           { nome: "o cálculo do portal", rot: "MTTR", extra: "pelo portal · ▼ menor é melhor", v: hM, fmt: fmtHoras(hM),
             sub: mt ? ["mediana ", el("b", null, horas(mt.medianaMs == null ? null : mt.medianaMs / 36e5)), " · ",
-                       inteiro(mt.n), mt.n === 1 ? " caso entregue" : " casos entregues", " · abertura do caso → entrega"]
+                       inteiro(mt.n), ...textoMttrPortal(mt)]
                     : "calculado com os casos do Portal de Disponibilidade",
             chip: mt ? chip(mt.var, "menor", rotAnterior(pid)) : null },
           { nome: "o cálculo pela O.S", rot: "MTTR", extra: "pela O.S · ▼ menor é melhor", v: t.media, fmt: fmtHoras(t.media),
@@ -1786,7 +1798,7 @@ const TELAS = {
           colunas(b, (sl.meses || []).map(m => ({ rot: nomeDoMes(m.mes).slice(0, 3),
             txt: m.indice == null ? "—" : nf2.format(m.indice), partes: [{ v: m.indice || 0, cor: "var(--g1)" }],
             dica: [inteiro(m.n) + (m.n === 1 ? " sinistro em " : " sinistros em ") + milhoes(m.km)]
-              .concat(m.parcial ? ["mês em andamento, até " + D.ate.slice(0, 5)] : []) })));
+              .concat(m.parcial ? ["mês em andamento, até " + ateArea().ate.slice(0, 5)] : []) })));
         }, nota],
         ...(() => {
           const ea = a.emAberto || {};
@@ -1851,7 +1863,7 @@ const TELAS = {
           sub: atual ? [el("b", null, moeda(atual.sos_v)), " em ", el("b", null, inteiro(atual.sos_n)), " atendimentos"] : falta },
         { rot: "MTTR", extra: "pelo portal · ▼ menor é melhor", v: hM, fmt: fmtHoras(hM), cor: "var(--o3)",
           sub: mt ? ["mediana ", el("b", null, horas(mt.medianaMs == null ? null : mt.medianaMs / 36e5)), " · ",
-                     inteiro(mt.n), mt.n === 1 ? " caso entregue" : " casos entregues", " · abertura do caso → entrega"]
+                     inteiro(mt.n), ...textoMttrPortal(mt)]
                   : "calculado com os casos do Portal de Disponibilidade",
           chip: mt ? chip(mt.var, "menor", rotAnterior(pid)) : null },
         { rot: "Frota com periféricos inoperantes", extra: (cu ? nomeDoMes(cu.mes) + " · " : "") + "▼ menor é melhor",
@@ -2472,6 +2484,7 @@ function render(anima = true) {
   els.slice(1).forEach(s => observador.observe(s));
   verificaSecoes();
   atualizaFiltro();
+  if (typeof atualizaRodape === "function") atualizaRodape();   /* a data muda conforme a área (v1.6.0) */
   try { localStorage.setItem("ind-estado", JSON.stringify({ area: estado.area })); } catch (e) {}
 }function troca(mud) {
   /* Trocou para o Tiago sem pedir período: abre no Mês (mais recente) */
@@ -2576,10 +2589,10 @@ function fechaPersonalizado() { if (painelPer) painelPer.remove(); painelPer = n
 function abrePersonalizado() {
   fechaPersonalizado();
   const iso = d => D.ini_iso.slice(0, 8) + String(d).padStart(2, "0");
-  const [a1, a2] = estado.d1 ? [estado.d1, estado.d2] : [1, Number(D.fim_iso.slice(8, 10))];
+  const [a1, a2] = estado.d1 ? [estado.d1, estado.d2] : [1, Number(ateArea().fim_iso.slice(8, 10))];
   painelPer = el("div", "filtro__custom");
   const ini = el("input"), fim = el("input");
-  [ini, fim].forEach(x => { x.type = "date"; x.min = D.ini_iso; x.max = D.fim_iso; });
+  [ini, fim].forEach(x => { x.type = "date"; x.min = D.ini_iso; x.max = ateArea().fim_iso; });
   ini.value = iso(a1); fim.value = iso(a2);
   const l1 = el("label", null, "Início"); l1.append(ini);
   const l2 = el("label", null, "Fim"); l2.append(fim);
@@ -2592,8 +2605,8 @@ function abrePersonalizado() {
   ini.focus();
   cancela.onclick = fechaPersonalizado;
   ok.onclick = () => {
-    if (!ini.value || !fim.value || ini.value < D.ini_iso || fim.value > D.fim_iso) {
-      erro.textContent = "Escolha datas de " + diaMes(1) + " a " + D.ate.slice(0, 5) + "."; return;
+    if (!ini.value || !fim.value || ini.value < D.ini_iso || fim.value > ateArea().fim_iso) {
+      erro.textContent = "Escolha datas de " + diaMes(1) + " a " + ateArea().ate.slice(0, 5) + "."; return;
     }
     if (ini.value > fim.value) { erro.textContent = "O início precisa ser antes do fim."; return; }
     const d1 = +ini.value.slice(8), d2 = +fim.value.slice(8);
@@ -2636,8 +2649,11 @@ document.addEventListener("keydown", e => {
 });
 /* Rodapé com a fonte dos dados */
 const rodapeFonte = document.getElementById("rodape-fonte");
-rodapeFonte.textContent = (AVISO_MES ? "⚠ " + AVISO_MES + " · " : "") + "v" + VERSAO_PAINEL
-  + (D.gerado ? " · Dados de " + (D.ate || "") + " · gerado " + D.gerado : "");
+function atualizaRodape() {
+  document.getElementById("rodape-fonte").textContent = (AVISO_MES ? "⚠ " + AVISO_MES + " · " : "") + "v" + VERSAO_PAINEL
+    + (D.gerado ? " · Dados de " + (ateArea().ate || "") + " · gerado " + D.gerado : "");
+}
+atualizaRodape();
 
 /* Tiago abre no Mês (mais recente); ?mes= ou #area/mes pedem um mês específico */
 if (estado.area === "tiago" && !location.hash.slice(1).split("/")[1] && !new URLSearchParams(location.search).get("mes")) estado.periodo = "mes";
@@ -2696,7 +2712,7 @@ async function abrirGerenciador() {
 
   // Agrupamento por departamento baseado nos padrões de BASES do painel-calculo.js
   const GRUPOS = [
-    { nome: "Portal de Disponibilidade", ids: ["historico"] },
+    { nome: "Portal de Disponibilidade", ids: ["historico", "movimentacoes"] },
     { nome: "Ordem de Serviço", ids: ["o706", "osPowerBI"] },
     { nome: "Notas Fiscais", ids: ["b141"] },
     { nome: "Gerencia Geral | Custos", ids: ["caixinha"] },
@@ -2909,7 +2925,7 @@ async function recalcularPainel() {
     const bases = await listarBases();
     if (!bases.length) { if (status) status.textContent = "Nenhum arquivo para calcular."; if (btn) btn.disabled = false; return; }
     if (typeof PAINEL_CALCULO === "undefined") { if (status) status.textContent = "painel-calculo.js não carregado. Coloque-o ao lado do index.html."; if (btn) btn.disabled = false; return; }
-    const entrada = { o706: [], oficina: null, b141: null, caixinha: [], carlos: null, abastecimentos: [], perifericos: null, cameras: [], camerasHist: [], historico: null, osPowerBI: null };
+    const entrada = { o706: [], oficina: null, b141: null, caixinha: [], carlos: null, abastecimentos: [], perifericos: null, cameras: [], camerasHist: [], historico: null, movimentacoes: null, osPowerBI: null };
     for (const b of bases) {
       if (status) status.textContent = "Lendo " + b.nome + "…";
       const buf = await lerPCM(b.id);
