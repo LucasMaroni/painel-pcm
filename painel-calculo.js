@@ -1081,6 +1081,81 @@
    *                      abastecimentos: [...], perifericos: {nome, linhas}|null, cameras: [...], camerasHist: [...],
    *                      historico: {nome, linhas}|null, osPowerBI: {nome, linhas}|null, agora: Date }
    */
+  // ─── Reabertura de O.S (v1.7.0, fim da tela do Tiago) ─────────────────────────────────────────
+  // Número oficial = a lista de solicitações de reabertura (decisão de 15/12). O 706 entra só com as O.S abertas e o %.
+  // Solicitação reprovada fica de fora; a mesma O.S reaberta 3 vezes conta 3; mês = mês da solicitação (Criado).
+  // O nome do solicitante serve só para agrupar: o resultado leva "Usuário 1, 2, 3...", nunca o nome, e não cruza
+  // usuário com setor (há usuário de um setor só, que seria fácil de identificar).
+  const REAB_INICIO = "2026-09";   // controlado desde 02/09/2026
+  // Set–nov entraram uma única vez (706 de 15/12): ficam no próprio resultado (`abertas`) e nenhum 706 novo os muda.
+  const REAB_FIXOS = new Set(["2026-09", "2026-10", "2026-11"]);
+  const REAB_SETOR = { "EXTERNO S.O.S": "MANUTENÇÃO EXTERNA S.O.S", "MANUTENÇÃO CONCESSIONÁRIAS": "MANUTENÇÃO EXTERNA CONCESSIONÁRIAS" };   // nome na lista → nome no 706
+  const REAB_MOTIVOS = 6;          // colunas do quadro setor x motivo; o resto vai em "Outros"
+
+  function lerReaberturas(arq) {
+    if (!arq) return null;
+    const cab = (arq.linhas[0] || []).map((c) => String(c ?? "").trim());
+    const falta = ["Criado", "Departamento", "Status", "Solicitante", "Título", "Motivo"].filter((c) => !cab.includes(c));
+    if (falta.length) throw new Error("A lista de reabertura (" + arq.nome + ") não tem a coluna " + falta.join(", ") + ".");
+    const limpo = (v) => (vazio(v) ? "" : String(v).split(/\s+/).filter(Boolean).join(" "));
+    return objetos(arq.linhas, 0).map((x) => {
+      const n = /(?:^|\D)(\d{6})(?!\d)/.exec(limpo(x["Título"]));   // "311202" ou "O.S: 311202"; sem 6 dígitos não é O.S
+      return { criado: data(x.Criado), setor: limpo(x.Departamento).toUpperCase() || "NÃO INFORMADO", reaberta: norm(x.Status).startsWith("reaberta"),
+        os: n ? Number(n[1]) : null, motivo: limpo(x.Motivo) || "Não informado", quem: norm(x.Solicitante) };
+    }).filter((x) => x.criado !== null);
+  }
+
+  /**
+   * @param anterior  o bloco `reabertura` já publicado: guarda as O.S abertas de cada mês. Sem a lista nova, ele continua valendo.
+   * O mês corrente vem sempre do 706 enviado; mês passado que não é fixo só muda se o 706 trouxer mais O.S que o guardado.
+   */
+  function calcReabertura(arq, anterior, o0, iniMes, ultimoDia) {
+    const abertas = { ...((anterior && anterior.abertas) || {}) };
+    const doMes706 = {};
+    for (const x of o0) {
+      if (x.abertura === null) continue;
+      const m = fAM(x.abertura);
+      if (m < REAB_INICIO || m > fAM(iniMes)) continue;
+      const g = doMes706[m] || (doMes706[m] = {});
+      g[x.setor] = (g[x.setor] || 0) + 1;
+    }
+    const totalDe = (g) => soma(Object.values(g), (n) => n);
+    for (const [m, g] of Object.entries(doMes706)) {
+      if (abertas[m] && REAB_FIXOS.has(m)) continue;
+      if (!abertas[m] || m === fAM(iniMes) || totalDe(g) > totalDe(abertas[m])) abertas[m] = g;
+    }
+    const todas = lerReaberturas(arq);
+    if (!todas) return anterior ? { ...anterior, abertas } : null;
+    const l = todas.filter((x) => x.reaberta && fAM(x.criado) >= REAB_INICIO && fAM(x.criado) <= fAM(iniMes));
+    if (!l.length) return anterior ? { ...anterior, abertas } : null;
+    const dist = (xs) => new Set(xs.filter((x) => x.os !== null).map((x) => x.os)).size;
+    const pct = (d, ab) => (ab ? Math.round(1e6 * d / ab) / 1e4 : null);   // 4 casas: a tela arredonda para 1 (com 2 casas, 3,549 viraria 3,6)
+
+    const mes = [];
+    for (let m = data(REAB_INICIO + "-01"); m <= iniMes; m = somaMeses(m, 1)) {
+      const k = fAM(m), y = l.filter((x) => fAM(x.criado) === k), ab = abertas[k] ? totalDe(abertas[k]) : null, d = dist(y);
+      mes.push({ mes: k, abertas: ab, reab: y.length, dist: d, pct: pct(d, ab), parcial: m === iniMes });
+    }
+    const completo = mes.every((m) => m.abertas !== null);   // falta o 706 de algum mês: sem % geral, para não enganar
+    const abTotal = completo ? soma(mes, (m) => m.abertas) : null;
+    const motivos = contar(l.map((x) => x.motivo)).map(([rot, n]) => ({ rot, n }));
+    const porSetor = [...agrupar(l, (x) => x.setor, () => []).entries()].sort((a, b) => b[1].length - a[1].length);
+    const setores = porSetor.map(([rot, y]) => {
+      const s706 = norm(REAB_SETOR[rot] || rot);
+      const ab = completo ? soma(mes, (m) => soma(Object.entries(abertas[m.mes]), ([s, n]) => (norm(s) === s706 ? n : 0))) : null;
+      return { rot, abertas: ab, reab: y.length, dist: dist(y), pct: pct(dist(y), ab) };
+    });
+    const top = motivos.slice(0, REAB_MOTIVOS).map((m) => m.rot), temOutros = motivos.length > REAB_MOTIVOS;
+    const cruz = { motivos: temOutros ? [...top, "Outros"] : top, linhas: porSetor.map(([rot, y]) => {
+      const v = top.map((t) => y.filter((x) => x.motivo === t).length);
+      return { rot, v: temOutros ? [...v, y.length - soma(v, (n) => n)] : v };
+    }) };
+    const usuarios = [...agrupar(l, (x) => x.quem, () => []).values()].sort((a, b) => b.length - a.length)
+      .map((y, i) => ({ rot: "Usuário " + (i + 1), n: y.length, dist: dist(y) }));
+    return { desde: "02/09/2026", ate: fDMA(maxDe(todas.map((x) => x.criado))), ate706: fDMA(ultimoDia), abertas,
+      total: { abertas: abTotal, reab: l.length, dist: dist(l), pct: pct(dist(l), abTotal) }, mes, motivos, setores, cruz, usuarios };
+  }
+
   function calcular(b, mesAlvo) {
     let o0 = ler706(b.o706, b.oficina);
     const n = ler141(b.b141);
@@ -1203,6 +1278,8 @@
         t.cx_mes.push({ mes: fAM(m), v: r2(somaV(z)), n: z.length, atual: m === iniMes });
       }
     }
+    // Só no mês corrente: o quadro é o acumulado desde 02/09 e os arquivos dos meses fechados não mudam.
+    if (!mesAlvo) { const rb = calcReabertura(b.reabertura, b.reaberturaAnterior, o0, iniMes, ultimoDia); if (rb) t.reabertura = rb; }
     areas.tiago = t;
 
     // ---- Tendência (Carlão e Ruberval) ----
@@ -1443,7 +1520,8 @@
       fontes: { "706": nomes(b.o706), oficina: b.oficina ? b.oficina.nome : null, "141": b.b141 ? b.b141.nome : null, caixinha: nomes(b.caixinha).reverse().join(" + ") || null,
         carlos: b.carlos ? b.carlos.nome : null, perifericos: b.perifericos ? b.perifericos.nome : null,
         cameras: nomes(b.cameras).join(", ") || null, abastecimentos: nomes(b.abastecimentos).reverse().join(" + ") || null,
-        historico: b.historico ? b.historico.nome : null, movimentacoes: b.movimentacoes ? b.movimentacoes.nome : null },
+        historico: b.historico ? b.historico.nome : null, movimentacoes: b.movimentacoes ? b.movimentacoes.nome : null,
+        reabertura: b.reabertura ? b.reabertura.nome : null },
       periodos: periodos.map((p) => ({ id: p.id, rotulo: p.rotulo, faixa: p.faixa, d1: diaN(p.ini), d2: diaN(Math.min(p.fim - DIA, ultimoDia)) })),
       areas,
       metas: { aceite: { dilton: META_ACEITE_SOS } },
@@ -1471,6 +1549,8 @@
     // v1.6.0: a lista Movimentacoes do SharePoint, pela consulta do Power Query (Dados → Atualizar Tudo e salvar).
     { id: "movimentacoes", rotulo: "Movimentações do Portal (MTTR até a entrega)", re: /^movimenta/i, exemplo: "Movimentacoes-Portal.xlsx" },
     { id: "osPowerBI", rotulo: "O.S em aberto · Power BI (José Marcos)", re: /^ordem de servi/i, exemplo: "Ordem de Serviço Power BI.xlsx" },
+    // v1.7.0: a lista vem sempre inteira, então o arquivo novo substitui o anterior no gerenciador (substitui).
+    { id: "reabertura", rotulo: "Reabertura de O.S · lista de solicitações (Tiago)", re: /^reabertura/i, substitui: true, exemplo: "Reabertura Lists.xlsx" },
   ];
   /**
    * Só as colunas que o cálculo usa de cada base grande, na mesma posição de cabeçalho. É o que o navegador guarda
@@ -1488,12 +1568,17 @@
       "EstadoAtual", "Operacao", "EntregueEm"],   // EntregueEm: quando o portal exportar (MTTR até a entrega)
     // Observacao: só a marca de exclusão pelo Histórico fica guardada (ver reduzir), nunca o texto livre.
     movimentacoes: ["Placa", "Evento", "StatusDe", "StatusPara", "TipoManutencao", "DataHora", "Observacao", "DataOcorrencia", "Departamento", "SinistroPositivo"],
+    reabertura: ["ID", "Criado", "Departamento", "Status", "Solicitante", "Título", "Motivo"],   // sem Gestor e sem Observação (texto livre)
   };
   COLUNAS.oficina = COLUNAS.o706;
   function reduzir(baseId, abas) {
     let primeira = abas[Object.keys(abas)[0]] || [];
     if (baseId === "movimentacoes") {   // a aba da consulta (a planilha pode ter abas vazias)
       const aba = Object.values(abas).find((l) => (l[0] || []).some((c) => String(c ?? "").trim() === "Evento"));
+      if (aba) primeira = aba;
+    }
+    if (baseId === "reabertura") {   // a aba da lista (a planilha pode ter abas de análise)
+      const aba = Object.values(abas).find((l) => ["Criado", "Motivo"].every((c) => (l[0] || []).some((v) => String(v ?? "").trim() === c)));
       if (aba) primeira = aba;
     }
     if (baseId === "carlos") {   // as abas que contam (a de postos homologados da REVISÕES PENDENTES não entra)
@@ -1534,7 +1619,7 @@
     } catch { return []; }
   }
 
-  const VERSAO = "2026-12-11.2";   // v1.6.0: MTTR pelo portal lido do log de movimentações (até a entrega, como o portal)
+  const VERSAO = "2026-12-15.1";   // v1.7.0: reabertura de O.S (lista de solicitações + O.S abertas do 706)
 
   // Troca só o cenário atual de um resultado do mês corrente por um histórico novo do Portal, sem reenviar as
   // 706: a marca vem do mapa da frota guardado no último cálculo completo.
@@ -1550,7 +1635,7 @@
     };
   }
 
-  const API = { VERSAO, calcular, mesesDisponiveis, atualizarCenarioAtual, baseDoArquivo, reduzir, mesDoNome, BASES, r2, montarPeriodos, feriados, nomeClassificacao, nomeMecanico, nomeSetor, data,
+  const API = { VERSAO, calcular, calcReabertura, ler706, mesesDisponiveis, atualizarCenarioAtual, baseDoArquivo, reduzir, mesDoNome, BASES, r2, montarPeriodos, feriados, nomeClassificacao, nomeMecanico, nomeSetor, data,
     CONFIG: { META_ACEITE_SOS, PROJETOS_PCM, CAIXINHA_DESDE, APROVADORES_CAIXINHA } };
   raiz.PAINEL_CALCULO = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;

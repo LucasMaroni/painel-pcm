@@ -13,6 +13,32 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.7.0 — 15/12/2026
+
+**Publicado por:** Paulo Araujo (pnepomuceno20).
+**Feito com apoio do Claude Code (IA)**; mudanças revisadas e aprovadas por Paulo Araujo antes da publicação.
+
+### Novo
+- **Reabertura de O.S, no fim da tela do Tiago.** Acumulado desde 02/09/2026, igual em qualquer mês ou período do filtro: % de reabertura, reaberturas, O.S distintas, O.S abertas, e os quadros por mês, motivo, setor, setor x motivo e usuário.
+  - **Número oficial: a lista de solicitações de reabertura.** O 706 entra só com as O.S abertas e o %.
+  - Solicitação reprovada fica fora; a mesma O.S reaberta 3 vezes conta 3; o mês é o da solicitação; % = O.S distintas reabertas ÷ O.S abertas.
+  - **Sem nomes:** aparece "Usuário 1, 2, 3...", por ordem de quantidade (o número de uma pessoa pode mudar entre atualizações). Os usuários não são cruzados com o setor, porque alguns só aparecem em um.
+  - **Setembro a novembro de 2026:** as O.S abertas entraram uma única vez (706 de 15/12/2026) e nenhum 706 novo as altera. O conteúdo dos meses fechados não mudou (os arquivos só passaram a ser criptografados). As reaberturas vêm sempre da lista inteira: correção na lista muda o mês corrigido.
+  - Sem a lista no Recalcular, o quadro publicado continua como estava.
+- **Dados protegidos por senha.** O Exportar gera os arquivos criptografados (AES-256-GCM, chave por PBKDF2-SHA256 com 600 mil voltas) e o painel pede a senha ao abrir; ela vale até fechar a aba. Arquivos antigos, sem senha, continuam abrindo.
+  - Nas telas de entrar e de exportar: opção **Mostrar senha**, espaços no começo e no fim ignorados e campo que o navegador não preenche nem troca por uma senha sugerida.
+  - Primeira exportação ou troca de senha: saem todos os meses, para publicar juntos. Depois, só o mês corrente.
+  - **Solução provisória, até o login com a conta Microsoft.** A senha é a mesma para todos, não há registro de quem entrou, e as cópias antigas continuam abrindo com a senha antiga.
+
+### Alterado
+- **Gerenciador:** o arquivo novo de reabertura substitui o anterior, nas duas telas de envio, e a mensagem de envio passa a aparecer.
+- **Exportar:** na virada do mês, o mês que estava no ar sai junto como `dados-AAAA-MM.json`. Com um mês fechado aberto na tela, o Exportar avisa e não gera o arquivo.
+
+### Correção de informação
+- O texto da v1.6.0 diz que o navegador guarda só as colunas da conta da planilha de movimentações. Não é assim: o **arquivo enviado fica inteiro no navegador de quem atualiza**, até ser apagado no gerenciador; o corte de colunas acontece na hora do cálculo. Vale também para a lista de reabertura, que tem nomes. Nada disso vai para o `dados.json`.
+
+---
+
 ## v1.6.0 — 11/12/2026
 
 **Publicado por:** Paulo Araujo (pnepomuceno20).

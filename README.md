@@ -17,6 +17,15 @@ Os indicadores são calculados no portal (CDF) a partir das planilhas da pasta
 
 > **Não apague o `dados.json`.** Sem ele o painel não tem o que mostrar e abre pedindo as planilhas.
 
+## Senha dos dados (desde a v1.7.0)
+
+O **Exportar dados.json** pede uma senha e gera os arquivos criptografados; quem abre o painel digita a mesma senha.
+
+- **Primeira vez ou senha nova:** saem todos os meses. Publicar todos juntos, senão os meses ficam com senhas diferentes.
+- **Atualização normal:** deixar a senha em branco mantém a atual, e sai só o mês corrente.
+- **A senha não fica no repositório.** Guardar em lugar seguro e nunca escrever em commit, issue ou arquivo do projeto. Sem ela, os arquivos não abrem.
+- É provisório, até o login com a conta Microsoft.
+
 ## Filtro de período
 
 - **Meses:** o mês corrente (com `*` enquanto está em andamento) e os meses fechados que tiverem arquivo `dados-AAAA-MM.json`, do mais recente para o mais antigo.
@@ -28,13 +37,13 @@ Para abrir direto um mês fechado: `https://lucasmaroni.github.io/painel-pcm/?me
 
 ## Atualização do dia (mesmo mês)
 
-1. Gerar o `dados.json` no portal (ou em **Exportar dados.json**, no modo desenvolvedor).
+1. No gerenciador do painel: enviar as planilhas, **Recalcular** e **Exportar dados.json** (com a senha). O `dados.json` gerado direto no portal sai sem senha: não publicar.
 2. Substituir o `dados.json` do repositório e publicar (commit + push, ou upload pelo GitHub).
 3. Conferir no site o rodapé "Dados de … · gerado …" depois que o deploy terminar (aba **Actions**).
 
 ## Virada do mês (passo obrigatório)
 
-Antes de publicar o primeiro `dados.json` do mês novo:
+Desde a v1.7.0, o **Exportar** já gera o arquivo do mês que fechou junto com o do mês novo: conferir o passo 2 e publicar os dois. Se ele não sair, fazer à mão, antes de publicar o primeiro `dados.json` do mês novo:
 
 1. **Copiar o `dados.json` atual** (o do mês que fechou) para `dados-AAAA-MM.json` com o ano e o mês dele.
    Exemplo: na virada de novembro para dezembro de 2026, `dados.json` → `dados-2026-11.json`.
