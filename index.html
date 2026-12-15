@@ -316,6 +316,11 @@ body {
 .pagina::-webkit-scrollbar { width: 8px; }
 .pagina::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 4px; }
 .secao { flex: none; height: 100%; min-height: 520px; display: flex; flex-direction: column; gap: 12px; scroll-snap-align: start; }
+/* Tela baixa (v1.8.1): a seção cresce até caber o que não rola, em vez de cair sobre a seguinte; as listas que rolam não contam na altura */
+@media (min-width: 1001px) {
+  .secao--cresce { height: auto; min-height: max(100%, 520px); }
+  .secao--cresce .bloco__corpo.rola { contain: size; }
+}
 .secao--linhas { height: auto; min-height: max(100%, 520px); }   /* duas linhas de quadros (18/11): cresce se a tela for baixa */
 .secao__titulo { display: flex; align-items: center; gap: 10px; font-size: .78rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--tinta-2); }
 .secao__titulo::before { content: ""; width: 6px; height: 16px; border-radius: 2px; background: var(--c, var(--maroni)); }
@@ -716,7 +721,7 @@ body {
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
-const VERSAO_PAINEL = "1.8.0";
+const VERSAO_PAINEL = "1.8.1";
 let D = null;
 let PORTAL = null;
 let quieto = false;
@@ -1736,7 +1741,7 @@ const TELAS = {
     const t = a.reparo[pid], v = a.apc[pid];
     const mt = PORTAL && PORTAL.mttr && PORTAL.mttr.oficina ? PORTAL.mttr.oficina[pid] || null : null;
     const hM = mt && mt.mediaMs != null ? mt.mediaMs / 36e5 : null;
-    return { gridRows: "auto 1fr", cols: 2,
+    return { gridRows: "auto 1fr", cols: 2, minimo: 580,
       resumo: [
         { rot: "Atendimentos", v: v.atend + v.sem, fmt: inteiro, cor: "var(--o1)",
           sub: "O.S encerradas no período (bruto)" },
@@ -2227,7 +2232,7 @@ const TELAS = {
       blocos: ["Pendências por tipo", "Pendências por operação", "Agendamentos por tipo"].map(tit =>
         [tit, null, b => b.append(el("p", "bloco__nota", "As pendências são uma foto de agora: aparecem só no mês corrente."))]),
     }, secaoProjetos] };
-    return { secoes: [{
+    return { secoes: [{ cresce: true,
       resumo: [
         ...[["Revisão", "Revisões preventivas"], ["Tacógrafo", "Tacógrafos"], ["Thermo King", "Thermo King"]].map(([k, nome]) => {
           const x = pd.tipos[k];
@@ -2329,7 +2334,7 @@ function comPortal(areaId, pid, tela) {
   const si = PORTAL.sinistros && PORTAL.sinistros[areaId];
   const di = PORTAL.disponibilidade && PORTAL.disponibilidade[areaId];
   if (!ac && !vg && !pa && !si && !di) return tela;
-  const secoes = (tela.secoes || [{ resumo: tela.resumo, blocos: tela.blocos, linhas: tela.linhas, cols: tela.cols }]).slice();
+  const secoes = (tela.secoes || [{ resumo: tela.resumo, blocos: tela.blocos, linhas: tela.linhas, cols: tela.cols, minimo: tela.minimo }]).slice();
   if (ac) {
     const a = pid === "custom" ? null : ac[pid];
     const dep = PORTAL.departamentos && PORTAL.departamentos[areaId];
@@ -2666,7 +2671,7 @@ function render(anima = true) {
   if (aviso) { const p = el("p", "cab__aviso", aviso); p.setAttribute("role", "note"); cab.append(p); }
 
   /* Cada seção ocupa a altura da tela; da segunda em diante, anima quando entra na tela ao rolar */
-  const secoes = tela.secoes || [{ resumo: tela.resumo, blocos: tela.blocos, linhas: tela.linhas, cols: tela.cols }];
+  const secoes = tela.secoes || [{ resumo: tela.resumo, blocos: tela.blocos, linhas: tela.linhas, cols: tela.cols, minimo: tela.minimo }];
   if (observador) observador.disconnect();
   observador = new IntersectionObserver(es => es.forEach(e => {
     if (e.isIntersecting) { observador.unobserve(e.target); e.target._inicia(); }
@@ -2680,6 +2685,8 @@ function render(anima = true) {
     const blocos = el("div", "blocos"); blocos.style.setProperty("--cols", s.cols || s.blocos.length);
     /* 18/11: seção com duas linhas de quadros (`linhas`) e quadro na largura toda (5º item { larga: true }) */
     /* Altura mínima por linha: na tela grande cabe sem rolar; em tela baixa (notebook) a seção cresce e rola, em vez de espremer */
+    if (s.cresce) sec.classList.add("secao--cresce");
+    if (s.minimo) sec.style.minHeight = "max(100%, " + s.minimo + "px)";   /* tela baixa (v1.8.1) */
     if (s.gridRows) { sec.classList.add("secao--linhas"); blocos.style.gridTemplateRows = s.gridRows; }
     else if (s.linhas) { sec.classList.add("secao--linhas"); blocos.style.gridTemplateRows = "repeat(" + s.linhas + ", minmax(180px, 1fr))"; }
     const bs = s.blocos.map(([t, r, fn, nota, opc]) => {

@@ -13,6 +13,23 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.8.1 — 15/12/2026
+
+**Publicado por:** Paulo Araujo (pnepomuceno20).
+**Feito com apoio do Claude Code (IA)**; correção aprovada por Paulo Araujo antes da publicação.
+
+### Corrigido
+- **Revisões em janela baixa:** os quadros de pendências e de agendamentos caíam por cima de "Projetos do PCM". Agora a parte de cima cresce até caber tudo. O erro já existia na v1.7.0 e não afetava os números.
+- **Oficina interna em janela baixa:** o gráfico de atendimentos passava um pouco da borda do quadro.
+
+Os dados publicados não mudaram.
+
+### Conferido
+- Sem sobreposição em nenhuma área, com os dados de dezembro, em seis tamanhos de tela (do celular ao monitor grande).
+- Comparação das telas antes e depois em quatro tamanhos: só Revisões mudou, em 1366 x 768 (6 pontos mais alta).
+
+---
+
 ## v1.8.0 — 15/12/2026
 
 **Publicado por:** Paulo Araujo (pnepomuceno20).
