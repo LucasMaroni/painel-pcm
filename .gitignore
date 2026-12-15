@@ -1,8 +1,17 @@
-# Dados e modelos (Excel)
+# Dados, modelos e documentos: nada disso é público
 modelos/
 *.xls
 *.xlsx
 *.xlsm
+*.xlsb
+*.csv
+*.pdf
+*.doc
+*.docx
+*.zip
+
+# Logins e chaves
+.env*
 
 # Temporários do Excel
 ~$*

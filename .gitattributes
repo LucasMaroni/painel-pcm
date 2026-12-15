@@ -1,0 +1,4 @@
+# A trava roda com fim de linha LF em qualquer computador
+.githooks/* text eol=lf
+# Sem conversão: o leitor de planilhas continua idêntico ao arquivo oficial
+xlsx-bundle.js -text

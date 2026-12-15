@@ -1,0 +1,15 @@
+# Repositório público: a cada envio, confere se entrou dado sem senha ou arquivo fora da lista (.githooks/pre-commit).
+# Se entrou, a execução falha e o GitHub avisa quem enviou. Ela avisa depois do envio e não impede a publicação:
+# quem impede é a mesma trava ligada no computador (ver README).
+name: Conferir publicação
+on: push
+permissions:
+  contents: read
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: sh .githooks/pre-commit

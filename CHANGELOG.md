@@ -13,6 +13,53 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.8.0 — 15/12/2026
+
+**Publicado por:** Paulo Araujo (pnepomuceno20).
+**Feito com apoio do Claude Code (IA)**; mudanças revisadas e aprovadas por Paulo Araujo antes da publicação.
+
+### Novo
+- **Projetos do PCM no gerenciador:** botão **Projetos** para mudar status, prazo e texto, adicionar e excluir, sem mexer no código. Vale para todos depois de exportar e publicar.
+- **Reaberturas por usuário com o nome** de quem solicitou, no lugar de "Usuário 1, 2, 3...". O nome completo aparece ao passar o mouse. Decisão de Paulo Araujo em 15/12/2026: os dados são publicados só com senha, e o login com a conta Microsoft fica como plano B.
+
+### Alterado
+- **Código sem nomes, placas nem projetos.** Os nomes dos gestores, os aprovadores da Caixinha, a marca das placas fora da 706 e os projetos do PCM saíram do `index.html` e do `painel-calculo.js` e passaram para o campo `config` do `dados.json`, que é criptografado. Para quem tem a senha, os nomes continuam nas telas.
+- **Endereço das áreas** pelo assunto (`#custos`, `#oficina`, `#sos`...). Os links salvos continuam abrindo.
+- O painel busca os dados sempre na versão publicada, sem usar cópia guardada pelo navegador. Com dados de uma versão anterior, avisa em vez de abrir a tela quebrada.
+- Nos textos do gerenciador e nas mensagens de erro, a área aparece no lugar do nome.
+- O gerenciador de arquivos abre direto: os dados já são protegidos pela senha do painel.
+- **Leitor de planilhas** atualizado do SheetJS 0.18.5 para o 0.20.3 (arquivo oficial) e carregado só no Recalcular.
+
+### Corrigido
+- **Periféricos, meses fechados de janeiro a setembro:** os meses seguintes ao escolhido apareciam como de 2025. Agora o gráfico vai de janeiro a outubro de 2026, e janeiro não é mais comparado com outubro.
+- **Revisões, meses fechados:** mostravam as pendências de 04/12 em todos os meses. Agora elas aparecem só no mês corrente.
+- **Câmeras, meses fechados:** mostravam em todos os meses uma relação sem o mês no nome do arquivo. Agora novembro mostra a relação de novembro, e os meses anteriores avisam que não há relação.
+- **OS em aberto da Frota, meses fechados:** mostrava em todos os meses a lista do Power BI de 04/12. Agora aparece só no mês corrente.
+- **Setas do teclado** depois de Recalcular: pulavam duas áreas de uma vez.
+- **Aviso no topo da tela** em janeiro a junho de 2026 e no filtro Ano, nas áreas em que o custo ou o tempo de reparo não serve para comparar.
+- README: com a senha em branco, o Exportar também gera os meses anteriores que o 706 enviado tiver.
+
+### Segurança
+- A página só carrega arquivos e só se comunica com o próprio site.
+- Texto de planilha e nome de arquivo nunca são lidos como código.
+- **Trava de publicação** contra dado sem senha, planilha, PDF, `.env` e qualquer arquivo fora da lista: no computador (antes do commit), no GitHub (a cada envio) e no painel (ver README).
+
+### Dados
+- Nos arquivos dos meses fechados mudam só quatro campos: o ano dos meses de Periféricos, a relação de câmeras, as pendências de revisão e as O.S em aberto do Power BI. **Os outros indicadores não foram recalculados.** A versão anterior continua no histórico do git.
+- Os 12 arquivos foram exportados de novo junto com o código: os dados da v1.7.0 não têm o campo `config`.
+
+### Conferido
+- Telas da v1.7.0 e desta versão comparadas nos 12 meses (205 e 184; as 21 a menos são os botões de alternar quadros que saíram de Revisões e Periféricos em meses fechados). Só mudou o que está em "Corrigido". Os filtros Ano e Personalizável têm os mesmos números. A comparação foi feita antes dos projetos, dos nomes e do ajuste em "OS em aberto", testados à parte.
+- Cálculo de setembro a dezembro idêntico ao da v1.7.0, com o leitor antigo e com o novo, usando o 706, a lista de reabertura e o log do portal.
+- Periféricos, câmeras e Revisões em mês fechado conferidos com planilhas fictícias.
+- Trava: 10 tentativas de publicar dado sem senha ou arquivo fora da lista, todas bloqueadas.
+- Tela de projetos: salvar, recarregar, exportar com senha e abrir como outra pessoa, no Edge, no computador e no celular.
+- Nomes na reabertura: mesmos números da v1.7.0, com 34 usuários.
+- Exportar com senha, abrir, Recalcular e exportar de novo, no Edge.
+- **Não testado:** atualização semanal com todas as bases; a ação do GitHub, que só roda depois de publicada.
+
+---
+
 ## v1.7.0 — 15/12/2026
 
 **Publicado por:** Paulo Araujo (pnepomuceno20).
