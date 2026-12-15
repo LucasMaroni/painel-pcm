@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- Só o próprio site (v1.8.0): nada é carregado de fora nem enviado para fora. Um serviço externo novo só funciona depois de liberado aqui. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Painel de PCM · Indicadores da Manutenção</title>
 <style>
 :root {
@@ -155,6 +157,10 @@ body {
 .topo .cab { animation-duration: .45s; }
 .cab p { margin: 0; color: var(--tinta-3); font-size: .88rem; }
 .cab p b { color: var(--tinta-2); font-weight: 600; }
+.cab p.cab__aviso {   /* período que não serve para comparar */
+  max-width: 62ch; padding: 6px 12px; border-left: 3px solid var(--go2); border-radius: var(--r);
+  background: color-mix(in srgb, var(--go2) 14%, transparent); color: var(--tinta-2); font-size: .8rem; line-height: 1.35;
+}
 
 .resumo { display: grid; gap: 12px; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); }
 .cel {
@@ -263,7 +269,7 @@ body {
 .tabela--texto td:first-child { min-width: 14rem; }
 .tabela--texto td:nth-child(3), .tabela--texto td:nth-child(4), .tabela--texto th:nth-child(4) { white-space: nowrap; }
 .tabela--texto td[data-tom="ruim"] { color: var(--ruim); font-weight: 700; }
-/* Indicador sem fonte de dados, em stand-by (17/11, decisão do Tiago). */
+/* Indicador sem fonte de dados, em stand-by (17/11, decisão da gerência). */
 .semfonte { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   min-height: 140px; padding: 18px; border: 1px dashed var(--hairline); border-radius: 10px; text-align: center; }
 .semfonte b { font-size: .98rem; color: var(--tinta-2); }
@@ -545,7 +551,7 @@ body {
   .bloco { min-height: 260px; }
   .areas { justify-content: flex-start; }
 }
-@media (max-width: 520px) { .resumo { grid-template-columns: 1fr; } .seg button span { display: none; } }
+@media (max-width: 520px) { .resumo { grid-template-columns: 1fr; } .seg button span { display: none; } .cab { flex-wrap: wrap; } }
 
 /* ── Developer tools ── */
 .dev-btn {
@@ -581,7 +587,7 @@ body {
 .dev-modal .erro { font-size: .8rem; color: var(--ruim); min-height: 1em; margin: 0; }
 .dev-painel {
   background: var(--superficie); border: 1px solid var(--hairline); border-radius: 14px;
-  width: min(680px, 92vw); height: min(560px, 85vh); display: flex; flex-direction: column;
+  width: min(780px, 92vw); height: min(560px, 85vh); display: flex; flex-direction: column;
   box-shadow: var(--sombra); overflow: hidden;
 }
 .dev-painel__cab {
@@ -621,7 +627,7 @@ body {
   padding: .25rem .6rem; cursor: pointer;
 }
 .dev-arq-tabela .apagar:hover { background: rgba(255,128,128,.1); }
-.dev-painel__acoes { padding: 14px 24px; border-top: 1px solid var(--hairline); display: flex; gap: 10px; justify-content: flex-end; }
+.dev-painel__acoes { padding: 14px 24px; border-top: 1px solid var(--hairline); display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
 .dev-painel__acoes button {
   font: inherit; font-size: .85rem; font-weight: 700; border-radius: 8px; padding: .5rem 1.1rem;
   cursor: pointer; border: 1px solid var(--hairline); background: transparent; color: var(--tinta-2);
@@ -631,6 +637,18 @@ body {
   font-size: .85rem; font-weight: 700; border-radius: 8px; padding: .5rem 1.1rem; cursor: pointer;
   border: 1px solid var(--maroni); display: inline-block; }
 .dev-status { font-size: .82rem; color: var(--tinta-3); min-height: 1.2em; }
+/* Projetos do PCM no gerenciador (v1.8.0) */
+.proj-painel { width: min(1080px, 94vw); height: min(760px, 90vh); }
+.proj { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 5fr) 170px 150px auto; gap: 8px; align-items: start; padding-bottom: 10px; border-bottom: 1px solid var(--hairline); }
+.proj textarea, .proj select, .proj input {
+  font: inherit; font-size: .85rem; color: var(--tinta); background: var(--plano); border: 1px solid var(--hairline);
+  border-radius: 8px; padding: .5rem .6rem; width: 100%; box-sizing: border-box; color-scheme: inherit;
+}
+.proj textarea { resize: vertical; min-height: 58px; field-sizing: content; }
+.proj :is(textarea, select, input):focus { outline: 2px solid var(--maroni); outline-offset: 1px; }
+.proj .falta { border-color: var(--ruim); }
+.proj button { font: inherit; font-size: .78rem; font-weight: 600; color: var(--ruim); background: none; border: 1px solid color-mix(in srgb, var(--ruim) 40%, transparent); border-radius: 6px; padding: .5rem .6rem; cursor: pointer; }
+@media (max-width: 900px) { .proj { grid-template-columns: 1fr 1fr; } .proj textarea { grid-column: 1 / -1; } }
 .senha-overlay { z-index: 400; }   /* por cima da tela de entrada (300) */
 .senha-overlay .dev-modal { width: min(420px, 92vw); }
 .senha-oculta { -webkit-text-security: disc; }   /* campo de texto com pontos: o navegador não sugere nem troca a senha */
@@ -691,15 +709,14 @@ body {
 <!-- Developer overlay (hidden) -->
 <div id="dev-overlay" class="dev-overlay" hidden></div>
 
-<!-- Libs opcionais para recalcular (o desenvolvedor coloca ao lado do index.html) -->
-<script src="xlsx-bundle.js" onerror=""></script>
-<script src="painel-calculo.js?v=20261215a" onerror=""></script>
+<!-- O cálculo; o leitor de planilhas (xlsx-bundle.js) é carregado só no Recalcular, ver carregarLeitor -->
+<script src="painel-calculo.js?v=20261215e" onerror=""></script>
 
 <script>
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
-const VERSAO_PAINEL = "1.7.0";
+const VERSAO_PAINEL = "1.8.0";
 let D = null;
 let PORTAL = null;
 let quieto = false;
@@ -715,7 +732,8 @@ function abrirPCMDB() {
     r.onerror = () => falha(r.error);
   });
 }
-async function lerPCM(chave) { try { const db = await abrirPCMDB(); return await new Promise((ok) => { const r = db.transaction("store","readonly").objectStore("store").get(chave); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); }); } catch { return null; } }
+async function lerPCM(chave) { const v = await lerPCMCru(chave); return String(chave).startsWith("dados-") ? prepara(v) : v; }
+async function lerPCMCru(chave) { try { const db = await abrirPCMDB(); return await new Promise((ok) => { const r = db.transaction("store","readonly").objectStore("store").get(chave); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); }); } catch { return null; } }
 async function gravarPCM(chave, valor) { try { const db = await abrirPCMDB(); db.transaction("store","readwrite").objectStore("store").put(valor, chave); } catch {} }
 async function apagarPCM(chave) { try { const db = await abrirPCMDB(); db.transaction("store","readwrite").objectStore("store").delete(chave); } catch {} }
 
@@ -738,8 +756,8 @@ function infoMes(ym, d) {   /* d: o arquivo do mês, quando já carregado (dá a
 }
 /* ── Dados protegidos por senha (v1.7.0) ──
    O Exportar gera o arquivo já criptografado (AES-256-GCM; chave derivada da senha por PBKDF2-SHA256). A senha não fica
-   no código nem no arquivo: quem abre digita, e ela vale até fechar a aba (sessionStorage). Arquivo antigo, sem
-   criptografia, continua abrindo. É provisório, até o login com a conta Microsoft: a senha é a mesma para todos. */
+   no código nem no arquivo: quem abre digita, e ela vale até fechar a aba (sessionStorage). Arquivo sem
+   criptografia só abre em teste local (trava em buscaJSON). A senha é a mesma para todos; o login com a conta Microsoft é o plano B. */
 const CIFRA_VOLTAS = 600000, SENHA_MINIMO = 20, SENHA_SESSAO = "painel-senha";
 let SENHA = null, SAL_PUBLICADO = null;
 try { SENHA = sessionStorage.getItem(SENHA_SESSAO); } catch (e) {}
@@ -804,11 +822,43 @@ async function abrirCifrado(env) {
     } catch (e) { senha = null; erro = "Senha incorreta."; }
   }
 }
+/* Configuração protegida (v1.8.0): nomes dos gestores, aprovadores da Caixinha, marcas informadas, projetos e avisos ficam
+   dentro do dados.json criptografado (campo `config`), nunca no código, que é público. `apelidos` liga os
+   identificadores antigos das áreas aos de hoje: os links salvos e os arquivos antigos continuam abrindo. */
+let CONFIG_PAINEL = null;
+const quem = id => (CONFIG_PAINEL && CONFIG_PAINEL.areas[id] || {}).curto || "responsável";
+function usaConfig(c) {
+  CONFIG_PAINEL = c;
+  if (window.PAINEL_CALCULO) PAINEL_CALCULO.configurar(c);
+}
+function areasDeHoje(o) {   /* troca os identificadores antigos em qualquer nível do arquivo */
+  if (Array.isArray(o)) { o.forEach(areasDeHoje); return o; }
+  if (!o || typeof o !== "object") return o;
+  for (const k of Object.keys(o)) {
+    const novo = Object.hasOwn(CONFIG_PAINEL.apelidos, k) ? CONFIG_PAINEL.apelidos[k] : k;
+    areasDeHoje(o[k]);
+    if (novo !== k && !(novo in o)) { o[novo] = o[k]; delete o[k]; }
+  }
+  return o;
+}
+function prepara(d) {
+  if (!d || !d.areas) return d;
+  if (d.config && !CONFIG_PAINEL) usaConfig(d.config);
+  if (!CONFIG_PAINEL) return d;
+  const { config, ...resto } = d;
+  areasDeHoje(resto);
+  return config ? { ...resto, config } : resto;
+}
 let PUBLICADO = null;   /* o dados.json que está no ar (mês corrente), qualquer que seja o mês aberto */
 async function buscaJSON(arq) {
   let d = null;
-  try { const r = await fetch(arq); if (r.ok) d = await r.json(); } catch {}
-  return d && d.cifrado ? abrirCifrado(d) : d;
+  try { const r = await fetch(arq, { cache: "no-cache" }); if (r.ok) d = await r.json(); } catch {}   /* código e dados da mesma versão */
+  if (d && !d.cifrado && location.hostname.endsWith(".github.io")) {   /* trava (v1.8.0): publicado sem senha não abre */
+    const dica = document.getElementById("entrada-dica"); if (dica) dica.textContent = "Painel bloqueado: dados publicados sem senha";
+    alert("O arquivo " + arq + " foi publicado sem senha, e qualquer pessoa consegue baixá-lo. Avise o responsável pelo painel: restaure no repositório a versão anterior do arquivo e exporte de novo com a senha.");
+    throw new Error(arq + " publicado sem senha");
+  }
+  return prepara(d && d.cifrado ? await abrirCifrado(d) : d);
 }
 async function existeArquivo(arq) { try { const r = await fetch(arq, { method: "HEAD" }); return r.ok; } catch { return false; } }
 
@@ -997,13 +1047,33 @@ function abrirEntrada() {
   tela.focus({ preventScroll: true });
 }
 
+/* Projetos editados no gerenciador (v1.8.0): ficam neste navegador até saírem no Exportar. `base` é a lista publicada
+   que foi editada: se a publicada mudou, a edição já foi publicada (some) ou ficou velha (avisa e some). */
+const PROJETOS_EDITADOS = "projetos-editados";
+let PROJETOS_PUBLICADOS = "[]", PROJETOS_PENDENTES = false;
+async function aplicaProjetosEditados() {
+  PROJETOS_PUBLICADOS = JSON.stringify(CONFIG_PAINEL.projetos || []);
+  const e = await lerPCM(PROJETOS_EDITADOS);
+  if (!e) return;
+  if (e.base === PROJETOS_PUBLICADOS) { CONFIG_PAINEL.projetos = e.projetos; PROJETOS_PENDENTES = true; return; }
+  await apagarPCM(PROJETOS_EDITADOS);
+  if (JSON.stringify(e.projetos) !== PROJETOS_PUBLICADOS) alert("A lista de projetos publicada mudou depois da sua edição. A sua edição, que não tinha sido publicada, foi descartada: confira os projetos no gerenciador.");
+}
+
 async function iniciarPainel() {
   abrirEntrada();
   const ok = await carregarDados();
+  if (ok && CONFIG_PAINEL) await aplicaProjetosEditados();
   if (!ok) {
     avisaPronto();
     await ENTRADA;
     mostrarTelaUpload();
+    return;
+  }
+  if (!CONFIG_PAINEL) {
+    avisaPronto();
+    await ENTRADA;
+    alert("Os dados publicados são de uma versão anterior do painel. Aperte Ctrl + F5; se continuar, publique o dados.json exportado desta versão.");
     return;
   }
   renderizarDashboard().catch(e => { avisaPronto(); throw e; });
@@ -1054,6 +1124,8 @@ async function processarArquivosDireto(fileList) {
   }
 }
 
+/* Texto de planilha ou nome de arquivo dentro de innerHTML: sempre por aqui, para nunca ser lido como código (v1.8.0). */
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 async function renderizarDashboard() {
 
 /* ───────── Formatação ───────── */
@@ -1161,7 +1233,7 @@ function botaoTroca(id, n) {
   bt.addEventListener("click", () => trocaVisao(id, n));
   return bt;
 }
-/* Cartão com mais de uma visão (18/11, MTTR do Ruberval: pela O.S, a principal, e o cálculo do portal). O ⇄ vira
+/* Cartão com mais de uma visão (18/11, MTTR da Oficina: pela O.S, a principal, e o cálculo do portal). O ⇄ vira
    o cartão para a próxima visão, com animação e o número contando de novo.
    visoes: { id, opcoes: [{ nome, rot, extra, v, fmt, sub, chip, cor }] } — `nome` vai na dica do botão. */
 function celulaComVisoes({ id, opcoes }) {
@@ -1329,10 +1401,11 @@ function tabela(alvo, colunas, linhas) {
   });
   t.append(thead, tb); alvo.append(t);
 }
-/* O cenário atual (Flávio e Wesley) é uma foto do Portal de agora: só existe no mês corrente. */
-const semCenario = () => MESES.length && ymDe(D.ini_iso) !== MESES[0].ym
+/* O cenário atual (Concessionárias e Acidentes) é uma foto do Portal de agora: só existe no mês corrente. */
+const mesFechado = () => MESES.length > 0 && ymDe(D.ini_iso) !== MESES[0].ym;
+const semCenario = () => mesFechado()
   ? "O cenário atual aparece só no mês corrente." : "Recalcule para ver o cenário atual.";
-/* Indicador do documento oficial ainda sem fonte de dados (17/11, decisão do Tiago): fica na tela, em stand-by. */
+/* Indicador do documento oficial ainda sem fonte de dados (17/11, decisão da gerência): fica na tela, em stand-by. */
 function semFonte(alvo) {
   const q = el("div", "semfonte");
   q.append(el("b", null, "Nenhuma fonte de dados fornecida"), el("span", null, "Stand-by"));
@@ -1359,7 +1432,7 @@ function serieTempo(alvo, serie, pid) {
    pode ter áreas com datas diferentes (D.ate_area). Sem ela, vale a data geral do arquivo. */
 /* Texto do MTTR pelo portal (v1.6.0): com a planilha de Movimentações do portal o relógio para na entrega,
    como o quadro do portal (mt.fim = "entrega"); sem ela, vale o Excel do Histórico, que vai até a validação da
-   Operação. mt.geral = José Marcos (da abertura do caso). */
+   Operação. mt.geral = Frota (da abertura do caso). */
 const textoMttrPortal = mt => {
   const ent = mt.fim === "entrega";
   return [mt.n === 1 ? (ent ? " caso entregue" : " caso encerrado") : (ent ? " casos entregues" : " casos encerrados"),
@@ -1369,19 +1442,20 @@ const textoMttrPortal = mt => {
 const ateArea = (id = estado.area) => (D.ate_area && D.ate_area[id]) || { ate: D.ate, fim_iso: D.fim_iso };
 /* ───────── Áreas (só as que já têm dados) ───────── */
 const AREAS = [
-  { id: "tiago", curto: "Tiago", gestor: "Tiago Baldo Ribeiro", area: "Custos da manutenção", dia: "quarta" },
-  { id: "carlao", curto: "Carlão", gestor: "José Carlos de Oliveira", area: "Semirreboques", dia: "terça" },
-  { id: "ruberval", curto: "Ruberval", gestor: "Ruberval Tamarindo", area: "Oficina interna", dia: "terça" },
-  { id: "carlos", curto: "Carlos Cipriano", gestor: "Carlos Silva Cipriano", area: "Revisões", dia: "terça" },
-  { id: "jose_marcos", curto: "José Marcos", gestor: "José Marcos", area: "Frota · visão geral", dia: "sexta" },
-  { id: "dilton", curto: "Dilton", gestor: "Dilton Dantas", area: "S.O.S", dia: "sexta" },
-  { id: "flavio", curto: "Flávio", gestor: "Flávio Marcante", area: "Concessionárias", dia: "sexta" },
-  { id: "wesley", curto: "Wesley", gestor: "Wesley Duarte Assumpcao", area: "Acidentes", dia: "sexta" },
-  /* Mirella (17/11): custo por veículo de periféricos (O.S canceladas não entram) + aceite, parados e vagas do portal. */
-  { id: "mirella", curto: "Mirella", gestor: "Mirella Trindade", area: "Periféricos", dia: "sexta" },
-  /* Amanda (07/12): notas fiscais lançadas, pelo 141; emitidas aguardam o arquivo da QIVE. Só aparece quando o 141 do mês tem notas. */
-  { id: "amanda", curto: "Amanda", gestor: "Amanda", area: "Notas fiscais", dia: "sexta" },
-].filter(a => D.areas[a.id]);   /* área sem planilha nesta extração não aparece */
+  { id: "custos", area: "Custos da manutenção", dia: "quarta" },
+  { id: "semirreboques", area: "Semirreboques", dia: "terça" },
+  { id: "oficina", area: "Oficina interna", dia: "terça" },
+  { id: "revisoes", area: "Revisões", dia: "terça" },
+  { id: "frota", area: "Frota · visão geral", dia: "sexta" },
+  { id: "sos", area: "S.O.S", dia: "sexta" },
+  { id: "concessionarias", area: "Concessionárias", dia: "sexta" },
+  { id: "acidentes", area: "Acidentes", dia: "sexta" },
+  /* 17/11: custo por veículo de periféricos (O.S canceladas não entram) + aceite, parados e vagas do portal. */
+  { id: "perifericos", area: "Periféricos", dia: "sexta" },
+  /* 07/12: notas fiscais lançadas, pelo 141; emitidas aguardam o arquivo da QIVE. Só aparece quando o 141 do mês tem notas. */
+  { id: "notas", area: "Notas fiscais", dia: "sexta" },
+].map(a => ({ curto: a.area, gestor: a.area, ...a, ...(CONFIG_PAINEL && CONFIG_PAINEL.areas[a.id]) }))   /* os nomes vêm dos dados protegidos */
+ .filter(a => D.areas[a.id]);   /* área sem planilha nesta extração não aparece */
 
 /* Rótulo da comparação. Mês: os mesmos dias do mês anterior, curto ("01 a 15/10"), para caber no cartão (17/11). */
 function rotAnterior(pid) {
@@ -1454,12 +1528,12 @@ function telaAnoAjusta(tela, a) {
   return tela;
 }
 
-/* Reabertura de O.S (v1.7.0): fim da tela do Tiago. É o acumulado desde 02/09/2026, igual em qualquer mês ou período do
+/* Reabertura de O.S (v1.7.0): fim da tela de Custos. É o acumulado desde 02/09/2026, igual em qualquer mês ou período do
    filtro; por isso vem do mês corrente, e não do arquivo do mês aberto. */
 function secoesReabertura() {
-  const dono = [D, PUBLICADO].find(d => d && d.areas && d.areas.tiago && d.areas.tiago.reabertura);
+  const dono = [D, PUBLICADO].find(d => d && d.areas && d.areas.custos && d.areas.custos.reabertura);
   if (!dono) return [];
-  const R = dono.areas.tiago.reabertura, T = R.total, cor = "var(--g1)";
+  const R = dono.areas.custos.reabertura, T = R.total, cor = "var(--g1)";
   const pc1 = v => v == null ? "—" : nf1.format(v) + "%";
   const parte = n => pc1(T.reab ? 100 * n / T.reab : null);
   const vezes = n => inteiro(n) + (n === 1 ? " reabertura" : " reaberturas");
@@ -1483,7 +1557,7 @@ function secoesReabertura() {
       ["Reabertura por setor", null, b => tabela(b, ["Setor", "O.S abertas", "Reaberturas", "% do total", "O.S distintas", "% do setor"],
         R.setores.map(s => ({ celulas: [s.rot, inteiro(s.abertas), inteiro(s.reab), parte(s.reab), inteiro(s.dist), pc1(s.pct)] })))],
       ["Reaberturas por usuário", "quem solicitou, não quem errou", b => { b.classList.add("rola"); barras(b, R.usuarios.map(u => ({
-        rot: u.rot, txt: inteiro(u.n), sub: parte(u.n), partes: [{ v: u.n, cor }], dica: [vezes(u.n), inteiro(u.dist) + " O.S distintas"] }))); }],
+        rot: u.rot, txt: inteiro(u.n), sub: parte(u.n), partes: [{ v: u.n, cor }], dica: [...(u.nome ? [u.nome] : []), vezes(u.n), inteiro(u.dist) + " O.S distintas"] }))); }],
       ["Setor x motivo", "número de reaberturas", b => {
         const max = Math.max(1, ...R.cruz.linhas.flatMap(l => l.v));
         tabela(b, ["Setor", ...R.cruz.motivos], R.cruz.linhas.map(l => ({ celulas: [l.rot, ...l.v.map(n => {
@@ -1495,8 +1569,8 @@ function secoesReabertura() {
 }
 
 const TELAS = {
-  tiago(a, pid) {
-    const r = pid === "ano" ? ANO.r : pid === "custom" ? tiagoIntervalo(a, estado.d1, estado.d2) : a[pid], cx = r.caixinha || {};
+  custos(a, pid) {
+    const r = pid === "ano" ? ANO.r : pid === "custom" ? custosIntervalo(a, estado.d1, estado.d2) : a[pid], cx = r.caixinha || {};
     const pc = r.total ? 100 * r.Corretiva.valor / r.total : null;
     const [d1, d2] = diasDoPeriodo(pid), ndias = d2 - d1 + 1;
     const diasCx = (a.cx_dia || []).filter(x => !x.proj && x.d >= d1 && x.d <= d2);
@@ -1527,7 +1601,7 @@ const TELAS = {
             { nome: "Corretiva", v: r.Corretiva.valor, cor: "var(--g1)", txt: moeda(r.Corretiva.valor) },
             { nome: "Preventiva", v: r.Preventiva.valor, cor: "var(--g2)", txt: moeda(r.Preventiva.valor) },
           ], pct(pc), "é corretiva")],
-          /* Custo por dia (18/11, pedido do Tiago: "igual ao do Caixinha", na mesma tela, sem rolar): corretiva e
+          /* Custo por dia (18/11, pedido da gerência: "igual ao do Caixinha", na mesma tela, sem rolar): corretiva e
              preventiva pela data de abertura da O.S, a mesma base dos cards. Sem projeção: o custo dos dias recentes
              ainda cresce (nota fiscal que chega depois), e estimar o resto do mês com ele subestimaria o mês. */
           ["Custo por dia", "corretiva e preventiva, pela abertura da O.S", b => {
@@ -1621,19 +1695,19 @@ const TELAS = {
     final.secoes.push(...secoesReabertura());
     return final;
   },
-  /* José Carlos (documento oficial; 18/11, pedido do Tiago: exatamente o que o documento pede). Item 3: MTTR só de
+  /* Semirreboques (documento oficial; 18/11, pedido da gerência: exatamente o que o documento pede). Item 3: MTTR só de
      semirreboques (706), com a mediana e as O.S no próprio cartão. Item 4: ÍNDICE DE S.O.S DE CARRETAS, mês a mês: dos
-     atendimentos de S.O.S do Dilton (aceitos pelo S.O.S no portal), quantos foram de carreta — calculado pelo portal
+     atendimentos do S.O.S (aceitos pelo S.O.S no portal), quantos foram de carreta — calculado pelo portal
      (PORTAL.sosCarretas). Saíram o S.O.S de semirreboques do 706 (contagem), as O.S encerradas e a mediana à parte. */
-  carlao(a, pid) {
+  semirreboques(a, pid) {
     const t = a.reparo[pid];
     const semana = w => w.pids.includes(pid);
-    const ix = PORTAL && PORTAL.sosCarretas && PORTAL.sosCarretas.carlao || null;
+    const ix = PORTAL && PORTAL.sosCarretas && PORTAL.sosCarretas.semirreboques || null;
     const ip = ix && ix.porPeriodo ? ix.porPeriodo[pid] || null : null;
     return {
       resumo: [
         { rot: "Índice de S.O.S de carretas", extra: "▼ menor é melhor", v: ip ? ip.pct : null, fmt: v => nf1.format(v) + "%",
-          sub: ip ? [el("b", null, inteiro(ip.carretas)), " de ", el("b", null, inteiro(ip.total)), " S.O.S do Dilton foram de carreta"]
+          sub: ip ? [el("b", null, inteiro(ip.carretas)), " de ", el("b", null, inteiro(ip.total)), " S.O.S do " + quem("sos") + " foram de carreta"]
                   : "calculado com os casos do Portal de Disponibilidade",
           chip: ip ? chip(ip.var_pp, "menor", rotAnterior(pid), true) : null },
         { rot: "MTTR", extra: "semirreboques · ▼ menor é melhor", v: t.media, fmt: fmtHoras(t.media),
@@ -1653,14 +1727,14 @@ const TELAS = {
       ],
     };
   },
-  ruberval(a, pid) {
-    /* Atendimentos por colaborador (ficha, Tiago 17/11): quantidade de atendimentos de cada colaborador
+  oficina(a, pid) {
+    /* Atendimentos por colaborador (ficha, gerência 17/11): quantidade de atendimentos de cada colaborador
        (O.S da Oficina Interna encerradas, colaborador = "Funcionário Cadastro" do 706) e a média por colaborador.
        MTTR (18/11, decisão da gestão): o PRINCIPAL é pela ordem de serviço (706: abertura → encerramento da O.S);
        o ⇄ no canto do cartão vira para o cálculo do PORTAL (a conta da tela Indicadores: casos de cavalo do
        departamento Oficina Interna, da abertura do caso à entrega; PORTAL.mttr). O quadro de faixas troca junto. */
     const t = a.reparo[pid], v = a.apc[pid];
-    const mt = PORTAL && PORTAL.mttr && PORTAL.mttr.ruberval ? PORTAL.mttr.ruberval[pid] || null : null;
+    const mt = PORTAL && PORTAL.mttr && PORTAL.mttr.oficina ? PORTAL.mttr.oficina[pid] || null : null;
     const hM = mt && mt.mediaMs != null ? mt.mediaMs / 36e5 : null;
     return { gridRows: "auto 1fr", cols: 2,
       resumo: [
@@ -1672,7 +1746,7 @@ const TELAS = {
           sub: "O.S sem colaborador no 706" },
         { rot: "Atendimentos válidos", extra: "▲ maior é melhor", v: v.atend - a.desist[pid], fmt: inteiro, cor: "var(--o1)",
           sub: "sem desistência e com mão de obra" },
-        { visoes: { id: "ruberval-mttr", opcoes: [
+        { visoes: { id: "oficina-mttr", opcoes: [
           { nome: "o cálculo pela O.S", rot: "MTTR", extra: "pela O.S · ▼ menor é melhor", v: t.media, fmt: fmtHoras(t.media),
             sub: ["mediana ", el("b", null, horas(t.mediana)), " · ", inteiro(t.n), " O.S encerradas · abertura → encerramento da O.S"],
             chip: chip(t.var, "menor", rotAnterior(pid)) },
@@ -1757,33 +1831,36 @@ const TELAS = {
       ]; })(),
     };
   },
-  /* José Marcos (documento oficial, 17/11). Item 3, O.S em aberto: geral, as que DEVERIAM ESTAR FECHADAS (serviço
+  /* Frota (documento oficial, 17/11). Item 3, O.S em aberto: geral, as que DEVERIAM ESTAR FECHADAS (serviço
      entregue no portal há mais de 4 h e a O.S ainda aberta no 706 — calculado pelo portal, PORTAL.osFechar), por
-     área e por tempo em aberto. Item 5 (status de projetos): concluído fora do painel (Tiago, 17/11). */
-  jose_marcos(a, pid) {
+     área e por tempo em aberto. Item 5 (status de projetos): concluído fora do painel (gerência, 17/11). */
+  frota(a, pid) {
     const ab = a.abertas[pid], m = a.mttr[pid];
     /* O.S em aberto do Power BI (01/12): quando o arquivo foi importado, substitui o número do 706. */
     const pbi = a.osPowerBI || null;
-    const of = PORTAL && PORTAL.osFechar && PORTAL.osFechar.jose_marcos ? PORTAL.osFechar.jose_marcos[pid] || null : null;
-    /* Reincidência do PORTAL desde 18/11 (pedido do Tiago): a mesma conta da tela Indicadores — casos de manutenção
+    const of = PORTAL && PORTAL.osFechar && PORTAL.osFechar.frota ? PORTAL.osFechar.frota[pid] || null : null;
+    /* Reincidência do PORTAL desde 18/11 (pedido da gerência): a mesma conta da tela Indicadores — casos de manutenção
        de cavalo abertos no período cuja placa teve outro caso encerrado até 30 dias antes (PORTAL.reincidencia). */
-    const rp = PORTAL && PORTAL.reincidencia && PORTAL.reincidencia.jose_marcos ? PORTAL.reincidencia.jose_marcos[pid] || null : null;
-    const mp = PORTAL && PORTAL.mttr && PORTAL.mttr.jose_marcos ? PORTAL.mttr.jose_marcos[pid] || null : null;
+    const rp = PORTAL && PORTAL.reincidencia && PORTAL.reincidencia.frota ? PORTAL.reincidencia.frota[pid] || null : null;
+    const mp = PORTAL && PORTAL.mttr && PORTAL.mttr.frota ? PORTAL.mttr.frota[pid] || null : null;
     const hMp = mp && mp.mediaMs != null ? mp.mediaMs / 36e5 : null;
     const fechar = new Map(((of && of.porArea) || []).map(x => [x.rot, x.n]));
     const areas = (pbi ? pbi.areas : ab.areas).map(x => ({ ...x, f: fechar.get(x.rot) || 0 }));
     const COR_ABERTA = ["var(--go1)", "var(--go2)", "var(--go3)", "var(--go4)", "var(--s2)", "var(--ruim)"];
     const tempo = h => h < 48 ? "há " + inteiro(h) + " h" : "há " + inteiro(Math.floor(h / 24)) + " dias";
     const nAberto = pbi ? pbi.n : ab.n;
+    const soCorrente = !pbi && mesFechado();   /* a lista do Power BI é uma foto de agora (v1.8.0) */
+    const notaFoto = b => b.append(el("p", "bloco__nota", "As O.S em aberto são uma foto de agora: aparecem só no mês corrente."));
     const dtPbi = pbi && pbi.geradoEm ? new Date(pbi.geradoEm).toLocaleString("pt-BR", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" }) : null;
     return { secoes: [{
       resumo: [
-        { rot: "OS em aberto", extra: "▼ menor é melhor", v: nAberto, fmt: inteiro, cor: "var(--s1)",
+        soCorrente ? { rot: "OS em aberto", v: null, fmt: inteiro, cor: "var(--s1)", sub: "só no mês corrente" }
+        : { rot: "OS em aberto", extra: "▼ menor é melhor", v: nAberto, fmt: inteiro, cor: "var(--s1)",
           sub: pbi ? ["Power BI · exportado em ", el("b", null, dtPbi)]
                    : ["no fechamento · ", el("b", null, ab.momento)],
           chip: pbi ? null : chip(ab.var, "menor", rotAnterior(pid)) },
         { rot: "Deveriam estar fechadas", extra: "meta: fechar até 4 h após o serviço", v: of ? of.total : null, fmt: inteiro, cor: "var(--s2)",
-          sub: of ? ["serviço entregue no portal há mais de 4 h · ", el("b", null, inteiro(of.comCaso)), " de ", inteiro(nAberto), " O.S têm caso no portal"]
+          sub: of ? ["serviço entregue no portal há mais de 4 h · ", el("b", null, inteiro(of.comCaso)), ...(soCorrente ? [" O.S com caso no portal"] : [" de ", inteiro(nAberto), " O.S têm caso no portal"])]
                   : "calculado com os casos do Portal de Disponibilidade" },
         /* MTTR (18/11): principal pela O.S (706); o ⇄ vira para o cálculo do portal (Visão Geral da tela Indicadores:
            casos de cavalo, da abertura à entrega). O quadro de faixas troca junto. */
@@ -1818,14 +1895,16 @@ const TELAS = {
       ] }, {
       titulo: "OS em aberto", cols: 3,
       blocos: [
-        ["Por área", pbi ? "Power BI" : "no fechamento do período", b => {
+        ["Por área", soCorrente ? null : pbi ? "Power BI" : "no fechamento do período", b => {
+          if (soCorrente) { notaFoto(b); return; }
           b.classList.add("rola");
           if (of && !pbi) b.append(legenda([["Deveriam estar fechadas", "var(--s2)"], ["Demais em aberto", "var(--g2)"]]));
           barras(b, areas.map(x => ({ rot: x.rot, txt: inteiro(x.n),
             partes: of && !pbi ? [{ v: x.f, cor: "var(--s2)" }, { v: x.n - x.f, cor: "var(--g2)" }] : [{ v: x.n, cor: "var(--g1)" }],
             dica: [inteiro(x.n) + " OS em aberto"].concat(of && !pbi ? [inteiro(x.f) + " deveriam estar fechadas"] : []) })));
-        }, pbi ? "Exportado do Power BI pelo José Marcos." : "Só O.S abertas a partir de 01/10 (início das extrações)."],
-        ["Por tempo em aberto", "dias parados", b => {
+        }, soCorrente ? null : pbi ? "Exportado do Power BI pelo " + quem("frota") + "." : "Só O.S abertas a partir de 01/10 (início das extrações)."],
+        ["Por tempo em aberto", soCorrente ? null : "dias parados", b => {
+          if (soCorrente) { notaFoto(b); return; }
           const faixas = pbi ? pbi.faixas : ab.faixas;
           const t = (faixas || []).reduce((s, f) => s + f.n, 0) || 1;
           barras(b, (faixas || []).map((f, i) => ({ rot: f.rot, partes: [{ v: f.n, cor: COR_ABERTA[i] }], txt: inteiro(f.n),
@@ -1839,9 +1918,9 @@ const TELAS = {
         }],
       ] }] };
   },
-  /* Dilton (documento: aceite, MTTR só de S.O.S, vagas) — 19/11: só o que o documento pede; a mediana e as O.S
+  /* S.O.S (documento: aceite, MTTR só de S.O.S, vagas) — 19/11: só o que o documento pede; a mediana e as O.S
      ficam no cartão do MTTR, sem a média por semana. */
-  dilton(a, pid) {
+  sos(a, pid) {
     const t = a.reparo[pid];
     return {
       resumo: [
@@ -1851,18 +1930,18 @@ const TELAS = {
       blocos: [["Tempo de reparo por faixa", "O.S de S.O.S encerradas no período", b => faixasTempo(b, t), "Setor Manutenção externa S.O.S."]],
     };
   },
-  /* Flávio (documento: aceite, parados, MTTR de concessionárias e oficinas, vagas) — 19/11: o MTTR PRINCIPAL é o do
+  /* Concessionárias (documento: aceite, parados, MTTR de concessionárias e oficinas, vagas) — 19/11: o MTTR PRINCIPAL é o do
      portal (departamento Concessionárias, que já inclui outras oficinas; da abertura do caso à entrega); o ⇄ vira
      para o cálculo pela O.S (706). O quadro de faixas troca junto. Saíram a mediana, as O.S e a média por semana. */
-  flavio(a, pid) {
+  concessionarias(a, pid) {
     const t = a.reparo[pid];
-    const mt = PORTAL && PORTAL.mttr && PORTAL.mttr.flavio ? PORTAL.mttr.flavio[pid] || null : null;
+    const mt = PORTAL && PORTAL.mttr && PORTAL.mttr.concessionarias ? PORTAL.mttr.concessionarias[pid] || null : null;
     const hM = mt && mt.mediaMs != null ? mt.mediaMs / 36e5 : null;
     const ea = a.emAberto || {};
     const dias = n => inteiro(n) + (n === 1 ? " dia" : " dias");
     return {
       resumo: [
-        { visoes: { id: "flavio-mttr", opcoes: [
+        { visoes: { id: "concessionarias-mttr", opcoes: [
           { nome: "o cálculo do portal", rot: "MTTR", extra: "pelo portal · ▼ menor é melhor", v: hM, fmt: fmtHoras(hM),
             sub: mt ? ["mediana ", el("b", null, horas(mt.medianaMs == null ? null : mt.medianaMs / 36e5)), " · ",
                        inteiro(mt.n), ...textoMttrPortal(mt)]
@@ -1896,13 +1975,13 @@ const TELAS = {
       ],
     };
   },
-  /* Wesley (documento oficial). Item 3 (18/11): ÍNDICE DE SINISTRALIDADE = sinistros ÷ km rodado, por milhão de km.
+  /* Acidentes (documento oficial). Item 3 (18/11): ÍNDICE DE SINISTRALIDADE = sinistros ÷ km rodado, por milhão de km.
      Sinistros do portal (casos do departamento SINISTROS, sem positivo e negativo, pelo dia do sinistro); km do
      relatório de abastecimentos; o portal soma só as placas da sua base nos dois lados (PORTAL.sinistralidade).
      Item 6: MTTR só de sinistros (706), com a mediana e as O.S no cartão. Item 4: acidentes por motorista, stand-by. */
-  wesley(a, pid) {
+  acidentes(a, pid) {
     const t = a.reparo[pid];
-    const sl = PORTAL && PORTAL.sinistralidade && PORTAL.sinistralidade.wesley || null;
+    const sl = PORTAL && PORTAL.sinistralidade && PORTAL.sinistralidade.acidentes || null;
     const sp = sl && sl.porPeriodo ? sl.porPeriodo[pid] || null : null;
     const milhoes = k => k == null ? "—" : nf1.format(k / 1e6) + " milhões de km";
     const nota = sl ? "Sinistros do portal (departamento Sinistros, sem positivo e negativo) ÷ km do relatório de abastecimentos, "
@@ -1946,14 +2025,14 @@ const TELAS = {
       ],
     };
   },
-  /* Mirella (documento oficial, 17/11): item 3 = custo de manutenção ÷ veículos atendidos no mês, da planilha
+  /* Periféricos (documento oficial, 17/11): item 3 = custo de manutenção ÷ veículos atendidos no mês, da planilha
      mensal dela (S.O.S e manutenção; o total é a soma dos dois); item 4 = frota com periféricos inoperantes,
      sem fonte (stand-by). O dado é mensal: em qualquer período do filtro, vale o mês do painel.
      04/12: o cartão "Manutenção · custo por atendimento" deu lugar ao MTTR do Portal (departamento Periféricos, da
-     abertura do caso à entrega; PORTAL.mttr.mirella), como o do Flávio. O custo da manutenção segue na dica do gráfico. */
-  mirella(a, pid) {
+     abertura do caso à entrega; PORTAL.mttr.perifericos), como o de Concessionárias. O custo da manutenção segue na dica do gráfico. */
+  perifericos(a, pid) {
     const ms = a.meses || [];
-    const mt = PORTAL && PORTAL.mttr && PORTAL.mttr.mirella ? PORTAL.mttr.mirella[pid] || null : null;
+    const mt = PORTAL && PORTAL.mttr && PORTAL.mttr.perifericos ? PORTAL.mttr.perifericos[pid] || null : null;
     const hM = mt && mt.mediaMs != null ? mt.mediaMs / 36e5 : null;
     const tk = (v, n) => v != null && n ? v / n : null;
     const tot = m => ({ v: (m.sos_v || 0) + (m.man_v || 0), n: (m.sos_n || 0) + (m.man_n || 0) });
@@ -1963,17 +2042,18 @@ const TELAS = {
     const tA = atual && tot(atual), tAnt = ant && tot(ant), tU = ultimo && tot(ultimo);
     const vAtual = tA ? tk(tA.v, tA.n) : null, vAnt = tAnt ? tk(tAnt.v, tAnt.n) : null;
     const varia = vAtual != null && vAnt ? Math.round(1000 * (vAtual - vAnt) / vAnt) / 10 : null;
-    const falta = "aguardando " + nomeDoMes(a.mes_atual) + " na planilha da Mirella";
+    const falta = "aguardando " + nomeDoMes(a.mes_atual) + " na planilha da " + quem("perifericos");
     const mediaTodos = ms.length ? (() => {
       const tots = ms.map(m => tot(m)).filter(t => t.n > 0);
       if (!tots.length) return null;
       const totalV = tots.reduce((s, t) => s + t.v, 0), totalN = tots.reduce((s, t) => s + t.n, 0);
       return totalN ? totalV / totalN : null;
     })() : null;
-    /* Item 4 desde 18/11: a relação mensal de câmeras com problema que a Mirella manda no início do mês (o último
+    /* Item 4 desde 18/11: a relação mensal de câmeras com problema que Periféricos manda no início do mês (o último
        mês recebido; compara com o anterior quando houver). */
     const cams = a.cameras || [];
     const cu = cams[cams.length - 1] || null, cAnt = cams.length > 1 ? cams[cams.length - 2] : null;
+    const semCam = "Sem a relação de câmeras deste mês.";
     const varCam = cu && cAnt && cAnt.n ? Math.round(1000 * (cu.n - cAnt.n) / cAnt.n) / 10 : null;
     return {
       resumo: [
@@ -1993,7 +2073,7 @@ const TELAS = {
           chip: mt ? chip(mt.var, "menor", rotAnterior(pid)) : null },
         { rot: "Frota com periféricos inoperantes", extra: (cu ? nomeDoMes(cu.mes) + " · " : "") + "▼ menor é melhor",
           v: cu ? cu.n : null, fmt: inteiro, cor: "var(--s2)",
-          sub: cu ? "veículos com câmera sem funcionar, pela relação da Mirella" : "Nenhuma fonte de dados fornecida",
+          sub: cu ? "veículos com câmera sem funcionar, pela relação da " + quem("perifericos") : mesFechado() ? "sem a relação de câmeras deste mês" : "Nenhuma fonte de dados fornecida",
           chip: chip(varCam, "menor", cAnt ? nomeDoMes(cAnt.mes) : null) },
       ],
       blocos: [
@@ -2007,16 +2087,16 @@ const TELAS = {
                      "S.O.S: " + moeda2(tk(m.sos_v, m.sos_n)) + " (" + inteiro(m.sos_n) + " atendimentos)",
                      "Manutenção: " + moeda2(tk(m.man_v, m.man_n)) + " (" + inteiro(m.man_n) + " atendimentos)"] };
           }));
-        }, "Planilha mensal da Mirella. O total de cada mês é S.O.S + manutenção, somado pelo painel."],
+        }, "Planilha mensal da " + quem("perifericos") + ". O total de cada mês é S.O.S + manutenção, somado pelo painel."],
         ["Periféricos inoperantes", cu ? "relação de " + nomeDoMes(cu.mes) : null, b => {
-          if (!cu) { semFonte(b); return; }
+          if (!cu) { if (mesFechado()) b.append(el("p", "bloco__nota", semCam)); else semFonte(b); return; }
           const rec = "relação de " + nomeDoMes(cu.mes);
           const desenha = lista => c => {
             if (!lista.length) { c.append(el("p", "bloco__nota", "Sem esta informação na relação.")); return; }
             barras(c, lista.map(x => ({ rot: x.rot, partes: [{ v: x.n, cor: "var(--g1)" }], txt: inteiro(x.n), sub: pct(100 * x.n / cu.n),
               dica: [inteiro(x.n) + (x.n === 1 ? " veículo" : " veículos"), pct(100 * x.n / cu.n) + " dos " + inteiro(cu.n) + " da relação"] })));
           };
-          alternavel(b, "mirella-cameras", [
+          alternavel(b, "perifericos-cameras", [
             { nome: "por operação", titulo: "Periféricos inoperantes por operação", recorte: rec, rola: true, desenha: desenha(cu.operacoes) },
             { nome: "por problema", titulo: "Periféricos inoperantes por problema", recorte: rec, desenha: desenha(cu.problemas) },
             { nome: "por câmera", titulo: "Câmeras sem funcionar", recorte: rec, desenha: desenha(cu.cameras) },
@@ -2025,11 +2105,11 @@ const TELAS = {
       ],
     };
   },
-  /* Amanda (notas fiscais, 07/12). O documento pede: notas de produtos e de serviços emitidas × lançadas, notas fora
+  /* Notas fiscais (07/12). O documento pede: notas de produtos e de serviços emitidas × lançadas, notas fora
      das regras de faturamento (prazo 12/28, sem identificação ou criação de OS/OC) e pagamento atrasado com os motivos.
      Hoje, pelo 141: as notas LANÇADAS (produto × serviço) e as de manutenção sem OS. As EMITIDAS dependem do arquivo da
      QIVE (ainda em mapeamento; as de serviço ainda não existem lá); prazo 12/28, OC e atraso de pagamento: sem fonte. */
-  amanda(a, pid) {
+  notas(a, pid) {
     const t = a.notas ? a.notas[pid] || null : null;
     const emitidas = "emitidas: aguardando o arquivo da QIVE";
     const TIPO = { produto: "Produto", servico: "Serviço", cte: "CT-e", outro: "Outro" };
@@ -2062,11 +2142,11 @@ const TELAS = {
       ],
     };
   },
-  carlos(a, pid) {
+  revisoes(a, pid) {
     const pd = a.pend, vc = a.venc, r = a[pid];
-    const pctAg = vc.n ? 100 * vc.agendadas / vc.n : null;
+    const pctAg = vc && vc.n ? 100 * vc.agendadas / vc.n : null;
     /* Nomes e ordem do documento oficial (17/11): antecipadas, vencidas e críticas
-       (na planilha do Carlos: ANTECIPAÇÃO, EM ATRASO e CRÍTICO). */
+       (na planilha de Revisões: ANTECIPAÇÃO, EM ATRASO e CRÍTICO). */
     const ST     = [["Antecipadas", "ant", "var(--go1)"], ["Vencidas", "atr", "var(--go2)"], ["Críticas", "cri", "var(--go3)"]];
     const ST_OPS = [["Antecipadas", "ant", "#27ae60"],   ["Vencidas", "atr", "#d4a017"],    ["Críticas", "cri", "#c0392b"]];
     const porOperacao = lista => c => {
@@ -2096,7 +2176,7 @@ const TELAS = {
             '<td style="text-align:right">' + pct(100 * o[sk] / totCat[sk]) + ' do total</td></tr>'
           ).join("");
           dica.innerHTML = '<div style="background:#1a1c24;color:#e8e8ea;border-radius:10px;padding:16px 22px;font-size:1.05rem">' +
-            '<b style="display:block;margin-bottom:6px;color:#f5c518">' + o.rot + '</b>' +
+            '<b style="display:block;margin-bottom:6px;color:#f5c518">' + esc(o.rot) + '</b>' +
             '<table style="border-collapse:collapse;width:100%">' + tbl +
             '<tr style="border-top:1px solid #333;margin-top:4px"><td style="font-weight:700;padding-top:6px;padding-right:10px">Total</td>' +
             '<td style="text-align:right;padding-top:6px;padding-right:10px">' + inteiro(t) + ' veíc.</td><td></td></tr></table></div>';
@@ -2115,8 +2195,8 @@ const TELAS = {
       });
       c.append(wrap);
     };
-    /* Projetos do PCM (17/11, Tiago): tabela simples, não depende do período. Prazo vencido em vermelho. */
-    const projetos = (PAINEL_CALCULO.CONFIG.PROJETOS_PCM || []).map(p => ({ ...p, status: p.status || (p.prazo ? "Em desenvolvimento" : "") }));
+    /* Projetos do PCM (17/11, gerência): tabela simples, não depende do período. Prazo vencido em vermelho. */
+    const projetos = (CONFIG_PAINEL.projetos || []).map(p => ({ ...p, status: p.status || (p.prazo ? "Em desenvolvimento" : "") }));
     const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
     const prazoTxt = p => {
       if (!p) return "—";
@@ -2140,6 +2220,13 @@ const TELAS = {
         b.querySelector("table").classList.add("tabela--texto");
       }],
     ] };
+    /* Mês fechado (v1.8.0): as pendências são uma foto da planilha de agora, então não aparecem, como o cenário atual. */
+    if (!pd) return { secoes: [{
+      resumo: ["Revisões preventivas", "Tacógrafos", "Thermo King", "Vencidas com agendamento"].map(rot =>
+        ({ rot, extra: null, v: null, fmt: inteiro, centralizar: true, sub: "só no mês corrente" })),
+      blocos: ["Pendências por tipo", "Pendências por operação", "Agendamentos por tipo"].map(tit =>
+        [tit, null, b => b.append(el("p", "bloco__nota", "As pendências são uma foto de agora: aparecem só no mês corrente."))]),
+    }, secaoProjetos] };
     return { secoes: [{
       resumo: [
         ...[["Revisão", "Revisões preventivas"], ["Tacógrafo", "Tacógrafos"], ["Thermo King", "Thermo King"]].map(([k, nome]) => {
@@ -2177,7 +2264,7 @@ const TELAS = {
           }
           b.append(wrap);
         }],
-        ["Pendências por operação", null, b => alternavel(b, "carlos-ops", [
+        ["Pendências por operação", null, b => alternavel(b, "revisoes-ops", [
           { nome: "revisões preventivas", titulo: "Revisões preventivas por operação", rola: true, desenha: porOperacao(pd.ops["Revisão"]) },
           { nome: "tacógrafos", titulo: "Tacógrafos por operação", rola: true, desenha: porOperacao(pd.ops["Tacógrafo"]) },
           { nome: "thermo king", titulo: "Thermo King por operação", rola: true, desenha: porOperacao(pd.ops["Thermo King"]) },
@@ -2212,11 +2299,11 @@ const TELAS = {
 
 /* ───────── Dados do portal: tempo de aceite e vagas (16/11) ─────────
    Acrescenta à tela da área, sem mudar o resto:
-   - o cartão "Tempo de aceite" no resumo (áreas com departamento no portal; ficha: Carlos, Carlão,
-     Ruberval, Dilton, Flávio, Wesley). Média do aceite dos casos do período, % no SLA e variação;
+   - o cartão "Tempo de aceite" no resumo (áreas com departamento no portal; ficha: Revisões, Semirreboques,
+     Oficina, S.O.S, Concessionárias, Acidentes). Média do aceite dos casos do período, % no SLA e variação;
    - uma seção "Vagas em aberto" (todas as áreas), com as vagas do Portal de Disponibilidade. */
 const fmtMin = v => v < 60 ? nf0.format(v) + " min" : Math.floor(v / 60) + "h " + String(Math.round(v % 60)).padStart(2, "0") + "min";
-/* Meta do tempo de aceite (documento oficial, 17/11, Dilton): meta inicial de `de` min (20); QUANDO o time chegar
+/* Meta do tempo de aceite (documento oficial, 17/11, S.O.S): meta inicial de `de` min (20); QUANDO o time chegar
    a ela (`inicio` = essa data), mantém `dias` dias (15) e depois −`passo` min (5) a cada `dias` dias, até `ate` min
    (10). Vale a meta do último dia do período. Sem `inicio` (ainda não chegou): a meta é a inicial. */
 function metaDoAceite(areaId, pid) {
@@ -2233,7 +2320,7 @@ function metaDoAceite(areaId, pid) {
   const min = Math.max(m.ate, m.de - m.passo * Math.floor((fim - ini) / (m.dias * 864e5)));
   return { min, texto: "meta " + min + " min" };
 }
-const PEDE_PARADOS = new Set(["ruberval", "carlao", "mirella", "wesley", "flavio"]);
+const PEDE_PARADOS = new Set(["oficina", "semirreboques", "perifericos", "acidentes", "concessionarias"]);
 function comPortal(areaId, pid, tela) {
   if (!PORTAL) return tela;
   const ac = PORTAL.aceite && PORTAL.aceite[areaId];
@@ -2261,9 +2348,9 @@ function comPortal(areaId, pid, tela) {
   }
   const semPersonalizado = b => b.append(el("p", "bloco__nota", "Disponível só no mês: escolha um mês no filtro de período."));
   const dias = n => n == null ? "" : inteiro(n) + (n === 1 ? " dia" : " dias");
-  /* Disponibilidade da frota AGORA (17/11, José Marcos): o mesmo número do Painel de Disponibilidade,
+  /* Disponibilidade da frota AGORA (17/11, Frota): o mesmo número do Painel de Disponibilidade,
      com a operação × a manutenção × aguardando validação, e as entregas que esperam a Operação. */
-  /* Desde 17/11 (ficha do José Marcos): DISPONIBILIDADE MÉDIA DAS NOITES do período, geral e por operação
+  /* Desde 17/11 (ficha da Frota): DISPONIBILIDADE MÉDIA DAS NOITES do período, geral e por operação
      (a cada dia às 23:59, (total − parados) ÷ total).
      Portal sem `porPeriodo` (versão anterior): segue a fotografia de agora, abaixo. */
   if (di && di.porPeriodo) {
@@ -2282,7 +2369,7 @@ function comPortal(areaId, pid, tela) {
         { rot: "Frota", v: tp.total, fmt: inteiro, sub: "veículos na conta do Painel de Disponibilidade", cor: "var(--o3)" },
       ],
       blocos: [
-        /* 18/11 (Tiago): a média das noites saiu — o documento pede só a % do tempo. */
+        /* 18/11 (gerência): a média das noites saiu — o documento pede só a % do tempo. */
         ["Por operação", "% do tempo", b => tabela(b, ["Operação", "Veículos", "% do tempo"],
           [{ total: true, celulas: ["Frota inteira", inteiro(tp.total), { t: pctTxt(tp.disp), tom: tom(tp.disp) }] },
            ...tp.operacoes.map(x => ({ total: false, celulas: [x.op, inteiro(x.total), { t: pctTxt(x.disp), tom: tom(x.disp) }] }))])],
@@ -2345,9 +2432,9 @@ function comPortal(areaId, pid, tela) {
       ],
     });
   }
-  /* Parados esperando ação nossa (17/11): no fechamento do período, por motivo (definido com o Tiago). */
-  /* 19/11 (Tiago: "só o que o documento pede"): Parados só para quem o documento pede — Ruberval, José Carlos,
-     Mirella, Wesley e Flávio. Carlos e Dilton não. */
+  /* Parados esperando ação nossa (17/11): no fechamento do período, por motivo (definido com a gerência). */
+  /* 19/11 (gerência: "só o que o documento pede"): Parados só para quem o documento pede — Oficina, Semirreboques,
+     Periféricos, Acidentes e Concessionárias. Revisões e S.O.S não. */
   if (pa && PEDE_PARADOS.has(areaId)) {
     const p = pa[pid];
     const motivos = PORTAL.motivos || [];
@@ -2371,10 +2458,10 @@ function comPortal(areaId, pid, tela) {
     });
   }
   /* Sinistros abertos (17/11, fonte = portal): casos do departamento Sinistros abertos no fechamento.
-     Documento oficial (17/11, Wesley item 5): % por operação e por tempo. Portal anterior: sem `porOperacao`. */
+     Documento oficial (17/11, Acidentes item 5): % por operação e por tempo. Portal anterior: sem `porOperacao`. */
   if (si) {
     const s = si[pid];
-    /* 18/11 (pedido do Tiago): tabela por operação — abertos, % e tempo parado (médio e o mais antigo, em dias). */
+    /* 18/11 (pedido da gerência): tabela por operação — abertos, % e tempo parado (médio e o mais antigo, em dias). */
     const porOp = s && s.porOperacao ? [["Sinistros abertos por operação", "% e tempo parado", b => {
       if (!s.total) { b.append(el("p", "bloco__nota", "Nenhum sinistro aberto.")); return; }
       const comTempo = s.porOperacao.some(x => x.mediaDias != null);
@@ -2405,7 +2492,7 @@ function comPortal(areaId, pid, tela) {
     });
   }
   if (vg) {
-    /* O andamento é texto escrito pelo líder (decisão do Tiago, 16/11): o painel mostra como veio. */
+    /* O andamento é texto escrito pelo líder (decisão da gerência, 16/11): o painel mostra como veio. */
     const lista = vg.lista || [], limite = vg.diasParada || 7;
     const nParadas = lista.filter(v => (v.semAtualizar || 0) >= limite).length;
     const nAntigas = lista.filter(v => (v.dias || 0) > 30).length;
@@ -2450,30 +2537,31 @@ function comPortal(areaId, pid, tela) {
 }
 
 /* ───────── Montagem ───────── */
-/* Período ao abrir: o Mês (acumulado) (17/11, pedido do Tiago; antes era a última semana fechada). */
+/* Período ao abrir: o Mês (acumulado) (17/11, pedido da gerência; antes era a última semana fechada). */
 const estado = { area: AREAS[0].id, periodo: D.periodos.some(p => p.id === "mes") ? "mes" : D.periodos[D.periodos.length - 1].id };
 /* Só vale a área que existe neste mês (07/12): sem o arquivo da área no mês, o painel abria em branco com a área salva ou do link. */
+const areaDeHoje = id => Object.hasOwn(CONFIG_PAINEL.apelidos, id) ? CONFIG_PAINEL.apelidos[id] : id;   /* link antigo */
 const areaExiste = id => TELAS[id] && AREAS.some(a => a.id === id);
-try { const s = JSON.parse(localStorage.getItem("ind-estado") || "null"); if (s && areaExiste(s.area)) estado.area = s.area; } catch (e) {}
-{ const [ha, hp] = location.hash.slice(1).split("/"); if (areaExiste(ha)) estado.area = ha; if (hp === "mes") estado.periodo = hp; }   /* só Mês e Personalizável (02/12): links antigos de semana caem no Mês */
+try { const s = JSON.parse(localStorage.getItem("ind-estado") || "null"); if (s && areaExiste(areaDeHoje(s.area))) estado.area = areaDeHoje(s.area); } catch (e) {}
+{ const [h0, hp] = location.hash.slice(1).split("/"), ha = areaDeHoje(h0); if (areaExiste(ha)) estado.area = ha; if (hp === "mes") estado.periodo = hp; }   /* só Mês e Personalizável (02/12): links antigos de semana caem no Mês */
 
 const pagina = document.getElementById("pagina");
 /* Período personalizado: por enquanto só as telas que têm os registros por dia */
-const COM_PERSONALIZADO = new Set(["tiago"]);
-/* Períodos que cada tela pode filtrar (18/11, pedido do Tiago: "só períodos com dado"). Mirella: a planilha de
+const COM_PERSONALIZADO = new Set(["custos"]);
+/* Períodos que cada tela pode filtrar (18/11, pedido da gerência: "só períodos com dado"). Periféricos: a planilha de
    custo e a relação de câmeras são mensais, então só o Mês. Personalizado: só quem tem os registros por dia. */
-const SO_MES = new Set(["mirella"]);
+const SO_MES = new Set(["perifericos"]);
 function periodosDaArea(id) {
   /* 02/12: o filtro tem só o Mês e o Personalizável; as semanas saíram. Onde não há registro
      por dia, o Personalizável fica clicável e a tela avisa (em vez de aparecer desligado). */
   return new Set(COM_ANO.has(id) ? ["mes", "custom", "ano"] : ["mes", "custom"]);
 }
-/* Ano 2026: visão mês a mês, só para quem tem série mensal (Tiago). ANO guarda o custo de cada mês, montado ao escolher o filtro. */
-const COM_ANO = new Set(["tiago"]);
+/* Ano 2026: visão mês a mês, só para quem tem série mensal (Custos). ANO guarda o custo de cada mês, montado ao escolher o filtro. */
+const COM_ANO = new Set(["custos"]);
 const CACHE_MES = {};
 let ANO = null;
 async function carregaAno() {
-  const a = D.areas.tiago, ano = D.ini_iso.slice(0, 4), atual = ymDe(D.ini_iso);
+  const a = D.areas.custos, ano = D.ini_iso.slice(0, 4), atual = ymDe(D.ini_iso);
   const meses = Array.from({ length: 12 }, (_, k) => ({ ym: ano + "-" + String(k + 1).padStart(2, "0"), c: 0, nc: 0, p: 0, np: 0, tem: false, r: null }));
   for (const x of a.custo_mes || []) {
     const m = meses.find(z => z.ym === x.mes);
@@ -2487,7 +2575,7 @@ async function carregaAno() {
         CACHE_MES[mm.ym] = await buscaJSON("dados-" + mm.ym + ".json");
         if (!CACHE_MES[mm.ym]) try { CACHE_MES[mm.ym] = await lerPCM("dados-mes-" + mm.ym); } catch {}
       }
-      t = CACHE_MES[mm.ym] && CACHE_MES[mm.ym].areas ? CACHE_MES[mm.ym].areas.tiago : null;
+      t = CACHE_MES[mm.ym] && CACHE_MES[mm.ym].areas ? CACHE_MES[mm.ym].areas.custos : null;
     }
     const r = t && t.mes;
     if (r && r.Corretiva) Object.assign(m, { c: r.Corretiva.valor, nc: r.Corretiva.n, p: r.Preventiva.valor, np: r.Preventiva.n, tem: true, r });
@@ -2524,7 +2612,7 @@ function diasDoPeriodo(pid) {
   return [p.d1, p.d2];
 }
 /* Soma no navegador as O.S e o Caixinha do intervalo de dias (mesmas regras do gerador) */
-function tiagoIntervalo(a, d1, d2) {
+function custosIntervalo(a, d1, d2) {
   const R = a.reg, r = { Corretiva: { valor: 0, n: 0 }, Preventiva: { valor: 0, n: 0 }, total: 0 };
   let nf = 0; const set = {};
   for (const [d, c, s, v, f] of R.os) {
@@ -2549,6 +2637,12 @@ function tiagoIntervalo(a, d1, d2) {
   return r;
 }
 
+/* Aviso no topo da tela nos períodos em que os dados não servem para comparar (v1.8.0). Os textos ficam no `config`
+   protegido (`avisos`): { de, ate, areas, texto } para os meses e { ano, areas, texto } para o filtro Ano. */
+function avisoDoPeriodo(id, pid) {
+  const ym = ymDe(D.ini_iso);
+  return ((CONFIG_PAINEL.avisos || []).find(a => a.areas.includes(id) && (pid === "ano" ? a.ano === ym.slice(0, 4) : ym >= a.de && ym <= a.ate)) || {}).texto || null;
+}
 let observador = null;
 /* Reforço do observador: ao rolar, inicia toda seção que já apareceu na tela */
 function verificaSecoes() {
@@ -2568,6 +2662,8 @@ function render(anima = true) {
   icone.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>';
   const h1 = el("h1"); h1.append(icone, area.gestor);
   cab.append(h1);
+  const aviso = avisoDoPeriodo(area.id, pid);
+  if (aviso) { const p = el("p", "cab__aviso", aviso); p.setAttribute("role", "note"); cab.append(p); }
 
   /* Cada seção ocupa a altura da tela; da segunda em diante, anima quando entra na tela ao rolar */
   const secoes = tela.secoes || [{ resumo: tela.resumo, blocos: tela.blocos, linhas: tela.linhas, cols: tela.cols }];
@@ -2612,8 +2708,8 @@ function render(anima = true) {
   if (typeof atualizaRodape === "function") atualizaRodape();   /* a data muda conforme a área (v1.6.0) */
   try { localStorage.setItem("ind-estado", JSON.stringify({ area: estado.area })); } catch (e) {}
 }function troca(mud) {
-  /* Trocou para o Tiago sem pedir período: abre no Mês (mais recente) */
-  if (mud.area === "tiago" && !mud.periodo && estado.area !== "tiago") mud.periodo = "mes";
+  /* Trocou para Custos sem pedir período: abre no Mês (mais recente) */
+  if (mud.area === "custos" && !mud.periodo && estado.area !== "custos") mud.periodo = "mes";
   Object.assign(estado, mud);
   if (!periodosDaArea(estado.area).has(estado.periodo)) estado.periodo = "mes";   /* tela sem dado deste período */
   /* trocou de área no Personalizado: se a nova área não tem registro por dia, ou ainda não há datas escolhidas, volta ao mês */
@@ -2767,11 +2863,12 @@ function tecla(k) {
   else if (k === "ArrowLeft") troca({ area: AREAS[(i - 1 + AREAS.length) % AREAS.length].id });
   else if (k === "f" || k === "F") telaCheia();
 }
-document.addEventListener("keydown", e => {
+/* onkeydown, e não addEventListener: a tela é refeita depois de Recalcular, e as setas pulavam duas áreas (v1.8.0) */
+document.onkeydown = e => {
   if (EMBUTIDO && e.key === "Escape") { window.parent.postMessage({ painel: "sair" }, "*"); return; }
   if (e.target.closest && e.target.closest("input, textarea")) return;
   tecla(e.key);
-});
+};
 /* Rodapé com a fonte dos dados */
 const rodapeFonte = document.getElementById("rodape-fonte");
 function atualizaRodape() {
@@ -2780,45 +2877,15 @@ function atualizaRodape() {
 }
 atualizaRodape();
 
-/* Tiago abre no Mês (mais recente); ?mes= ou #area/mes pedem um mês específico */
-if (estado.area === "tiago" && !location.hash.slice(1).split("/")[1] && !new URLSearchParams(location.search).get("mes")) estado.periodo = "mes";
+/* Custos abre no Mês (mais recente); ?mes= ou #area/mes pedem um mês específico */
+if (estado.area === "custos" && !location.hash.slice(1).split("/")[1] && !new URLSearchParams(location.search).get("mes")) estado.periodo = "mes";
 avisaPronto();
 await ENTRADA;
 render();
 } /* fim de renderizarDashboard */
 
 /* ───────── Ferramentas do desenvolvedor ───────── */
-const DEV_SENHA = "pcm2026";
-let devAuth = true;
-
-document.getElementById("dev-btn").addEventListener("click", () => {
-  if (devAuth) return abrirGerenciador();
-  mostrarLogin();
-});
-
-function mostrarLogin() {
-  const ov = document.getElementById("dev-overlay");
-  ov.hidden = false;
-  ov.innerHTML = '<div class="dev-modal">'
-    + '<h2>Ferramentas do desenvolvedor</h2>'
-    + '<p>Acesso restrito. Digite a senha para continuar.</p>'
-    + '<input id="dev-senha" type="password" placeholder="Senha" autocomplete="off">'
-    + '<p class="erro" id="dev-erro"></p>'
-    + '<div class="acoes"><button id="dev-cancelar">Cancelar</button><button class="ok" id="dev-entrar">Entrar</button></div>'
-    + '</div>';
-  const inp = document.getElementById("dev-senha");
-  inp.focus();
-  document.getElementById("dev-cancelar").onclick = fecharDev;
-  document.getElementById("dev-entrar").onclick = tentarLogin;
-  inp.addEventListener("keydown", e => { if (e.key === "Enter") tentarLogin(); if (e.key === "Escape") fecharDev(); });
-  ov.addEventListener("click", e => { if (e.target === ov) fecharDev(); });
-}
-
-function tentarLogin() {
-  const v = document.getElementById("dev-senha").value;
-  if (v === DEV_SENHA) { devAuth = true; abrirGerenciador(); }
-  else { document.getElementById("dev-erro").textContent = "Senha incorreta."; document.getElementById("dev-senha").value = ""; document.getElementById("dev-senha").focus(); }
-}
+document.getElementById("dev-btn").addEventListener("click", () => abrirGerenciador());
 
 function fecharDev() { document.getElementById("dev-overlay").hidden = true; }
 
@@ -2853,7 +2920,7 @@ async function abrirGerenciador() {
     { nome: "Sinistros", ids: ["abastecimentos"] },
     { nome: "Periféricos", ids: ["perifericos", "cameras"] },
     { nome: "Oficina Interna", ids: ["oficina"] },
-    { nome: "Telemetria", ids: ["carlos"] },
+    { nome: "Telemetria", ids: ["revisoes"] },
     { nome: "S.O.S", ids: [] },
     { nome: "Outros", ids: [] },
   ];
@@ -2929,7 +2996,7 @@ async function abrirGerenciador() {
     tabelaHtml = (pastaMes ? topo(pastaAberta, pastaAberta + ' / ' + rotuloMes(subpastaAberta)) : topo("Pastas", pastaAberta))
       + (lista.length
         ? '<table class="dev-arq-tabela"><thead><tr><th>Arquivo</th><th>Tamanho</th><th>Enviado</th><th></th></tr></thead><tbody>'
-          + lista.map(b => '<tr><td>' + b.nome + '</td><td>' + tam(b.tamanho) + '</td><td>' + dtFmt(b.data) + '</td>'
+          + lista.map(b => '<tr><td>' + esc(b.nome) + '</td><td>' + tam(b.tamanho) + '</td><td>' + dtFmt(b.data) + '</td>'
             + '<td><button class="apagar" data-idx="' + b.idx + '">Apagar</button></td></tr>').join("") + '</tbody></table>'
         : (() => {
             const g = GRUPOS.find(x => x.nome === grupoBase(pastaAberta));
@@ -2956,6 +3023,7 @@ async function abrirGerenciador() {
     + '</div>'
     + '<div class="dev-painel__acoes">'
     + '<button id="dev-limpar" style="background:var(--perigo,#c0392b);color:#fff;border:none;padding:6px 14px;border-radius:var(--r);cursor:pointer;font-size:.85rem">Limpar tudo</button>'
+    + '<button id="dev-projetos"' + (CONFIG_PAINEL ? '' : ' disabled') + '>Projetos</button>'
     + '<button id="dev-exportar"' + (D ? '' : ' disabled') + ' title="Baixa dados.json para publicar no GitHub Pages">Exportar dados.json</button>'
     + '<button id="dev-recalcular"' + (bases.length ? '' : ' disabled') + '>Recalcular</button>'
     + '<label class="ok">Enviar arquivos<input id="dev-upload" type="file" multiple accept=".xls,.xlsx,.xlsm" hidden></label>'
@@ -2967,11 +3035,67 @@ async function abrirGerenciador() {
   document.getElementById("dev-recalcular").addEventListener("click", recalcularPainel);
   document.getElementById("dev-limpar").addEventListener("click", limparTudo);
   document.getElementById("dev-exportar").addEventListener("click", exportarDados);
+  document.getElementById("dev-projetos").addEventListener("click", editarProjetos);
+  if (PROJETOS_PENDENTES) document.getElementById("dev-status").textContent = AVISO_PROJETOS;
   ov.querySelectorAll(".dev-pasta[data-pasta]").forEach(btn => btn.addEventListener("click", () => { pastaAberta = btn.dataset.pasta; subpastaAberta = null; abrirGerenciador(); }));
   ov.querySelectorAll(".dev-pasta[data-subpasta]").forEach(btn => btn.addEventListener("click", () => { subpastaAberta = btn.dataset.subpasta; abrirGerenciador(); }));
   const voltar = document.getElementById("dev-pasta-voltar");
   if (voltar) voltar.addEventListener("click", () => { if (subpastaAberta) subpastaAberta = null; else pastaAberta = pastaAberta.includes(" / ") ? pastaAberta.split(" / ").slice(0, -1).join(" / ") : null; abrirGerenciador(); });
   ov.querySelectorAll(".apagar").forEach(btn => btn.addEventListener("click", () => apagarArquivo(Number(btn.dataset.idx))));
+}
+
+/* Projetos do PCM: status, prazo e texto, sem mexer no código. Valem para todos depois de exportar e publicar o dados.json. */
+const AVISO_PROJETOS = "Projetos alterados neste navegador. Para todos verem, exporte e publique o dados.json.";
+const STATUS_PROJETO = ["Em análise", "Em desenvolvimento", "Em testes finais", "Entregue"];
+function editarProjetos() {
+  const ov = document.createElement("div");
+  ov.className = "dev-overlay"; ov.id = "projetos-overlay";
+  ov.innerHTML = '<form class="dev-painel proj-painel" role="dialog" aria-modal="true" aria-labelledby="proj-titulo" novalidate>'
+    + '<div class="dev-painel__cab"><div><h2 id="proj-titulo">Projetos do PCM</h2><small>Aparecem no fim da tela de Revisões</small></div></div>'
+    + '<div class="dev-painel__corpo" id="proj-lista"></div>'
+    + '<div class="dev-painel__acoes"><span class="dev-status" id="proj-status" role="alert" style="margin-right:auto"></span>'
+    + '<button type="button" id="proj-novo">Adicionar projeto</button><button type="button" id="proj-cancelar">Cancelar</button><button class="ok" type="submit">Salvar</button></div></form>';
+  const lista = ov.querySelector("#proj-lista");
+  const linha = p => {
+    const st = p.status || (p.prazo ? "Em desenvolvimento" : "Em análise"), d = document.createElement("div");
+    d.className = "proj";
+    d.innerHTML = '<textarea data-c="projeto" aria-label="Projeto" placeholder="Projeto">' + esc(p.projeto) + '</textarea>'
+      + '<textarea data-c="finalidade" aria-label="Finalidade" placeholder="Finalidade">' + esc(p.finalidade) + '</textarea>'
+      + '<select data-c="status" aria-label="Status">' + [...new Set([...STATUS_PROJETO, st])].map(s => '<option' + (s === st ? ' selected' : '') + '>' + esc(s) + '</option>').join("") + '</select>'
+      + '<input data-c="prazo" type="date" aria-label="Prazo" value="' + esc(p.prazo) + '"><button type="button">Excluir</button>';
+    d.querySelector("button").onclick = () => d.remove();
+    lista.append(d);
+    return d;
+  };
+  const leLista = () => [...lista.children].map(d => {
+    const v = c => d.querySelector('[data-c="' + c + '"]').value.trim().replace(/\s+/g, " ");
+    return { projeto: v("projeto"), finalidade: v("finalidade"), status: v("status"), prazo: v("prazo") || null };
+  });
+  (CONFIG_PAINEL.projetos || []).forEach(linha);
+  const antes = JSON.stringify(leLista());
+  const sai = () => { if (JSON.stringify(leLista()) === antes || confirm("Sair sem salvar as alterações dos projetos?")) ov.remove(); };
+  ov.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Escape") sai(); });
+  ov.querySelector("#proj-cancelar").onclick = sai;
+  ov.querySelector("#proj-novo").onclick = () => { const d = linha({}); d.scrollIntoView({ block: "end" }); d.querySelector("textarea").focus(); };
+  ov.querySelector("form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const status = ov.querySelector("#proj-status"), projetos = leLista();
+    lista.querySelectorAll('[data-c="projeto"]').forEach(c => c.classList.toggle("falta", !c.value.trim()));
+    /* campo de data pela metade vem vazio: sem isto, o prazo se perderia calado */
+    const ruim = [...lista.querySelectorAll('[data-c="prazo"]')].filter(c => { c.classList.toggle("falta", c.validity.badInput); return c.validity.badInput; });
+    if (projetos.some(p => !p.projeto)) { status.textContent = "Preencha o nome do projeto."; return; }
+    if (ruim.length) { status.textContent = "Complete ou apague o prazo marcado."; return; }
+    CONFIG_PAINEL.projetos = projetos;
+    PROJETOS_PENDENTES = JSON.stringify(projetos) !== PROJETOS_PUBLICADOS;
+    if (PROJETOS_PENDENTES) await gravarPCM(PROJETOS_EDITADOS, { base: PROJETOS_PUBLICADOS, projetos });
+    else await apagarPCM(PROJETOS_EDITADOS);
+    ov.remove();
+    document.querySelector(".app").innerHTML = APP_HTML_ORIGINAL;
+    renderizarDashboard();
+    await abrirGerenciador();
+  });
+  document.body.append(ov);
+  (ov.querySelector("textarea") || ov.querySelector("#proj-novo")).focus();
 }
 
 async function enviarArquivos(ev) {
@@ -3009,16 +3133,19 @@ async function apagarArquivo(idx) {
 }
 
 async function limparTudo() {
-  if (!confirm("Apagar todos os arquivos e dados calculados?")) return;
+  if (!confirm("Apagar todos os arquivos e dados calculados" + (PROJETOS_PENDENTES ? " e as alterações de projetos que ainda não foram exportadas" : "") + "?")) return;
   try {
     const bases = await listarBases();
     for (const b of bases) await apagarPCM(b.id);
     await apagarPCM("bases-lista");
+    await apagarPCM(PROJETOS_EDITADOS);
     await apagarPCM("dados-calculados");
     const mesesLista = await lerPCM("dados-meses-lista");
     if (mesesLista) for (const ym of mesesLista) await apagarPCM("dados-mes-" + ym);
     await apagarPCM("dados-meses-lista");
   } catch {}
+  if (CONFIG_PAINEL) CONFIG_PAINEL.projetos = JSON.parse(PROJETOS_PUBLICADOS);
+  PROJETOS_PENDENTES = false;
   D = null; PORTAL = null;
   fecharDev();
   document.querySelector(".app").innerHTML = APP_HTML_ORIGINAL;
@@ -3072,7 +3199,7 @@ async function exportarDados() {
   const status = t => { const x = document.getElementById("dev-status"); if (x) x.textContent = t; };
   try {
     const todos = !SAL_PUBLICADO || senha !== SENHA;   /* primeira vez ou senha nova: os meses fechados vão junto */
-    const saida = new Map([["dados.json", D]]);
+    const saida = new Map([["dados.json", { ...D, config: CONFIG_PAINEL }]]);
     /* virada do mês: o mês que estava no ar vira arquivo fechado, para não sumir do filtro */
     if (PUBLICADO && ymDe(PUBLICADO.ini_iso) < mesAtual) saida.set("dados-" + ymDe(PUBLICADO.ini_iso) + ".json", PUBLICADO);
     if (todos) {
@@ -3102,9 +3229,21 @@ async function exportarDados() {
 
 /* O bloco de reabertura mais novo entre o publicado e o calculado aqui: guarda as O.S abertas dos meses passados */
 async function reaberturaAnterior() {
-  const locais = [PUBLICADO, await lerPCM("dados-calculados")].filter(d => d && d.areas && d.areas.tiago && d.areas.tiago.reabertura);
+  const locais = [PUBLICADO, await lerPCM("dados-calculados")].filter(d => d && d.areas && d.areas.custos && d.areas.custos.reabertura);
   locais.sort((a, b) => b.fim_iso.localeCompare(a.fim_iso) || 0);
-  return locais.length ? locais[0].areas.tiago.reabertura : null;
+  return locais.length ? locais[0].areas.custos.reabertura : null;
+}
+
+/* O leitor de planilhas é grande e só o Recalcular usa: carrega na hora, e quem só consulta o painel não o baixa. */
+function carregarLeitor() {
+  if (window.XLSXLib) return Promise.resolve(window.XLSXLib);
+  return new Promise((ok, falha) => {
+    const s = document.createElement("script");
+    s.src = "xlsx-bundle.js?v=0.20.3";
+    s.onload = () => ok(window.XLSXLib);
+    s.onerror = () => falha(new Error("xlsx-bundle.js não carregado. Atualize a página e tente de novo."));
+    document.head.append(s);
+  });
 }
 
 async function recalcularPainel() {
@@ -3115,17 +3254,17 @@ async function recalcularPainel() {
   try {
     const bases = await listarBases();
     if (!bases.length) { if (status) status.textContent = "Nenhum arquivo para calcular."; if (btn) btn.disabled = false; return; }
+    if (!CONFIG_PAINEL) throw new Error("Abra o painel com os dados publicados antes de recalcular: os nomes e os projetos vêm deles.");
     if (typeof PAINEL_CALCULO === "undefined") { if (status) status.textContent = "painel-calculo.js não carregado. Coloque-o ao lado do index.html."; if (btn) btn.disabled = false; return; }
-    const entrada = { o706: [], oficina: null, b141: null, caixinha: [], carlos: null, abastecimentos: [], perifericos: null, cameras: [], camerasHist: [], historico: null, movimentacoes: null, osPowerBI: null, reabertura: null };
+    const entrada = { o706: [], oficina: null, b141: null, caixinha: [], revisoes: null, abastecimentos: [], perifericos: null, cameras: [], camerasHist: [], historico: null, movimentacoes: null, osPowerBI: null, reabertura: null };
     entrada.reaberturaAnterior = await reaberturaAnterior();
+    const X = await carregarLeitor();
     for (const b of bases) {
       if (status) status.textContent = "Lendo " + b.nome + "…";
       const buf = await lerPCM(b.id);
       if (!buf) continue;
       const baseInfo = PAINEL_CALCULO.baseDoArquivo(b.nome);
       if (!baseInfo) { if (status) status.textContent = "Não reconheço " + b.nome + " — ignorando."; continue; }
-      const X = window.XLSXLib;
-      if (!X) { if (status) status.textContent = "xlsx-bundle.js não carregado."; if (btn) btn.disabled = false; return; }
       const livro = X.read(new Uint8Array(buf), { type: "array", cellDates: false, dense: true });
       const abas = {};
       for (const n of livro.SheetNames) abas[n] = X.utils.sheet_to_json(livro.Sheets[n], { header: 1, raw: true, defval: null, blankrows: false });
@@ -3143,7 +3282,7 @@ async function recalcularPainel() {
     await new Promise(r => setTimeout(r, 50));
     const mesesDisp = PAINEL_CALCULO.mesesDisponiveis(entrada);
     if (!mesesDisp.length) {
-      // Sem 706: dá para trocar só o cenário atual (Flávio e Wesley) do mês corrente pelo histórico do Portal.
+      // Sem 706: dá para trocar só o cenário atual (Concessionárias e Acidentes) do mês corrente pelo histórico do Portal.
       if (!entrada.historico) throw new Error("Envie as planilhas 706 para calcular o painel.");
       if (!D || (MESES.length && ymDe(D.ini_iso) !== MESES[0].ym)) throw new Error("Sem 706: abra o mês corrente para atualizar só o cenário atual do Portal.");
       if (status) status.textContent = "Sem 706: atualizando só o cenário atual com o Portal…";
@@ -3154,11 +3293,11 @@ async function recalcularPainel() {
       renderizarDashboard();
       return;
     }
-    /* v1.5.0 (Amanda): o 141 guardado antes desta versão não tem a data de lançamento das notas, e a tela da Amanda sumiria sem aviso. */
+    /* v1.5.0 (Notas fiscais): o 141 guardado antes desta versão não tem a data de lançamento das notas, e a tela de Notas fiscais sumiria sem aviso. */
     if (entrada.b141) {
       const h141 = entrada.b141.linhas.findIndex(l => (l || []).some(c => String(c ?? "").trim() === "VR. NOTA"));
       if (h141 >= 0 && !(entrada.b141.linhas[h141] || []).some(c => String(c ?? "").trim() === "DAT. REFER"))
-        throw new Error("O 141 guardado é de uma versão anterior do painel (sem a data de lançamento das notas). Remova-o no gerenciador de arquivos e envie o 141 de novo; sem isso a tela da Amanda não aparece.");
+        throw new Error("O 141 guardado é de uma versão anterior do painel (sem a data de lançamento das notas). Remova-o no gerenciador de arquivos e envie o 141 de novo; sem isso a tela de Notas fiscais não aparece.");
     }
     const mesAtual = mesesDisp[mesesDisp.length - 1];
     const resultados = {};
@@ -3174,15 +3313,15 @@ async function recalcularPainel() {
     const resultado = resultados[mesAtual];
     // Preencher custo_mes com dados de meses anteriores salvos (IndexedDB)
     // para não perder o histórico quando o 706 antigo não está mais no gerenciador.
-    if (resultado.areas && resultado.areas.tiago && resultado.areas.tiago.custo_mes) {
-      const cm = resultado.areas.tiago.custo_mes;
+    if (resultado.areas && resultado.areas.custos && resultado.areas.custos.custo_mes) {
+      const cm = resultado.areas.custos.custo_mes;
       for (let i = 0; i < cm.length - 1; i++) {
         if (cm[i].c === 0 && cm[i].nc === 0 && cm[i].p === 0 && cm[i].np === 0) {
           const ym = cm[i].mes;
           let salvo = resultados[ym] || null;
           if (!salvo) try { salvo = await lerPCM("dados-mes-" + ym); } catch {}
-          if (salvo && salvo.areas && salvo.areas.tiago && salvo.areas.tiago.mes) {
-            const t = salvo.areas.tiago.mes;
+          if (salvo && salvo.areas && salvo.areas.custos && salvo.areas.custos.mes) {
+            const t = salvo.areas.custos.mes;
             if (t.Corretiva) { cm[i].c = t.Corretiva.valor || 0; cm[i].nc = t.Corretiva.n || 0; }
             if (t.Preventiva) { cm[i].p = t.Preventiva.valor || 0; cm[i].np = t.Preventiva.n || 0; }
           }

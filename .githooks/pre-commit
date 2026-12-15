@@ -1,0 +1,29 @@
+#!/bin/sh
+# Trava de publicação do painel (v1.8.0). O repositório é público: o que entra aqui qualquer pessoa consegue baixar, e
+# continua no histórico mesmo depois de apagado. Confere tudo o que o commit leva:
+#   1. só entram os arquivos da lista abaixo (planilha, PDF, .env e qualquer outro ficam de fora);
+#   2. os dados do painel só entram criptografados, no formato que o Exportar gera.
+# Arquivo novo que deva ser público: acrescentar o nome à lista.
+# Ligar neste computador, uma vez: git config core.hooksPath .githooks
+# O GitHub roda o mesmo arquivo a cada envio (.github/workflows/conferir-publicacao.yml).
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+arquivos=$(git -c core.quotePath=false ls-files) && [ -n "$arquivos" ] || { echo "Trava: não consegui listar os arquivos."; exit 1; }
+cifrado='\{"cifrado":1,"voltas":[0-9]+,"sal":"[A-Za-z0-9+/=]+","iv":"[A-Za-z0-9+/=]+","dados":"[A-Za-z0-9+/=]+"\}'
+
+barrados=$(printf '%s\n' "$arquivos" | while IFS= read -r f; do
+  case "$f" in
+    dados.json | dados-[0-9][0-9][0-9][0-9]-[0-9][0-9].json)
+      git show ":$f" | tr -d '\r\n' | grep -Eqx "$cifrado" || echo "  $f: dados sem senha. Exporte de novo pelo painel, com a senha." ;;
+    .gitattributes | .gitignore | .nojekyll | .githooks/pre-commit | .github/workflows/conferir-publicacao.yml) ;;
+    CHANGELOG.md | README.md | docs/PLANO-ETAPA-2.md) ;;
+    index.html | painel-calculo.js | xlsx-bundle.js | logo-maroni-escuro-marca.png) ;;
+    *) echo "  $f: não está na lista de arquivos que podem ser públicos." ;;
+  esac
+done)
+
+[ -z "$barrados" ] && exit 0
+echo "BLOQUEADO: este repositório é público."
+echo "$barrados"
+echo "Para tirar um arquivo do commit: git restore --staged NOME-DO-ARQUIVO"
+exit 1

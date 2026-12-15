@@ -2,7 +2,7 @@
  * painel-calculo.js — o cálculo do Painel de Indicadores dos líderes (Reunião Estratégica).
  *
  * Até 18/11 era o gerar_painel.py (Python, na máquina de quem atualizava), e o ADMIN enviava o HTML pronto.
- * Desde então (decisão do Tiago) as bases ficam na pasta "Controle de Disponibilidade/Painel PCM/Arquivos Painel"
+ * Desde então (decisão da gerência) as bases ficam na pasta "Controle de Disponibilidade/Painel PCM/Arquivos Painel"
  * do SharePoint e o PORTAL calcula, com as MESMAS regras, linha por linha do Python (conferido contra ele com as
  * bases de 18/11: tools/paridade-painel.mjs). Trocou o arquivo, a próxima abertura do painel já usa.
  *
@@ -20,57 +20,19 @@
   "use strict";
 
   // ─── Configuração (o que os gestores informam; era o topo do gerar_painel.py) ───────────────────
-  // Meta do tempo de aceite S.O.S (Dilton, documento oficial de 17/11): 20 min; QUANDO o time chegar a 20 min,
+  // Meta do tempo de aceite S.O.S (S.O.S, documento oficial de 17/11): 20 min; QUANDO o time chegar a 20 min,
   // mantém 15 dias e depois -5 min a cada 15 dias, até 10 min. inicio = "AAAA-MM-DD" em que chegou; null = ainda não.
   const META_ACEITE_SOS = { inicio: null, de: 20, ate: 10, passo: 5, dias: 15 };
-  // Projetos do PCM (tela do Carlos): enviados pelo Tiago. Projeto com prazo e sem status = "Em desenvolvimento".
-  const PROJETOS_PCM = [
-    // ── Entregues (por data de entrega) ──
-    { projeto: "Alçada de aprovação orçamentária para emissão de notas fiscais",
-      finalidade: "Governança e controle na emissão de notas fiscais de peças e serviços, com alçada de aprovação por consultor, coordenadores e líderes.",
-      status: "Entregue", prazo: "2026-10-15" },
-    { projeto: "Parceiros comerciais de manutenção",
-      finalidade: "Cadastro de fornecedores integrado ao portal de disponibilidade, consultando dados públicos do prestador no cadastro e reunindo os fornecedores de manutenção em um único ambiente.",
-      status: "Entregue", prazo: "2026-10-22" },
-    { projeto: "Automação via Teams de veículos que entram no pátio com revisão pendente",
-      finalidade: "Notificação automática a cada 5 minutos via Teams com atualização dos veículos no pátio que possuem revisão pendente.",
-      status: "Entregue", prazo: "2026-11-05" },
-    { projeto: "Módulo de solicitação de manobra",
-      finalidade: "Solicitação de manobras, deslocamentos e todo o suporte geral do veículo.",
-      status: "Entregue", prazo: "2026-12-02" },
-    { projeto: "Material de treinamento de manobra",
-      finalidade: "POP e vídeo de treinamento para utilização do módulo de solicitação de manobra por Operação, Manutenção e equipe de Manobra.",
-      status: "Entregue", prazo: "2026-12-09" },
-    // ── Em desenvolvimento ──
-    { projeto: "Módulo de checklists no posto 2.0",
-      finalidade: "Nova versão do módulo de checklists já em produção. Inclui avisos de viabilidade para abertura de casos de manutenção em checklists inaptos e agendamento de serviço a partir do checklist recebido.",
-      status: "Em desenvolvimento", prazo: "2027-01-08" },
-    { projeto: "Indicadores de final de ano de todos os departamentos",
-      finalidade: "Indicadores consolidados de encerramento do ano para todos os departamentos da manutenção.",
-      status: "Em desenvolvimento", prazo: "2026-12-11" },
-    { projeto: "Indicadores financeiros no dashboard da Daily Manutenção",
-      finalidade: "Indicadores financeiros integrados ao dashboard da reunião diária de manutenção para acompanhamento de custos e orçamento.",
-      status: "Em desenvolvimento", prazo: "2026-12-23" },
-    { projeto: "Vinculação do cavalo e carreta de sinistros no portal de disponibilidade",
-      finalidade: "Inserir a vinculação do cavalo e carreta de sinistros no portal de disponibilidade para rastreabilidade completa do caso.",
-      status: "Em desenvolvimento", prazo: "2027-01-08" },
-    // ── Em análise ──
-    { projeto: "Mapa inteligente de busca por prestador 2.0",
-      finalidade: "Nova versão do mapa de fornecedores existente, com localização do veículo, vínculo do parceiro comercial ao caso de manutenção e previsão de deslocamento até o prestador mais próximo.",
-      status: "Em análise", prazo: null },
-    { projeto: "Módulo de revisões preventivas com agendamento e gerenciamento de contratos",
-      finalidade: "Controle das revisões preventivas de cavalos, carretas, Thermo King e tacógrafo em um único lugar, com gestão de contratos e reports para melhorar o fluxo operacional.",
-      status: "Em análise", prazo: null },
-    { projeto: "Painel de Indicadores de Revisões Preventivas 2.0",
-      finalidade: "Dashboard com os principais indicadores de revisões preventivas para acompanhamento e tomada de decisão, visualizando diretamente no portal de disponibilidade em tempo real.",
-      status: "Em análise", prazo: null },
-  ];
+  // Configuração protegida (v1.8.0): projetos do PCM, aprovadores da Caixinha e marca das placas que não aparecem em
+  // nenhuma 706 não ficam no código, que é público. Vêm do dados.json criptografado, por `configurar`.
+  // Projeto com prazo e sem status = "Em desenvolvimento". Marca: quando a 706 tem a placa, vale a 706.
+  let CFG = null;
+  function configurar(c) { CFG = c; }
+  function cfg() {
+    if (!CFG) throw new Error("Falta a configuração do painel (aprovadores, marcas e projetos), que vem do dados.json publicado.");
+    return CFG;
+  }
   const CAIXINHA_DESDE = "2026-01-01";   // gráfico Caixinha por mês: daqui, no máximo os últimos 12 meses
-  const APROVADORES_CAIXINHA = ["Dilton Dantas", "José Marcos", "Lucas Martins", "Tiago Baldo Ribeiro", "José Witalo",
-    "Alex de França Silva", "Wesley Duarte Assumpcao", "Flávio Marcante", "Carlos Silva Cipriano"];
-  // Marca das placas que não aparecem em nenhuma 706 (o histórico do Portal não traz a marca), informada pelo PCM
-  // em 04/12. Só preenche o que falta: quando a 706 tem a placa, vale a 706.
-  const MARCAS_INFORMADAS = { TLO5C22: "SCANIA", TPS2E59: "MERCEDES BENZ", UPJ0J04: "VOLKSWAGEN" };
   const MARCAS_CAMINHAO = new Set(["SCANIA", "VOLVO", "VOLKSWAGEN", "MERCEDES BENZ", "IVECO", "FIAT", "RENAULT", "DAF", "FORD", "INTERNATIONAL"]);
   const SETOR = {
     sos: "MANUTENÇÃO EXTERNA S.O.S", oficina: "OFICINA INTERNA", carretas: "MANUTENÇÃO CARRETAS",
@@ -91,7 +53,7 @@
   const SITUACAO_AG = { "AGENDADO": "Agendado", "EM SERVIÇO": "Em serviço", "AGENDAR": "A agendar",
     "AGUARDANDO RETORNO OP": "Aguardando operação", "SEM PREVISÃO": "Sem previsão", "CANCELADO": "Cancelado" };
   const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-  const TIPOS_CARLOS = ["Revisão", "Tacógrafo", "Thermo King"];
+  const TIPOS_REVISAO = ["Revisão", "Tacógrafo", "Thermo King"];
 
   // ─── Utilidades (as mesmas do Python) ────────────────────────────────────────────────────────────
   const vazio = (v) => v === null || v === undefined || (typeof v === "number" && Number.isNaN(v));
@@ -204,7 +166,7 @@
 
   // ---------------- Leitura (cada uma = a ler_* do Python) ----------------
   /**
-   * @param oficina  o 706 que o Tiago exporta todo dia SÓ com a Oficina Interna (18/11). Os 706 do Power BI (fluxo
+   * @param oficina  o 706 que a gerência exporta todo dia SÓ com a Oficina Interna (18/11). Os 706 do Power BI (fluxo
    *   n8n) não trazem o mecânico: o "Funcionario" do BI é o responsável pela O.S. Por isso, nas O.S da Oficina
    *   Interna, vale este arquivo (entra por último, por cima do BI). Linha de outro setor nele é ignorada; O.S da
    *   oficina que só o BI tem continua (sem mecânico).
@@ -247,7 +209,7 @@
   function lerCaixinha(arqs) {
     if (!arqs || !arqs.length) return null;
     const listas = porData(arqs).map((a) => objetos(a.linhas, 0));
-    const aprov = new Map(APROVADORES_CAIXINHA.map((a) => [norm(a), a]));
+    const aprov = new Map(cfg().aprovadores.map((a) => [norm(a), a]));
     return semRepetir(listas, (x) => str(x.ID))
       .filter((x) => x.Status === "Pago" && aprov.has(norm(x.Gestor)) && norm(x["Classificação"]) === "despesa de veiculo")
       .map((x) => {
@@ -259,7 +221,9 @@
   }
 
   const MESES_NUM = new Map(MESES.map((m, i) => [norm(m), i + 1]));
-  function lerPerifericos(arq, iniMes) {
+  /* A planilha traz só o nome do mês. O ano sai do mês mais recente do 706 (`iniRecente`), e não do mês que está sendo
+     calculado: senão, ao recalcular janeiro, os meses de fevereiro em diante viravam do ano anterior (v1.8.0). */
+  function lerPerifericos(arq, iniRecente) {
     if (!arq) return null;
     const d = arq.linhas;
     const topo = d.slice(0, 2).flat().map((v) => norm(vazio(v) ? "" : v)).join(" ");
@@ -268,14 +232,14 @@
     for (const r of d) {
       const k = MESES_NUM.get(norm((r || [])[0] ?? ""));
       if (!k) continue;
-      const a = k <= mesN(iniMes) ? ano(iniMes) : ano(iniMes) - 1;
+      const a = k <= mesN(iniRecente) ? ano(iniRecente) : ano(iniRecente) - 1;
       out.push({ mes: `${a}-${p2(k)}`, sos_v: num(r[1]), sos_n: num(r[2]), man_v: num(r[4]), man_n: num(r[5]) });
     }
     return out.sort((a, b) => (a.mes < b.mes ? -1 : 1));
   }
 
   /**
-   * Amanda (notas fiscais, 04/12). O 141 lista os ITENS das notas lançadas; uma nota = fornecedor + nº + série.
+   * Notas fiscais (04/12). O 141 lista os ITENS das notas lançadas; uma nota = fornecedor + nº + série.
    * "Lançada" = DAT. REFER (a data em que entrou no sistema). Produto × serviço pelo que a própria nota traz: CFOP
    * (produto) ou código de serviço (serviço); CT-e (frete) fica à parte. Isso bate com o TIPONF (NFS/NSM/NKS... = serviço).
    * "De manutenção" = tarefa de manutenção, peças, guincho, pneu ou revisão: só nelas a OS é esperada na nota.
@@ -302,7 +266,7 @@
       };
     });
   }
-  function indicadoresAmanda(notas, periodos, iniMes, ultimoDia) {
+  function indicadoresNotas(notas, periodos, iniMes, ultimoDia) {
     const iniAnt = inicioMes(iniMes - DIA);
     const noP = (a, b) => notas.filter((x) => x.lanc !== null && x.lanc >= a && x.lanc < b);
     const resumo = (l) => ({
@@ -344,8 +308,8 @@
   }
 
   /**
-   * Câmeras com problema (Mirella). Desde 18/11 o arquivo tem nome fixo ("CAMERAS COM PROBLEMAS.xlsx") e é a
-   * relação do mês em que foi trocado (decisão do Tiago): o mês vem do nome, se tiver, senão da data do arquivo
+   * Câmeras com problema (Periféricos). Desde 18/11 o arquivo tem nome fixo ("CAMERAS COM PROBLEMAS.xlsx") e é a
+   * relação do mês em que foi trocado (decisão da gerência): o mês vem do nome, se tiver, senão da data do arquivo
    * no SharePoint. Os meses anteriores ficam no histórico guardado pelo portal (`hist`), para a comparação.
    */
   /** "AAAA-MM" do mês escrito no nome do arquivo (OUTUBRO...), sem ano: até o mês de referência é do mesmo ano. */
@@ -373,20 +337,20 @@
     return [...meses.values()].sort((a, b) => (a.mes < b.mes ? -1 : 1));
   }
 
-  // ─── Planilha do Carlos no formato "REVISÕES PENDENTES" (18/11, pedido do Tiago) ────────────────
+  // ─── Planilha de Revisões no formato "REVISÕES PENDENTES" (18/11, pedido da gerência) ────────────────
   // Abas: "REVISÕES E TACÓGRAFOS" (as pendências de revisão e de tacógrafo juntas, separadas por SERVIÇOS A
   // REALIZAR; uma linha de título antes do cabeçalho), "THERMO KING" (idem), "REALIZADOS" (desde fevereiro) e
   // "HISTORICO DE AGENDAMENTOS" (cancelado = linha com MOTIVO CANCELAMENTO). "POSTOS HOMOLOGADOS" não é lida.
   // Vira as mesmas cinco listas do formato antigo (Cavalos, Tacógrafo, Thermo King, Realizados, Cancelados):
-  // os indicadores do Carlos não mudam.
+  // os indicadores de Revisões não mudam.
   const abaPorNome = (abas, nome) => { const k = Object.keys(abas || {}).find((n) => txt(n) === txt(nome)); return k ? abas[k] : null; };
   /** Linhas da aba com o cabeçalho na linha (entre as 6 primeiras) que tem a coluna PLACA. */
-  function tabelaCarlos(linhas) {
+  function tabelaRevisoes(linhas) {
     const h = (linhas || []).slice(0, 6).findIndex((l) => (l || []).map(txt).includes("PLACA"));
     if (h < 0) return { d: [], cab: new Set() };
     return { d: objetos(linhas, h, txt).filter((x) => !vazio(x.PLACA)), cab: new Set(linhas[h].map(txt)) };
   }
-  function prepararCarlos({ d, cab }, tipo) {
+  function prepararRevisoes({ d, cab }, tipo) {
     for (const c of ["OPERAÇÃO", "STATUS ATUAL", "STATUS", "SERVIÇOS A REALIZAR", "LOCAL PARA REVISÃO", "LOCAL"]) {
       if (cab.has(c)) d.forEach((x) => { x[c] = txt(x[c]); });
     }
@@ -398,24 +362,24 @@
     return d;
   }
   function lerRevisoesPendentes(abas) {
-    const pend = prepararCarlos(tabelaCarlos(abaPorNome(abas, "REVISÕES E TACÓGRAFOS")), null);
-    const hist = prepararCarlos(tabelaCarlos(abaPorNome(abas, "HISTORICO DE AGENDAMENTOS")), null);
+    const pend = prepararRevisoes(tabelaRevisoes(abaPorNome(abas, "REVISÕES E TACÓGRAFOS")), null);
+    const hist = prepararRevisoes(tabelaRevisoes(abaPorNome(abas, "HISTORICO DE AGENDAMENTOS")), null);
     return {
       "Cavalos": pend.filter((x) => x.tipo === "Revisão"),
       "Tacógrafo": pend.filter((x) => x.tipo === "Tacógrafo"),
-      "Thermo King": prepararCarlos(tabelaCarlos(abaPorNome(abas, "THERMO KING")), "Thermo King"),
-      "Realizados": prepararCarlos(tabelaCarlos(abaPorNome(abas, "REALIZADOS")), null),
+      "Thermo King": prepararRevisoes(tabelaRevisoes(abaPorNome(abas, "THERMO KING")), "Thermo King"),
+      "Realizados": prepararRevisoes(tabelaRevisoes(abaPorNome(abas, "REALIZADOS")), null),
       "Cancelados": hist.filter((x) => { const m = txt(x["MOTIVO CANCELAMENTO"]); return m !== "" && m !== "-"; }),
     };
   }
 
-  function lerCarlos(arq) {
+  function lerRevisoes(arq) {
     if (!arq) return null;
     if (abaPorNome(arq.abas, "REVISÕES E TACÓGRAFOS")) return lerRevisoesPendentes(arq.abas);
     const abas = {};
     for (const [aba, tipo] of [["Cavalos", "Revisão"], ["Tacógrafo", "Tacógrafo"], ["Thermo King", "Thermo King"], ["Realizados", null], ["Cancelados", null]]) {
       const linhas = arq.abas[aba];
-      if (!linhas) throw new Error(`A planilha do Carlos não tem a aba ${aba}.`);
+      if (!linhas) throw new Error(`A planilha de revisões não tem a aba ${aba}.`);
       let d = objetos(linhas, 0, txt).filter((x) => !vazio(x.PLACA));
       const cab = new Set((linhas[0] || []).map(txt));
       for (const c of ["OPERAÇÃO", "STATUS ATUAL", "STATUS", "SERVIÇOS A REALIZAR", "LOCAL PARA REVISÃO", "LOCAL"]) {
@@ -582,7 +546,7 @@
     return new Set([...fixos, pascoa - 48 * DIA, pascoa - 47 * DIA, pascoa - 2 * DIA, pascoa + 60 * DIA]);
   }
 
-  function indicadoresCarlos(cc, periodos) {
+  function indicadoresRevisoes(cc, periodos) {
     const pend = [...cc["Cavalos"], ...cc["Tacógrafo"], ...cc["Thermo King"]].map((x) => ({ ...x,
       // Thermo King sem STATUS (a aba antiga não tinha a coluna) = "SEM STATUS"; com STATUS (a planilha
       // REVISÕES PENDENTES tem), vale ele.
@@ -606,13 +570,13 @@
     const rotSit = (s) => SITUACAO_AG[s] || (s === "SEM STATUS" ? "Thermo King · sem status" : (cap(s) || "Sem status"));
     const out = {
       pend: { n: pend.length, cri: st("CRÍTICO"), atr: st("EM ATRASO"), ant: st("ANTECIPAÇÃO"),
-        por_tipo: Object.fromEntries(TIPOS_CARLOS.map((t) => [t, pend.filter((x) => x.tipo === t).length])),
-        tipos: Object.fromEntries(TIPOS_CARLOS.map((t) => { const x = pend.filter((y) => y.tipo === t); return [t, {
+        por_tipo: Object.fromEntries(TIPOS_REVISAO.map((t) => [t, pend.filter((x) => x.tipo === t).length])),
+        tipos: Object.fromEntries(TIPOS_REVISAO.map((t) => { const x = pend.filter((y) => y.tipo === t); return [t, {
           n: x.length, cri: x.filter((y) => y["STATUS ATUAL"] === "CRÍTICO").length, atr: x.filter((y) => y["STATUS ATUAL"] === "EM ATRASO").length,
           ant: x.filter((y) => y["STATUS ATUAL"] === "ANTECIPAÇÃO").length, ag: x.filter((y) => vencida(y) && agendada(y)).length }]; })),
-        ops: { todas: porOperacao(pend), ...Object.fromEntries(TIPOS_CARLOS.map((t) => [t, porOperacao(pend.filter((x) => x.tipo === t))])) } },
+        ops: { todas: porOperacao(pend), ...Object.fromEntries(TIPOS_REVISAO.map((t) => [t, porOperacao(pend.filter((x) => x.tipo === t))])) } },
       venc: { n: venc.length, agendadas: venc.filter(agendada).length, situacao: contar(venc.map((x) => rotSit(x.situacao))).map(([rot, n]) => ({ rot, n })),
-        por_tipo: Object.fromEntries(TIPOS_CARLOS.map((t) => { const v = venc.filter((x) => x.tipo === t);
+        por_tipo: Object.fromEntries(TIPOS_REVISAO.map((t) => { const v = venc.filter((x) => x.tipo === t);
           return [t, { n: v.length, ag: v.filter(agendada).length, situacao: contar(v.map((x) => rotSit(x.situacao))).map(([rot, n]) => ({ rot, n })) }]; })) },
     };
     const real = cc["Realizados"], canc = cc["Cancelados"];
@@ -624,7 +588,7 @@
       const grafia = new Map();
       for (const k of new Set(chave)) grafia.set(k, contar(loc.filter((_, j) => chave[j] === k))[0][0]);
       const x = { real: r.length, canc: c.length,
-        real_tipo: Object.fromEntries(TIPOS_CARLOS.map((t) => [t, r.filter((y) => y.tipo === t).length])),
+        real_tipo: Object.fromEntries(TIPOS_REVISAO.map((t) => [t, r.filter((y) => y.tipo === t).length])),
         canc_tipo: Object.fromEntries(["Revisão", "Tacógrafo"].map((t) => [t, c.filter((y) => y.tipo === t).length])),
         locais: contar(chave.map((k) => grafia.get(k))).map(([rot, n]) => ({ rot, n })) };
       if (i > 0 && p.id !== "mes") x.real_var = cmp(x.real, em(real, periodos[i - 1]).length);
@@ -637,16 +601,16 @@
   /* ───────── Histórico do Portal → objeto PORTAL (aceite + MTTR) ───────── */
   const SLA_ACEITE_MIN = 10;
   const DEP_AREA = {
-    OFICINA_INTERNA: "ruberval", SOS_EXTERNO: "dilton", CONCESSIONARIAS: "flavio",
-    SINISTROS: "wesley", MANUTENCAO_CARRETAS: "carlao", PERIFERICOS: "mirella",
-    REVISAO_EXTERNA: "carlos", CWS_SCANIA: "carlos",
+    OFICINA_INTERNA: "oficina", SOS_EXTERNO: "sos", CONCESSIONARIAS: "concessionarias",
+    SINISTROS: "acidentes", MANUTENCAO_CARRETAS: "semirreboques", PERIFERICOS: "perifericos",
+    REVISAO_EXTERNA: "revisoes", CWS_SCANIA: "revisoes",
   };
   const DEP_ROTULO = {
     OFICINA_INTERNA: "Oficina Interna", SOS_EXTERNO: "S.O.S Externo", CONCESSIONARIAS: "Concessionárias",
     SINISTROS: "Sinistros", MANUTENCAO_CARRETAS: "Manutenção Carretas", PERIFERICOS: "Periféricos",
     REVISAO_EXTERNA: "Revisão Externa", CWS_SCANIA: "CWS Scania",
   };
-  const AREAS_MTTR = new Set(["ruberval", "jose_marcos", "flavio", "mirella"]);   // mirella: Periféricos (04/12)
+  const AREAS_MTTR = new Set(["oficina", "frota", "concessionarias", "perifericos"]);   // perifericos: Periféricos (04/12)
 
   function parseDHM(s) {
     if (!s || typeof s !== "string") return null;
@@ -829,7 +793,7 @@
       if (!porPlaca.has(p) || c.abertura > porPlaca.get(p).abertura) porPlaca.set(p, c);
     }
     const lista = [...porPlaca].map(([p, c]) => ({
-      placa: c.placa || "—", marca: marcas[p] || abrevMarca(MARCAS_INFORMADAS[p]) || "SEM MARCA", horas: (momento - c.abertura) / 3600000,
+      placa: c.placa || "—", marca: marcas[p] || abrevMarca(cfg().marcas[p]) || "SEM MARCA", horas: (momento - c.abertura) / 3600000,
       situacao: c.situacao, os: c.os || null, operacao: c.operacao || null,
     })).sort((x, y) => y.horas - x.horas);
     const porFaixa = FAIXAS_ABERTA.map(([rot, ate], i) => {
@@ -877,7 +841,7 @@
       const carretas = noM.filter(ehCarreta).length;
       meses.push({ mes: fAM(m), total, carretas, pct: total ? r2(100 * carretas / total) : null, atual: m === iniMes });
     }
-    return { carlao: { porPeriodo, meses } };
+    return { semirreboques: { porPeriodo, meses } };
   }
 
   // movs (v1.6.0): o log de movimentações (lerMovimentacoes); com ele, o MTTR pelo portal para na entrega.
@@ -894,12 +858,12 @@
 
     const porArea = {};
     const todosAreas = new Set(Object.values(DEP_AREA));
-    todosAreas.add("jose_marcos");
+    todosAreas.add("frota");
     for (const a of todosAreas) porArea[a] = [];
     for (const c of casos) {
       const a = DEP_AREA[c.dep];
       if (a) porArea[a].push(c);
-      porArea.jose_marcos.push(c);
+      porArea.frota.push(c);
     }
 
     const aceite = {};
@@ -928,7 +892,7 @@
     /* MTTR pelo portal (11/12, alinhado ao quadro de Indicadores do portal, docs "Calculos-SLA-Aceite-e-MTTR"):
        - só cavalos (TipoVeiculo = TRAÇÃO; sem cadastro também fica de fora) e só casos encerrados;
        - por departamento: o tempo do time no caso (DuracaoNoDepartamento), no departamento final;
-         geral (José Marcos): da abertura do caso (CasoAbertoEm) ao fim, com os casos sem departamento;
+         geral (Frota): da abertura do caso (CasoAbertoEm) ao fim, com os casos sem departamento;
        - fim: a ENTREGA quando o Excel trouxer EntregueEm (período pela entrega e a espera pela validação descontada);
          sem ela, a validação da Operação (FechadaEm), que soma a espera pela validação — o portal para na entrega.
        Entregues ainda não validados entram no portal; aqui só quando o Excel trouxer o tempo deles. */
@@ -999,12 +963,12 @@
     const depsDaArea = (a) => Object.keys(DEP_AREA).filter((d) => DEP_AREA[d] === a);
 
     for (const [a, lista] of Object.entries(porArea)) {
-      if (a === "tiago") continue;
+      if (a === "custos") continue;
       const temAceite = lista.some((c) => c.aceiteMs !== null);
       if (temAceite) aceite[a] = calcAceite(lista, intervalos);
       if (!AREAS_MTTR.has(a)) continue;
-      if (log && (a === "jose_marcos" || depsDaArea(a).length === 1)) mttr[a] = calcMttrLog(a === "jose_marcos" ? null : depsDaArea(a)[0]);
-      else mttr[a] = a === "jose_marcos"   // sem o log: pelo Excel do Histórico, até a validação
+      if (log && (a === "frota" || depsDaArea(a).length === 1)) mttr[a] = calcMttrLog(a === "frota" ? null : depsDaArea(a)[0]);
+      else mttr[a] = a === "frota"   // sem o log: pelo Excel do Histórico, até a validação
         ? calcMttr([...lista, ...(casos.semDepartamento || [])], intervalos, true)   // geral: abertura → fim, todos os casos
         : calcMttr(lista, intervalos);
     }
@@ -1046,10 +1010,10 @@
     }
 
     return { aceite, mttr, departamentos, sosCarretas, slaMin: SLA_ACEITE_MIN, embutido: false,
-      reincidencia: { jose_marcos: reinc } };
+      reincidencia: { frota: reinc } };
   }
 
-  // O.S em aberto do Power BI (01/12, José Marcos): Export com colunas DATA, PLACA, DEPARTAMENTO,
+  // O.S em aberto do Power BI (01/12, Frota): Export com colunas DATA, PLACA, DEPARTAMENTO,
   // ORDEM DE SERVIÇO, DIAS PARADOS, OPERAÇÃO. Agrupa por departamento e por faixas de dias parados.
   function lerOsPowerBI(arq) {
     if (!arq) return null;
@@ -1077,15 +1041,15 @@
 
   /**
    * O cálculo inteiro (main() do Python).
-   * @param {Object} b  { o706: [{nome, mtime, linhas}], b141: {nome, linhas}|null, caixinha: [...], carlos: {nome, abas}|null,
+   * @param {Object} b  { o706: [{nome, mtime, linhas}], b141: {nome, linhas}|null, caixinha: [...], revisoes: {nome, abas}|null,
    *                      abastecimentos: [...], perifericos: {nome, linhas}|null, cameras: [...], camerasHist: [...],
    *                      historico: {nome, linhas}|null, osPowerBI: {nome, linhas}|null, agora: Date }
    */
-  // ─── Reabertura de O.S (v1.7.0, fim da tela do Tiago) ─────────────────────────────────────────
+  // ─── Reabertura de O.S (v1.7.0, fim da tela de Custos) ─────────────────────────────────────────
   // Número oficial = a lista de solicitações de reabertura (decisão de 15/12). O 706 entra só com as O.S abertas e o %.
   // Solicitação reprovada fica de fora; a mesma O.S reaberta 3 vezes conta 3; mês = mês da solicitação (Criado).
-  // O nome do solicitante serve só para agrupar: o resultado leva "Usuário 1, 2, 3...", nunca o nome, e não cruza
-  // usuário com setor (há usuário de um setor só, que seria fácil de identificar).
+  // Usuário = quem solicitou a reabertura, não quem errou. Desde a v1.8.0 vai com o nome (os dados são publicados só com
+  // senha): curto em `rot`, como na Caixinha, e completo em `nome`. Nomes curtos iguais de pessoas diferentes: vai o completo.
   const REAB_INICIO = "2026-09";   // controlado desde 02/09/2026
   // Set–nov entraram uma única vez (706 de 15/12): ficam no próprio resultado (`abertas`) e nenhum 706 novo os muda.
   const REAB_FIXOS = new Set(["2026-09", "2026-10", "2026-11"]);
@@ -1101,7 +1065,7 @@
     return objetos(arq.linhas, 0).map((x) => {
       const n = /(?:^|\D)(\d{6})(?!\d)/.exec(limpo(x["Título"]));   // "311202" ou "O.S: 311202"; sem 6 dígitos não é O.S
       return { criado: data(x.Criado), setor: limpo(x.Departamento).toUpperCase() || "NÃO INFORMADO", reaberta: norm(x.Status).startsWith("reaberta"),
-        os: n ? Number(n[1]) : null, motivo: limpo(x.Motivo) || "Não informado", quem: norm(x.Solicitante) };
+        os: n ? Number(n[1]) : null, motivo: limpo(x.Motivo) || "Não informado", quem: norm(limpo(x.Solicitante)), nome: limpo(x.Solicitante) };
     }).filter((x) => x.criado !== null);
   }
 
@@ -1151,7 +1115,9 @@
       return { rot, v: temOutros ? [...v, y.length - soma(v, (n) => n)] : v };
     }) };
     const usuarios = [...agrupar(l, (x) => x.quem, () => []).values()].sort((a, b) => b.length - a.length)
-      .map((y, i) => ({ rot: "Usuário " + (i + 1), n: y.length, dist: dist(y) }));
+      .map((y) => ({ rot: nomeCurto(y[0].nome), nome: y[0].nome || "Sem solicitante", n: y.length, dist: dist(y) }));
+    const curtos = contar(usuarios.map((u) => u.rot)).filter(([, n]) => n > 1).map(([rot]) => rot);
+    usuarios.forEach((u) => { if (curtos.includes(u.rot)) u.rot = u.nome; });
     return { desde: "02/09/2026", ate: fDMA(maxDe(todas.map((x) => x.criado))), ate706: fDMA(ultimoDia), abertas,
       total: { abertas: abTotal, reab: l.length, dist: dist(l), pct: pct(dist(l), abTotal) }, mes, motivos, setores, cruz, usuarios };
   }
@@ -1161,6 +1127,7 @@
     const n = ler141(b.b141);
     const cx = lerCaixinha(b.caixinha);
     let iniMes, ultimoDia, momentoExtracao;
+    const ultAbertura = maxDe(o0.map((x) => x.abertura));   // antes do corte do mês alvo
     if (mesAlvo) {
       const [anoA, mesA] = mesAlvo.split("-").map(Number);
       iniMes = Date.UTC(anoA, mesA - 1, 1);
@@ -1186,7 +1153,7 @@
     const doMes = (x) => x.abertura !== null && x.abertura >= iniMes;
     const anterior = (p, i) => (p.id === "mes" ? (temMesAnt ? [iniAnt, fimAntMesmo] : null) : i > 0 ? [periodos[i - 1].ini, periodos[i - 1].fim] : null);
     const semanas = periodos.filter((p) => p.id !== "mes");
-    const areas = { tiago: {}, carlao: {}, ruberval: {}, jose_marcos: {}, dilton: {}, flavio: {}, wesley: {}, mirella: {} };
+    const areas = { custos: {}, semirreboques: {}, oficina: {}, frota: {}, sos: {}, concessionarias: {}, acidentes: {}, perifericos: {} };
     const setorEh = (s) => (x) => x.setor === s;
 
     function trArea(mask) {
@@ -1202,7 +1169,7 @@
       return [out, serie];
     }
 
-    // ---- Tiago: custo de manutenção e Caixinha ----
+    // ---- Custos: custo de manutenção e Caixinha ----
     const t = {};
     const baseCusto = (x) => doMes(x);
     const cxEm = (i0, i1) => cx.filter((y) => y.criado !== null && y.criado >= i0 && y.criado < i1);
@@ -1280,15 +1247,15 @@
     }
     // Só no mês corrente: o quadro é o acumulado desde 02/09 e os arquivos dos meses fechados não mudam.
     if (!mesAlvo) { const rb = calcReabertura(b.reabertura, b.reaberturaAnterior, o0, iniMes, ultimoDia); if (rb) t.reabertura = rb; }
-    areas.tiago = t;
+    areas.custos = t;
 
-    // ---- Tendência (Carlão e Ruberval) ----
+    // ---- Tendência (Semirreboques e Oficina) ----
     const iniTend = temMesAnt ? iniAnt : iniMes;
     const tend = semanasTendencia(iniTend, ultimoDia).filter((w) => w.ini >= iniTend);
     tend.forEach((w) => { w.pids = periodos.filter((p) => Math.floor((Math.min(w.fim, p.fim) - Math.max(w.ini, p.ini)) / DIA) >= 4).map((p) => p.id); });
     const tendRot = (w) => ({ rot: w.rot, faixa: w.faixa + (w.andamento ? " · em andamento" : ""), pids: w.pids });
 
-    // ---- José Carlos (Carlão): semirreboques ----
+    // ---- Semirreboques: semirreboques ----
     const mCarr = (x) => x.setor === SETOR.carretas && x.semirreboque;
     const mSosSr = (x) => x.setor === SETOR.sos && x.semirreboque;
     let [tr, serie] = trArea(mCarr);
@@ -1305,9 +1272,9 @@
     c.out = { reparo: temMesAnt ? tempoReparo(o, mCarr, iniAnt, iniMes).media : null, sos: c.sos_mes_ant_total };
     c.tend = tend.map((w) => { const tr2 = tempoReparo(o, mCarr, w.ini, w.fim);
       return { ...tendRot(w), sos: abertasEm(o, mSosSr, w.ini, w.fim).length, reparo: tr2.media, n: tr2.n }; });
-    areas.carlao = c;
+    areas.semirreboques = c;
 
-    // ---- Ruberval: oficina interna (sem "77 RETIRADA DE PEÇA") ----
+    // ---- Oficina: oficina interna (sem "77 RETIRADA DE PEÇA") ----
     const mOf = (x) => x.setor === SETOR.oficina && !x.retiradaPeca;
     [tr, serie] = trArea(mOf);
     const rv = { reparo: tr, reparo_serie: serie, apc: {} };
@@ -1370,10 +1337,11 @@
       }
       rv.dias_rv[p.id] = diaSlots;
     });
-    areas.ruberval = rv;
+    areas.oficina = rv;
 
-    // ---- José Marcos: O.S em aberto, MTTR, reincidência ----
-    const jm = { abertas: {}, reinc: {}, osPowerBI: lerOsPowerBI(b.osPowerBI) };
+    // ---- Frota: O.S em aberto, MTTR, reincidência ----
+    // A lista do Power BI é uma foto de agora: só vale no mês corrente (v1.8.0).
+    const jm = { abertas: {}, reinc: {}, osPowerBI: mesAlvo ? null : lerOsPowerBI(b.osPowerBI) };
     [jm.mttr, jm.mttr_serie] = trArea((x) => x.setor !== SETOR.lavagem);
     periodos.forEach((p, i) => {
       const momento = Math.min(p.fim - 60000, momentoExtracao);
@@ -1390,15 +1358,15 @@
       }
       jm.reinc[p.id] = rc;
     });
-    areas.jose_marcos = jm;
+    areas.frota = jm;
 
     // ---- Tempo de reparo por setor ----
-    for (const [k, s] of [["dilton", "sos"], ["flavio", "concessionarias"], ["wesley", "sinistro"]]) {
+    for (const [k, s] of [["sos", "sos"], ["concessionarias", "concessionarias"], ["acidentes", "sinistro"]]) {
       const [r, sr] = trArea(setorEh(SETOR[s]));
       areas[k] = { reparo: r, reparo_serie: sr };
     }
 
-    // ---- Wesley: km rodado (índice de sinistralidade) ----
+    // ---- Acidentes: km rodado (índice de sinistralidade) ----
     const ab = lerAbastecimentos(b.abastecimentos);
     if (ab && ab.linhas.length) {
       const fimDados = ultimoDia + DIA;
@@ -1412,33 +1380,39 @@
         for (const x of ab.linhas) if (x.data >= i0 && x.data < i1) s.set(x.placa, (s.get(x.placa) || 0) + x.km);
         for (const [pl, v] of [...s.entries()].sort((a2, b2) => (a2[0] < b2[0] ? -1 : 1))) (placas[pl] ||= new Array(ints.length).fill(0))[k] = Math.round(v);
       });
-      areas.wesley.km = { cols, placas, fora: ab.fora, ate: fDM(maxDe(ab.linhas.map((x) => x.data))) };
+      areas.acidentes.km = { cols, placas, fora: ab.fora, ate: fDM(maxDe(ab.linhas.map((x) => x.data))) };
     }
 
-    // ---- Mirella ----
-    const mp = lerPerifericos(b.perifericos, iniMes);
-    const cams = lerCameras(b.cameras, iniMes, b.camerasHist);
-    areas.mirella = { meses: mp || [], mes_atual: fAM(iniMes), cameras: cams };
+    // ---- Periféricos ----
+    const iniRecente = ultAbertura === null ? iniMes : inicioMes(ultAbertura);
+    const mp = lerPerifericos(b.perifericos, iniRecente);
+    // Mês fechado: só vale a relação de câmeras até aquele mês, nunca a de um mês posterior (v1.8.0).
+    const cams = lerCameras(b.cameras, iniRecente, b.camerasHist).filter((x) => !mesAlvo || x.mes <= fAM(iniMes));
+    areas.perifericos = { meses: mp || [], mes_atual: fAM(iniMes), cameras: cams };
 
-    // ---- Amanda: notas fiscais lançadas (141) ----
-    const notasAmanda = agruparNotas141(n);
-    if (notasAmanda && notasAmanda.some((x) => x.lanc !== null && x.lanc >= iniMes)) areas.amanda = indicadoresAmanda(notasAmanda, periodos, iniMes, ultimoDia);
+    // ---- Notas fiscais lançadas (141) ----
+    const notasDoMes = agruparNotas141(n);
+    if (notasDoMes && notasDoMes.some((x) => x.lanc !== null && x.lanc >= iniMes)) areas.notas = indicadoresNotas(notasDoMes, periodos, iniMes, ultimoDia);
 
-    // ---- Carlos Cipriano: revisões ----
-    const cc = lerCarlos(b.carlos);
-    if (cc) areas.carlos = indicadoresCarlos(cc, periodos);
+    // ---- Revisões ----
+    const cc = lerRevisoes(b.revisoes);
+    if (cc) {
+      areas.revisoes = indicadoresRevisoes(cc, periodos);
+      // As pendências são uma foto da planilha de agora: só valem no mês corrente, como o cenário atual (v1.8.0).
+      if (mesAlvo) { areas.revisoes.pend = null; areas.revisoes.venc = null; }
+    }
 
     const agora = b.agora instanceof Date ? b.agora : new Date();
     const nomes = (l) => porData(l || []).map((a) => a.nome);            // do mais antigo ao mais novo, como o Python
     const casosPortal = lerHistorico(b.historico);
     const portal = construirPortal(casosPortal, periodos, iniMes, lerMovimentacoes(b.movimentacoes)) || {};
 
-    // Cenário atual (Flávio e Wesley): o histórico é uma foto de agora, então só vale no mês corrente. Flávio
-    // conta só cavalos, como o "em manutenção por marca" do Portal; Wesley, tudo o que está em Sinistros.
+    // Cenário atual (Concessionárias e Acidentes): o histórico é uma foto de agora, então só vale no mês corrente. Concessionárias
+    // conta só cavalos, como o "em manutenção por marca" do Portal; Acidentes, tudo o que está em Sinistros.
     const marcas = casosPortal && !mesAlvo ? marcasDaFrota(oTodas, casosPortal) : null;
     if (marcas) {
-      areas.flavio.emAberto = cenarioPortal(casosPortal, "CONCESSIONARIAS", marcas, true);
-      areas.wesley.emAberto = cenarioPortal(casosPortal, "SINISTROS", marcas, false);
+      areas.concessionarias.emAberto = cenarioPortal(casosPortal, "CONCESSIONARIAS", marcas, true);
+      areas.acidentes.emAberto = cenarioPortal(casosPortal, "SINISTROS", marcas, false);
     }
 
     if (casosPortal && casosPortal.length) {
@@ -1469,8 +1443,8 @@
         lista: deveriamFechar.slice(0, 50),
         porArea: [...porAreaMap.entries()].sort((a, b) => b[1] - a[1]).map(([rot, n]) => ({ rot, n })),
       };
-      portal.osFechar = { jose_marcos: {} };
-      for (const p of periodos) portal.osFechar.jose_marcos[p.id] = osFecharData;
+      portal.osFechar = { frota: {} };
+      for (const p of periodos) portal.osFechar.frota[p.id] = osFecharData;
     }
 
     if (casosPortal && casosPortal.length && ab && ab.linhas.length) {
@@ -1508,7 +1482,7 @@
         const n = sinEm(m, fim), km = kmEm(m, fim);
         meses.push({ mes: fAM(m), indice: km > 0 ? r2(n / km * 1e6) : null, n, km, parcial: m === iniMes });
       }
-      portal.sinistralidade = { wesley: { porPeriodo, meses, placasFora } };
+      portal.sinistralidade = { acidentes: { porPeriodo, meses, placasFora } };
     }
 
     return {
@@ -1518,14 +1492,14 @@
       gerado: fGerado(agora),
       portal, marcas,
       fontes: { "706": nomes(b.o706), oficina: b.oficina ? b.oficina.nome : null, "141": b.b141 ? b.b141.nome : null, caixinha: nomes(b.caixinha).reverse().join(" + ") || null,
-        carlos: b.carlos ? b.carlos.nome : null, perifericos: b.perifericos ? b.perifericos.nome : null,
+        revisoes: b.revisoes ? b.revisoes.nome : null, perifericos: b.perifericos ? b.perifericos.nome : null,
         cameras: nomes(b.cameras).join(", ") || null, abastecimentos: nomes(b.abastecimentos).reverse().join(" + ") || null,
         historico: b.historico ? b.historico.nome : null, movimentacoes: b.movimentacoes ? b.movimentacoes.nome : null,
         reabertura: b.reabertura ? b.reabertura.nome : null },
       periodos: periodos.map((p) => ({ id: p.id, rotulo: p.rotulo, faixa: p.faixa, d1: diaN(p.ini), d2: diaN(Math.min(p.fim - DIA, ultimoDia)) })),
       areas,
-      metas: { aceite: { dilton: META_ACEITE_SOS } },
-      projetos: PROJETOS_PCM.map((p) => ({ ...p, status: p.status || (p.prazo ? "Em desenvolvimento" : "") })),
+      metas: { aceite: { sos: META_ACEITE_SOS } },
+      projetos: cfg().projetos.map((p) => ({ ...p, status: p.status || (p.prazo ? "Em desenvolvimento" : "") })),
     };
   }
 
@@ -1541,27 +1515,27 @@
       falta: "Nenhum arquivo · o fluxo do n8n grava aqui (dias úteis, 7h, 11h e 15h)" },
     { id: "b141", rotulo: "141 · notas de entrada", re: /^141/i, exemplo: "141 - ....xls" },
     { id: "caixinha", rotulo: "Caixinha · Solicitações de Depósitos", re: /^solicita.*dep/i, varios: true, exemplo: "Solicitações de Depósitos.xlsx" },
-    { id: "carlos", rotulo: "Revisões do Carlos", re: /^(indicadores carlos|revisoes pendentes)/i, exemplo: "REVISÕES PENDENTES.xlsx" },
+    { id: "revisoes", rotulo: "Revisões · pendentes e realizadas", re: /^(indicadores \S+\.xls|revisoes pendentes)/i, exemplo: "REVISÕES PENDENTES.xlsx" },
     { id: "abastecimentos", rotulo: "Relatório de Abastecimentos (km)", re: /bastecimento/i, varios: true, exemplo: "Relatório de Abastecimentos.xlsx" },
-    { id: "perifericos", rotulo: "Custo Periféricos (Mirella)", re: /^custo perif/i, exemplo: "Custo Periféricos.xlsx" },
-    { id: "cameras", rotulo: "Câmeras com problemas (Mirella)", re: /^cameras com problema/i, varios: true, exemplo: "CAMERAS COM PROBLEMAS.xlsx" },
+    { id: "perifericos", rotulo: "Custo Periféricos", re: /^custo perif/i, exemplo: "Custo Periféricos.xlsx" },
+    { id: "cameras", rotulo: "Câmeras com problemas", re: /^cameras com problema/i, varios: true, exemplo: "CAMERAS COM PROBLEMAS.xlsx" },
     { id: "historico", rotulo: "Histórico do Portal (aceite e MTTR)", re: /^disponibilidade_ocorrencias/i, exemplo: "Disponibilidade_Ocorrencias.xlsx" },
     // v1.6.0: a lista Movimentacoes do SharePoint, pela consulta do Power Query (Dados → Atualizar Tudo e salvar).
     { id: "movimentacoes", rotulo: "Movimentações do Portal (MTTR até a entrega)", re: /^movimenta/i, exemplo: "Movimentacoes-Portal.xlsx" },
-    { id: "osPowerBI", rotulo: "O.S em aberto · Power BI (José Marcos)", re: /^ordem de servi/i, exemplo: "Ordem de Serviço Power BI.xlsx" },
+    { id: "osPowerBI", rotulo: "O.S em aberto · Power BI", re: /^ordem de servi/i, exemplo: "Ordem de Serviço Power BI.xlsx" },
     // v1.7.0: a lista vem sempre inteira, então o arquivo novo substitui o anterior no gerenciador (substitui).
-    { id: "reabertura", rotulo: "Reabertura de O.S · lista de solicitações (Tiago)", re: /^reabertura/i, substitui: true, exemplo: "Reabertura Lists.xlsx" },
+    { id: "reabertura", rotulo: "Reabertura de O.S · lista de solicitações", re: /^reabertura/i, substitui: true, exemplo: "Reabertura Lists.xlsx" },
   ];
   /**
    * Só as colunas que o cálculo usa de cada base grande, na mesma posição de cabeçalho. É o que o navegador guarda
    * de cada arquivo (por versão): ler o 706 ou o Caixinha inteiro leva de 10 a 20 s, e eles mudam pouco.
-   * Base pequena (Carlos, Mirella) vai inteira.
+   * Base pequena (Revisões, Periféricos) vai inteira.
    */
   const COLUNAS = {
     o706: ["OS", "Data/Hora Entrada", "Data Encerramento", "Setor OS", "Situação Item", "Classificacao", "Total", "Placa",
       "Marca", "Modelo", "Tipo Veiculo", "Conjunto", "Funcionário Cadastro", "Servicos Solicitados", "Filial OS"],
     b141: ["FORNECEDOR", "Nº DOCTO.", "SERIE", "QTD", "VL UNIT", "VR. NOTA", "OS",
-      "DAT. REFER", "EMISSÃO", "TIPONF", "TAREFA", "CFOP", "SERVIÇO"],   // desde 04/12 (Amanda): lançamento, emissão, tipo e classificação da nota
+      "DAT. REFER", "EMISSÃO", "TIPONF", "TAREFA", "CFOP", "SERVIÇO"],   // desde 04/12 (Notas fiscais): lançamento, emissão, tipo e classificação da nota
     caixinha: ["ID", "Criado", "Status", "Classificação", "Finalidade", "Valor", "Gestor", "Solicitante"],
     abastecimentos: ["Cod Abastecimento", "Placa", "Data", "Diferença Km"],
     historico: ["Departamento", "TipoVeiculo", "TempoAteAceite", "Duracao", "CasoAbertoEm", "FechadaEm", "Situacao", "DuracaoNoDepartamento", "Placa", "OrdemServico", "DataOcorrencia",
@@ -1581,7 +1555,7 @@
       const aba = Object.values(abas).find((l) => ["Criado", "Motivo"].every((c) => (l[0] || []).some((v) => String(v ?? "").trim() === c)));
       if (aba) primeira = aba;
     }
-    if (baseId === "carlos") {   // as abas que contam (a de postos homologados da REVISÕES PENDENTES não entra)
+    if (baseId === "revisoes") {   // as abas que contam (a de postos homologados da REVISÕES PENDENTES não entra)
       return { linhas: primeira, abas: Object.fromEntries(Object.entries(abas).filter(([n]) => !/postos/i.test(n))) };
     }
     if (!COLUNAS[baseId]) return { linhas: primeira };
@@ -1619,7 +1593,7 @@
     } catch { return []; }
   }
 
-  const VERSAO = "2026-12-15.1";   // v1.7.0: reabertura de O.S (lista de solicitações + O.S abertas do 706)
+  const VERSAO = "2026-12-15.5";   // v1.8.0: áreas sem nomes, configuração protegida, ano da planilha de Periféricos e fotos só no mês corrente
 
   // Troca só o cenário atual de um resultado do mês corrente por um histórico novo do Portal, sem reenviar as
   // 706: a marca vem do mapa da frota guardado no último cálculo completo.
@@ -1630,13 +1604,13 @@
     return {
       ...dados, gerado: fGerado(new Date()), fontes: { ...dados.fontes, historico: historicoArq.nome },
       areas: { ...dados.areas,
-        flavio: { ...dados.areas.flavio, emAberto: cenarioPortal(casos, "CONCESSIONARIAS", marcas, true) },
-        wesley: { ...dados.areas.wesley, emAberto: cenarioPortal(casos, "SINISTROS", marcas, false) } },
+        concessionarias: { ...dados.areas.concessionarias, emAberto: cenarioPortal(casos, "CONCESSIONARIAS", marcas, true) },
+        acidentes: { ...dados.areas.acidentes, emAberto: cenarioPortal(casos, "SINISTROS", marcas, false) } },
     };
   }
 
   const API = { VERSAO, calcular, calcReabertura, ler706, mesesDisponiveis, atualizarCenarioAtual, baseDoArquivo, reduzir, mesDoNome, BASES, r2, montarPeriodos, feriados, nomeClassificacao, nomeMecanico, nomeSetor, data,
-    CONFIG: { META_ACEITE_SOS, PROJETOS_PCM, CAIXINHA_DESDE, APROVADORES_CAIXINHA } };
+    configurar, CONFIG: { META_ACEITE_SOS, CAIXINHA_DESDE } };
   raiz.PAINEL_CALCULO = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;
 })(typeof window !== "undefined" ? window : (typeof self !== "undefined" ? self : globalThis));
