@@ -631,6 +631,13 @@ body {
   font-size: .85rem; font-weight: 700; border-radius: 8px; padding: .5rem 1.1rem; cursor: pointer;
   border: 1px solid var(--maroni); display: inline-block; }
 .dev-status { font-size: .82rem; color: var(--tinta-3); min-height: 1.2em; }
+.senha-overlay { z-index: 400; }   /* por cima da tela de entrada (300) */
+.senha-overlay .dev-modal { width: min(420px, 92vw); }
+.senha-oculta { -webkit-text-security: disc; }   /* campo de texto com pontos: o navegador não sugere nem troca a senha */
+.senha-mostrar { display: flex; align-items: center; gap: 8px; font-size: .85rem; color: var(--tinta-3); cursor: pointer; }
+.tabela--calor td:not(:first-child) { text-align: center; }
+.tabela--calor th:not(:first-child) { text-align: center; white-space: normal; vertical-align: bottom; }
+.tabela--calor span { display: block; border-radius: 5px; padding: 3px 6px; background: color-mix(in srgb, var(--maroni) calc(var(--q) * 60%), transparent); color: var(--tinta); }
 .dev-vazio { text-align: center; padding: 24px; color: var(--tinta-3); font-size: .88rem; }
 </style>
 </head>
@@ -686,13 +693,13 @@ body {
 
 <!-- Libs opcionais para recalcular (o desenvolvedor coloca ao lado do index.html) -->
 <script src="xlsx-bundle.js" onerror=""></script>
-<script src="painel-calculo.js?v=20261209a" onerror=""></script>
+<script src="painel-calculo.js?v=20261215a" onerror=""></script>
 
 <script>
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
-const VERSAO_PAINEL = "1.6.0";
+const VERSAO_PAINEL = "1.7.0";
 let D = null;
 let PORTAL = null;
 let quieto = false;
@@ -729,11 +736,84 @@ function infoMes(ym, d) {   /* d: o arquivo do mês, quando já carregado (dá a
   const fim = d && d.fim_iso ? Number(d.fim_iso.slice(8, 10)) : ult;
   return { ym, nome: NOMES_MES[m - 1], faixa: "01/" + mm + " a " + String(fim).padStart(2, "0") + "/" + mm, andamento: fim < ult };
 }
-async function buscaJSON(arq) { try { const r = await fetch(arq); if (r.ok) return await r.json(); } catch {} return null; }
+/* ── Dados protegidos por senha (v1.7.0) ──
+   O Exportar gera o arquivo já criptografado (AES-256-GCM; chave derivada da senha por PBKDF2-SHA256). A senha não fica
+   no código nem no arquivo: quem abre digita, e ela vale até fechar a aba (sessionStorage). Arquivo antigo, sem
+   criptografia, continua abrindo. É provisório, até o login com a conta Microsoft: a senha é a mesma para todos. */
+const CIFRA_VOLTAS = 600000, SENHA_MINIMO = 20, SENHA_SESSAO = "painel-senha";
+let SENHA = null, SAL_PUBLICADO = null;
+try { SENHA = sessionStorage.getItem(SENHA_SESSAO); } catch (e) {}
+const paraB64 = bytes => { let t = ""; for (let i = 0; i < bytes.length; i += 32768) t += String.fromCharCode(...bytes.subarray(i, i + 32768)); return btoa(t); };
+const deB64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+const passaPor = async (bytes, fluxo) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(fluxo)).arrayBuffer());
+const CHAVES = new Map();
+async function chaveDe(senha, salB64, voltas) {
+  const id = voltas + "|" + salB64 + "|" + senha;
+  if (!CHAVES.has(id)) {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(senha.normalize("NFC")), "PBKDF2", false, ["deriveKey"]);
+    CHAVES.set(id, await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: deB64(salB64), iterations: voltas },
+      base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]));
+  }
+  return CHAVES.get(id);
+}
+async function cifrar(dados, senha, sal) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const limpo = await passaPor(new TextEncoder().encode(JSON.stringify(dados)), new CompressionStream("gzip"));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await chaveDe(senha, sal, CIFRA_VOLTAS), limpo);
+  return { cifrado: 1, voltas: CIFRA_VOLTAS, sal, iv: paraB64(iv), dados: paraB64(new Uint8Array(ct)) };
+}
+async function decifrar(env, senha) {   /* senha errada: o AES-GCM recusa e isto dá erro */
+  const limpo = await crypto.subtle.decrypt({ name: "AES-GCM", iv: deB64(env.iv) }, await chaveDe(senha, env.sal, env.voltas), deB64(env.dados));
+  return JSON.parse(new TextDecoder().decode(await passaPor(new Uint8Array(limpo), new DecompressionStream("gzip"))));
+}
+const MOSTRAR_SENHA = '<label class="senha-mostrar"><input type="checkbox"> Mostrar senha</label>';
+const ligarMostrar = ov => ov.querySelector(".senha-mostrar input").addEventListener("change", e =>
+  ov.querySelectorAll(".campo-senha").forEach(c => c.classList.toggle("senha-oculta", !e.target.checked)));
+const CAMPO_SENHA = 'type="text" class="campo-senha senha-oculta" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"';
+function pedirSenha(erro) {
+  return new Promise(ok => {
+    const ov = document.createElement("div");
+    ov.className = "dev-overlay senha-overlay"; ov.id = "senha-overlay";
+    ov.innerHTML = '<form class="dev-modal" role="dialog" aria-modal="true" aria-labelledby="senha-titulo"><h2 id="senha-titulo">Painel de PCM</h2>'
+      + '<p>Os dados são protegidos. Digite a senha de acesso.</p>'
+      + '<input id="senha-campo" ' + CAMPO_SENHA + ' aria-label="Senha de acesso" required>' + MOSTRAR_SENHA
+      + '<p class="erro" role="alert"></p><div class="acoes"><button class="ok" type="submit">Entrar</button></div></form>';
+    ov.querySelector(".erro").textContent = erro || "";
+    ov.querySelector("form").addEventListener("submit", e => {
+      e.preventDefault();
+      const v = ov.querySelector("#senha-campo").value.trim();
+      if (!v) return;
+      ov.querySelector("button").disabled = true; ov.querySelector("button").textContent = "Abrindo…";
+      setTimeout(() => { ov.remove(); ok(v); }, 30);
+    });
+    document.body.append(ov);
+    ligarMostrar(ov);
+    ov.querySelector("input").focus();
+  });
+}
+async function abrirCifrado(env) {
+  if (!window.crypto || !crypto.subtle) { alert("Este navegador não consegue abrir os dados protegidos. Abra o painel pelo endereço https."); return null; }
+  let senha = SENHA, erro = "";
+  for (;;) {
+    if (!senha) senha = await pedirSenha(erro);
+    try {
+      const d = await decifrar(env, senha);
+      SENHA = senha; SAL_PUBLICADO = env.sal;
+      try { sessionStorage.setItem(SENHA_SESSAO, senha); } catch (e) {}
+      return d;
+    } catch (e) { senha = null; erro = "Senha incorreta."; }
+  }
+}
+let PUBLICADO = null;   /* o dados.json que está no ar (mês corrente), qualquer que seja o mês aberto */
+async function buscaJSON(arq) {
+  let d = null;
+  try { const r = await fetch(arq); if (r.ok) d = await r.json(); } catch {}
+  return d && d.cifrado ? abrirCifrado(d) : d;
+}
 async function existeArquivo(arq) { try { const r = await fetch(arq, { method: "HEAD" }); return r.ok; } catch { return false; } }
 
 async function carregarDados() {
-  const atual = await buscaJSON("dados.json");
+  const atual = PUBLICADO = await buscaJSON("dados.json");
   if (!atual) {
     try { const d = await lerPCM("dados-calculados"); if (d) {
       D = d; PORTAL = D.portal || null;
@@ -892,6 +972,7 @@ function abrirEntrada() {
   /* Atalhos do navegador (F5, Ctrl+…, Tab) seguem funcionando e não abrem o painel */
   const doNavegador = e => e.ctrlKey || e.metaKey || e.altKey || /^(F\d{1,2}|Tab|Shift|Control|Alt|Meta|CapsLock|NumLock|ScrollLock|Dead|Unidentified)$/.test(e.key);
   async function entra(e) {
+    if (document.getElementById("senha-overlay")) return;   /* digitando a senha: a tecla é do campo */
     if (e.type === "keydown" && doNavegador(e)) return;
     e.preventDefault(); e.stopImmediatePropagation();   /* a tecla não chega aos atalhos do painel (← → F) */
     if (foi) return;
@@ -961,7 +1042,9 @@ async function processarArquivosDireto(fileList) {
       const buf = await f.arrayBuffer();
       const id = "base-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
       await gravarPCM(id, buf);
-      bases.push({ id, nome: f.name, tamanho: f.size, data: Date.now() });
+      const item = { id, nome: f.name, tamanho: f.size, data: Date.now() };
+      bases.push(item);
+      await tirarSubstituidos(bases, item);
     }
     await gravarPCM("bases-lista", bases);
     status.textContent = files.length + " arquivo(s) recebido(s). Calculando…";
@@ -1371,6 +1454,46 @@ function telaAnoAjusta(tela, a) {
   return tela;
 }
 
+/* Reabertura de O.S (v1.7.0): fim da tela do Tiago. É o acumulado desde 02/09/2026, igual em qualquer mês ou período do
+   filtro; por isso vem do mês corrente, e não do arquivo do mês aberto. */
+function secoesReabertura() {
+  const dono = [D, PUBLICADO].find(d => d && d.areas && d.areas.tiago && d.areas.tiago.reabertura);
+  if (!dono) return [];
+  const R = dono.areas.tiago.reabertura, T = R.total, cor = "var(--g1)";
+  const pc1 = v => v == null ? "—" : nf1.format(v) + "%";
+  const parte = n => pc1(T.reab ? 100 * n / T.reab : null);
+  const vezes = n => inteiro(n) + (n === 1 ? " reabertura" : " reaberturas");
+  return [
+    { titulo: "Reabertura de O.S · acumulado de " + R.desde.slice(0, 5) + " a " + R.ate + " (não muda com o filtro)", cols: 2,
+      resumo: [
+        { rot: "% de reabertura", extra: "▼ menor é melhor", v: T.pct, fmt: pc1, sub: "O.S distintas reabertas ÷ O.S abertas" },
+        { rot: "Reaberturas", v: T.reab, fmt: inteiro, sub: "a mesma O.S pode contar mais de uma vez" },
+        { rot: "O.S distintas reabertas", v: T.dist, fmt: inteiro, sub: "cada O.S conta uma vez" },
+        { rot: "O.S abertas", v: T.abertas, fmt: inteiro, sub: "todos os setores, até " + R.ate706.slice(0, 5) },
+      ],
+      blocos: [
+        ["% de reabertura por mês", "O.S distintas ÷ abertas no mês", b => colunas(b, R.mes.map((m, i) => ({
+          rot: nomeDoMes(m.mes).slice(0, 3) + (m.parcial ? " (parcial)" : ""), txt: pc1(m.pct), partes: [{ v: m.pct, cor }],
+          dica: [...(i === 0 ? ["Desde 02/09"] : []), inteiro(m.abertas) + " O.S abertas", vezes(m.reab), inteiro(m.dist) + " O.S distintas reabertas"],
+        })))],
+        ["Reaberturas por motivo", null, b => { b.classList.add("rola"); barras(b, R.motivos.map(m => ({
+          rot: m.rot, txt: inteiro(m.n), sub: parte(m.n), partes: [{ v: m.n, cor }], dica: [vezes(m.n), parte(m.n) + " do total"] }))); }],
+      ] },
+    { cols: 2, linhas: 2, blocos: [
+      ["Reabertura por setor", null, b => tabela(b, ["Setor", "O.S abertas", "Reaberturas", "% do total", "O.S distintas", "% do setor"],
+        R.setores.map(s => ({ celulas: [s.rot, inteiro(s.abertas), inteiro(s.reab), parte(s.reab), inteiro(s.dist), pc1(s.pct)] })))],
+      ["Reaberturas por usuário", "quem solicitou, não quem errou", b => { b.classList.add("rola"); barras(b, R.usuarios.map(u => ({
+        rot: u.rot, txt: inteiro(u.n), sub: parte(u.n), partes: [{ v: u.n, cor }], dica: [vezes(u.n), inteiro(u.dist) + " O.S distintas"] }))); }],
+      ["Setor x motivo", "número de reaberturas", b => {
+        const max = Math.max(1, ...R.cruz.linhas.flatMap(l => l.v));
+        tabela(b, ["Setor", ...R.cruz.motivos], R.cruz.linhas.map(l => ({ celulas: [l.rot, ...l.v.map(n => {
+          const c = el("span", null, n ? inteiro(n) : "–"); c.style.setProperty("--q", n / max); return c; })] })));
+        b.querySelector("table").classList.add("tabela--calor");
+      }, null, { larga: true }],
+    ] },
+  ];
+}
+
 const TELAS = {
   tiago(a, pid) {
     const r = pid === "ano" ? ANO.r : pid === "custom" ? tiagoIntervalo(a, estado.d1, estado.d2) : a[pid], cx = r.caixinha || {};
@@ -1494,7 +1617,9 @@ const TELAS = {
           }],
         ] },
     ] };
-    return pid === "ano" ? telaAnoAjusta(tela, a) : tela;
+    const final = pid === "ano" ? telaAnoAjusta(tela, a) : tela;
+    final.secoes.push(...secoesReabertura());
+    return final;
   },
   /* José Carlos (documento oficial; 18/11, pedido do Tiago: exatamente o que o documento pede). Item 3: MTTR só de
      semirreboques (706), com a mediana e as O.S no próprio cartão. Item 4: ÍNDICE DE S.O.S DE CARRETAS, mês a mês: dos
@@ -2702,6 +2827,15 @@ async function listarBases() {
   return lista;
 }
 
+/* Base que vem sempre inteira (reabertura): o arquivo novo, já gravado, tira os anteriores da lista. Devolve os nomes retirados. */
+async function tirarSubstituidos(bases, novo) {
+  const tipo = n => window.PAINEL_CALCULO ? window.PAINEL_CALCULO.baseDoArquivo(n) : null, t = tipo(novo.nome);
+  if (!t || !t.substitui) return [];
+  const saem = bases.filter(b => b.id !== novo.id && (tipo(b.nome) || {}).id === t.id);
+  for (const b of saem) { await apagarPCM(b.id); bases.splice(bases.indexOf(b), 1); }
+  return saem.map(b => b.nome);
+}
+
 let pastaAberta = null, subpastaAberta = null;
 async function abrirGerenciador() {
   const ov = document.getElementById("dev-overlay");
@@ -2713,7 +2847,7 @@ async function abrirGerenciador() {
   // Agrupamento por departamento baseado nos padrões de BASES do painel-calculo.js
   const GRUPOS = [
     { nome: "Portal de Disponibilidade", ids: ["historico", "movimentacoes"] },
-    { nome: "Ordem de Serviço", ids: ["o706", "osPowerBI"] },
+    { nome: "Ordem de Serviço", ids: ["o706", "osPowerBI", "reabertura"] },
     { nome: "Notas Fiscais", ids: ["b141"] },
     { nome: "Gerencia Geral | Custos", ids: ["caixinha"] },
     { nome: "Sinistros", ids: ["abastecimentos"] },
@@ -2739,10 +2873,11 @@ async function abrirGerenciador() {
   const MESES_PT = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   const MESES_ROT = ["JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"];
   const rotMes = chave => MESES_ROT[Number(chave.slice(5)) - 1] + "/" + chave.slice(0, 4);
-  const SUB_POWERBI = "0-powerbi";
+  const SUB_POWERBI = "0-powerbi", SUB_REABERTURA = "0-reabertura";
   function mesDoArquivo(b) {
     const base = window.PAINEL_CALCULO ? window.PAINEL_CALCULO.baseDoArquivo(b.nome) : null;
     if (base && base.id === "osPowerBI") return SUB_POWERBI;
+    if (base && base.id === "reabertura") return SUB_REABERTURA;
     if (b.mes) return b.mes;
     const n = String(b.nome).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
     const m = MESES_PT.findIndex(x => n.includes(x));
@@ -2752,7 +2887,7 @@ async function abrirGerenciador() {
     const ano = y4 ? Number(y4[0]) : (m <= env.getMonth() ? env.getFullYear() : env.getFullYear() - 1);
     return ano + "-" + String(m + 1).padStart(2, "0");
   }
-  const rotuloMes = k => k === SUB_POWERBI ? "Ordem de Serviço | Power BI" : k === "9999-99" ? "SEM MÊS" : rotMes(k);
+  const rotuloMes = k => k === SUB_POWERBI ? "Ordem de Serviço | Power BI" : k === SUB_REABERTURA ? "Reabertura de O.S" : k === "9999-99" ? "SEM MÊS" : rotMes(k);
 
   const porGrupo = {};
   bases.forEach((b, i) => { const g = grupoDoArquivo(b.nome); (porGrupo[g] || (porGrupo[g] = [])).push({ ...b, idx: i }); });
@@ -2770,7 +2905,7 @@ async function abrirGerenciador() {
         for (let m = 1; m <= ult; m++) porMes[a + "-" + String(m).padStart(2, "0")] = [];
       }
     }
-    if (pastaAberta === "Ordem de Serviço") porMes[SUB_POWERBI] = [];
+    if (pastaAberta === "Ordem de Serviço") { porMes[SUB_POWERBI] = []; porMes[SUB_REABERTURA] = []; }
     (porGrupo[grupoBase(pastaAberta)] || []).forEach(b => { const k = mesDoArquivo(b); (porMes[k] || (porMes[k] = [])).push(b); });
   }
   if (!pastaMes || !porMes[subpastaAberta]) subpastaAberta = null;
@@ -2844,7 +2979,7 @@ async function enviarArquivos(ev) {
   ev.target.value = "";
   if (!files.length) return;
   const status = document.getElementById("dev-status");
-  const bases = await listarBases();
+  const bases = await listarBases(), trocados = [];
   for (const f of files) {
     status.textContent = "Lendo " + f.name + "…";
     const buf = await f.arrayBuffer();
@@ -2856,10 +2991,11 @@ async function enviarArquivos(ev) {
       || (pastaAberta === "Portal de Disponibilidade" && /^disponibilidade_ocorrencias/i.test(f.name));
     if (subpastaAberta && ehDaPasta) item.mes = subpastaAberta;
     bases.push(item);
+    trocados.push(...await tirarSubstituidos(bases, item));
   }
   await gravarPCM("bases-lista", bases);
-  status.textContent = files.length + " arquivo(s) enviado(s).";
-  abrirGerenciador();
+  await abrirGerenciador();   /* redesenha a janela: a mensagem entra depois */
+  document.getElementById("dev-status").textContent = files.length + " arquivo(s) enviado(s)." + (trocados.length ? " Substituiu: " + trocados.join(", ") + "." : "");
 }
 
 async function apagarArquivo(idx) {
@@ -2897,23 +3033,78 @@ function baixarJSON(dados, nome) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
+/* Senha do Exportar: vazia = a mesma que abriu os dados publicados. null = desistiu. */
+function pedirSenhaExportar() {
+  const temAtual = !!(SENHA && SAL_PUBLICADO);
+  return new Promise(ok => {
+    const ov = document.createElement("div");
+    ov.className = "dev-overlay senha-overlay"; ov.id = "senha-overlay";
+    ov.innerHTML = '<form class="dev-modal" role="dialog" aria-modal="true" aria-labelledby="exp-titulo"><h2 id="exp-titulo">Exportar com senha</h2>'
+      + '<p>' + (temAtual ? 'Deixe em branco para manter a senha atual. Com uma senha nova, todos os meses são exportados de novo e precisam ser publicados juntos.'
+                          : 'Primeira exportação com senha: todos os meses saem criptografados e precisam ser publicados juntos.') + '</p>'
+      + '<p>Use uma frase de 5 ou mais palavras aleatórias (mínimo de ' + SENHA_MINIMO + ' caracteres). Guarde-a: sem ela, os arquivos não abrem.</p>'
+      + '<input id="exp-senha" ' + CAMPO_SENHA + ' aria-label="Senha" placeholder="' + (temAtual ? 'Senha nova (opcional)' : 'Senha') + '">'
+      + '<input id="exp-repete" ' + CAMPO_SENHA + ' aria-label="Repita a senha" placeholder="Repita a senha">' + MOSTRAR_SENHA
+      + '<p class="erro" role="alert"></p><div class="acoes"><button type="button" id="exp-cancelar">Cancelar</button><button class="ok" type="submit">Exportar</button></div></form>';
+    const fim = v => { ov.remove(); ok(v); };
+    ov.querySelector("#exp-cancelar").onclick = () => fim(null);
+    ov.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Escape") fim(null); });
+    ov.querySelector("form").addEventListener("submit", e => {
+      e.preventDefault();
+      const a = ov.querySelector("#exp-senha").value.trim(), b = ov.querySelector("#exp-repete").value.trim();
+      if (!a && !b && temAtual) return fim(SENHA);
+      const erro = a !== b ? "As senhas não são iguais." : a.length < SENHA_MINIMO ? "Use pelo menos " + SENHA_MINIMO + " caracteres." : "";
+      if (erro) { ov.querySelector(".erro").textContent = erro; return; }
+      fim(a);
+    });
+    document.body.append(ov);
+    ligarMostrar(ov);
+    ov.querySelector("input").focus();
+  });
+}
 async function exportarDados() {
   if (!D) return alert("Nenhum dado calculado. Importe os arquivos primeiro.");
-  baixarJSON(D, "dados.json");
-  const mesesLista = await lerPCM("dados-meses-lista");
-  if (mesesLista && mesesLista.length > 1) {
-    const mesAtual = ymDe(D.ini_iso);
-    let exportados = 1;
-    for (const ym of mesesLista) {
-      if (ym === mesAtual) continue;
-      const dm = ym === mesAtual ? D : await lerPCM("dados-mes-" + ym);
-      if (dm) { await new Promise(r => setTimeout(r, 300)); baixarJSON(dm, "dados-" + ym + ".json"); exportados++; }
+  const mesAtual = ymDe(D.ini_iso);
+  if ((MESES.length && mesAtual !== MESES[0].ym) || (PUBLICADO && mesAtual < ymDe(PUBLICADO.ini_iso)))
+    return alert("Abra o mês corrente antes de exportar: o dados.json é sempre o do mês corrente.");
+  const senha = await pedirSenhaExportar();
+  if (senha === null) return;
+  const status = t => { const x = document.getElementById("dev-status"); if (x) x.textContent = t; };
+  try {
+    const todos = !SAL_PUBLICADO || senha !== SENHA;   /* primeira vez ou senha nova: os meses fechados vão junto */
+    const saida = new Map([["dados.json", D]]);
+    /* virada do mês: o mês que estava no ar vira arquivo fechado, para não sumir do filtro */
+    if (PUBLICADO && ymDe(PUBLICADO.ini_iso) < mesAtual) saida.set("dados-" + ymDe(PUBLICADO.ini_iso) + ".json", PUBLICADO);
+    if (todos) {
+      let falhas = 0;
+      for (let ym = ymAnterior(mesAtual), i = 0; i < 24 && falhas < 2; i++, ym = ymAnterior(ym)) {
+        const nome = "dados-" + ym + ".json", d = await buscaJSON(nome);
+        if (d) saida.set(nome, d);
+        else if (await existeArquivo(nome)) throw new Error("não consegui ler o " + nome + " publicado. Nada ficou completo: tente de novo.");
+        else if (!saida.has(nome)) falhas++;
+      }
     }
-    if (exportados > 1) {
-      const status = document.getElementById("dev-status");
-      if (status) status.textContent = exportados + " arquivos exportados (dados.json + " + (exportados - 1) + " meses fechados).";
+    for (const ym of await lerPCM("dados-meses-lista") || []) {   /* meses recalculados neste navegador, como antes */
+      if (ym >= mesAtual || (todos && saida.has("dados-" + ym + ".json"))) continue;   /* troca de senha não muda mês fechado */
+      const d = await lerPCM("dados-mes-" + ym);
+      if (d) saida.set("dados-" + ym + ".json", d);
     }
-  }
+    const sal = todos ? paraB64(crypto.getRandomValues(new Uint8Array(16))) : SAL_PUBLICADO;
+    let k = 0;
+    for (const [nome, d] of saida) {
+      status("Criptografando " + nome + " (" + (++k) + "/" + saida.size + ")…");
+      baixarJSON(await cifrar(d, senha, sal), nome);
+      await new Promise(r => setTimeout(r, 300));
+    }
+    status(saida.size + (saida.size === 1 ? " arquivo exportado com senha." : " arquivos exportados com senha: publique todos juntos."));
+  } catch (e) { status("Erro ao exportar: " + (e.message || e)); }
+}
+
+/* O bloco de reabertura mais novo entre o publicado e o calculado aqui: guarda as O.S abertas dos meses passados */
+async function reaberturaAnterior() {
+  const locais = [PUBLICADO, await lerPCM("dados-calculados")].filter(d => d && d.areas && d.areas.tiago && d.areas.tiago.reabertura);
+  locais.sort((a, b) => b.fim_iso.localeCompare(a.fim_iso) || 0);
+  return locais.length ? locais[0].areas.tiago.reabertura : null;
 }
 
 async function recalcularPainel() {
@@ -2925,7 +3116,8 @@ async function recalcularPainel() {
     const bases = await listarBases();
     if (!bases.length) { if (status) status.textContent = "Nenhum arquivo para calcular."; if (btn) btn.disabled = false; return; }
     if (typeof PAINEL_CALCULO === "undefined") { if (status) status.textContent = "painel-calculo.js não carregado. Coloque-o ao lado do index.html."; if (btn) btn.disabled = false; return; }
-    const entrada = { o706: [], oficina: null, b141: null, caixinha: [], carlos: null, abastecimentos: [], perifericos: null, cameras: [], camerasHist: [], historico: null, movimentacoes: null, osPowerBI: null };
+    const entrada = { o706: [], oficina: null, b141: null, caixinha: [], carlos: null, abastecimentos: [], perifericos: null, cameras: [], camerasHist: [], historico: null, movimentacoes: null, osPowerBI: null, reabertura: null };
+    entrada.reaberturaAnterior = await reaberturaAnterior();
     for (const b of bases) {
       if (status) status.textContent = "Lendo " + b.nome + "…";
       const buf = await lerPCM(b.id);
