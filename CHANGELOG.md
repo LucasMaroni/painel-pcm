@@ -13,6 +13,20 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.8.2 — 16/12/2026
+
+**Publicado por:** Paulo Araujo (pnepomuceno20).
+**Feito com apoio do Claude Code (IA)**; mudanças pedidas e aprovadas por Paulo Araujo antes da publicação.
+
+### Corrigido
+- **Thermo King zerado em Revisões:** a aba THERMO KING passou a trazer a placa na coluna CARRETA, e o painel só aceitava PLACA. Agora aceita as duas.
+- Aba da planilha de revisões preenchida e sem a coluna da placa: o Recalcular avisa, em vez de mostrar zero.
+
+### Alterado
+- **Tempos sem arredondar a hora,** no padrão do portal: "16h 58min" no lugar de "17,0 h", e "2d 18h 58min" no lugar de "2,8 dias". Vale para o MTTR, a mediana, o tempo por semana e o tempo de aceite. O cálculo não mudou, só a forma de mostrar.
+
+---
+
 ## v1.8.1 — 15/12/2026
 
 **Publicado por:** Paulo Araujo (pnepomuceno20).

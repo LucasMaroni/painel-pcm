@@ -344,10 +344,16 @@
   // Vira as mesmas cinco listas do formato antigo (Cavalos, Tacógrafo, Thermo King, Realizados, Cancelados):
   // os indicadores de Revisões não mudam.
   const abaPorNome = (abas, nome) => { const k = Object.keys(abas || {}).find((n) => txt(n) === txt(nome)); return k ? abas[k] : null; };
-  /** Linhas da aba com o cabeçalho na linha (entre as 6 primeiras) que tem a coluna PLACA. */
-  function tabelaRevisoes(linhas) {
-    const h = (linhas || []).slice(0, 6).findIndex((l) => (l || []).map(txt).includes("PLACA"));
-    if (h < 0) return { d: [], cab: new Set() };
+  /** Linhas da aba com o cabeçalho na linha (entre as 6 primeiras) que tem a coluna PLACA. A aba THERMO KING de dez/2026
+      traz a placa em CARRETA. Aba preenchida sem nenhuma das duas é erro: antes virava zero calado (v1.8.2). */
+  function tabelaRevisoes(linhas, aba) {
+    const acha = (c) => (linhas || []).slice(0, 6).findIndex((l) => (l || []).map(txt).includes(c));
+    const placa = acha("PLACA") >= 0 ? "PLACA" : "CARRETA", h = acha(placa);
+    if (h < 0) {
+      if ((linhas || []).filter((l) => (l || []).filter((c) => !vazio(c)).length > 1).length > 1) throw new Error(`A aba ${aba} da planilha de revisões não tem a coluna PLACA.`);
+      return { d: [], cab: new Set() };
+    }
+    if (placa !== "PLACA") linhas = linhas.map((l, i) => (i === h ? l.map((c) => (txt(c) === placa ? "PLACA" : c)) : l));
     return { d: objetos(linhas, h, txt).filter((x) => !vazio(x.PLACA)), cab: new Set(linhas[h].map(txt)) };
   }
   function prepararRevisoes({ d, cab }, tipo) {
@@ -362,13 +368,13 @@
     return d;
   }
   function lerRevisoesPendentes(abas) {
-    const pend = prepararRevisoes(tabelaRevisoes(abaPorNome(abas, "REVISÕES E TACÓGRAFOS")), null);
-    const hist = prepararRevisoes(tabelaRevisoes(abaPorNome(abas, "HISTORICO DE AGENDAMENTOS")), null);
+    const pend = prepararRevisoes(tabelaRevisoes(abaPorNome(abas, "REVISÕES E TACÓGRAFOS"), "REVISÕES E TACÓGRAFOS"), null);
+    const hist = prepararRevisoes(tabelaRevisoes(abaPorNome(abas, "HISTORICO DE AGENDAMENTOS"), "HISTORICO DE AGENDAMENTOS"), null);
     return {
       "Cavalos": pend.filter((x) => x.tipo === "Revisão"),
       "Tacógrafo": pend.filter((x) => x.tipo === "Tacógrafo"),
-      "Thermo King": prepararRevisoes(tabelaRevisoes(abaPorNome(abas, "THERMO KING")), "Thermo King"),
-      "Realizados": prepararRevisoes(tabelaRevisoes(abaPorNome(abas, "REALIZADOS")), null),
+      "Thermo King": prepararRevisoes(tabelaRevisoes(abaPorNome(abas, "THERMO KING"), "THERMO KING"), "Thermo King"),
+      "Realizados": prepararRevisoes(tabelaRevisoes(abaPorNome(abas, "REALIZADOS"), "REALIZADOS"), null),
       "Cancelados": hist.filter((x) => { const m = txt(x["MOTIVO CANCELAMENTO"]); return m !== "" && m !== "-"; }),
     };
   }
@@ -1593,7 +1599,7 @@
     } catch { return []; }
   }
 
-  const VERSAO = "2026-12-15.5";   // v1.8.0: áreas sem nomes, configuração protegida, ano da planilha de Periféricos e fotos só no mês corrente
+  const VERSAO = "2026-12-16.1";   // v1.8.0: áreas sem nomes, configuração protegida, ano da planilha de Periféricos e fotos só no mês corrente
 
   // Troca só o cenário atual de um resultado do mês corrente por um histórico novo do Portal, sem reenviar as
   // 706: a marca vem do mapa da frota guardado no último cálculo completo.

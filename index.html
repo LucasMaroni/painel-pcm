@@ -715,13 +715,13 @@ body {
 <div id="dev-overlay" class="dev-overlay" hidden></div>
 
 <!-- O cálculo; o leitor de planilhas (xlsx-bundle.js) é carregado só no Recalcular, ver carregarLeitor -->
-<script src="painel-calculo.js?v=20261215e" onerror=""></script>
+<script src="painel-calculo.js?v=20261216a" onerror=""></script>
 
 <script>
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
-const VERSAO_PAINEL = "1.8.1";
+const VERSAO_PAINEL = "1.8.2";
 let D = null;
 let PORTAL = null;
 let quieto = false;
@@ -1145,13 +1145,12 @@ const moeda2 = v => v == null ? "—" : "R$ " + nf2.format(v);
 const nomeDoMes = ym => ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro",
   "outubro", "novembro", "dezembro"][Number(String(ym || "").slice(5, 7)) - 1] || "";
 const pct = v => v == null ? "—" : nf1.format(v) + "%";
-/* Horas: a unidade sai do valor final, para a contagem não trocar de unidade no meio. */
-function fmtHoras(final) {
-  if (final == null) return () => "—";
-  if (final < 1) return v => nf0.format(v * 60) + " min";
-  if (final < 48) return v => nf1.format(v) + " h";
-  return v => nf1.format(v / 24) + " dias";
-}
+/* Tempo como no portal, sem arredondar a hora (v1.8.2): "7 min", "16h 58min", "2d 18h 58min". Antes era "17,0 h" e "2,8 dias". */
+const fmtMin = v => {
+  const t = Math.round(v), d = Math.floor(t / 1440), h = Math.floor(t % 1440 / 60), m = String(t % 60).padStart(2, "0") + "min";
+  return t < 60 ? t + " min" : (d ? d + "d " : "") + h + "h " + m;
+};
+const fmtHoras = final => final == null ? () => "—" : v => fmtMin(v * 60);
 const horas = v => fmtHoras(v)(v);
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 
@@ -2307,7 +2306,6 @@ const TELAS = {
    - o cartão "Tempo de aceite" no resumo (áreas com departamento no portal; ficha: Revisões, Semirreboques,
      Oficina, S.O.S, Concessionárias, Acidentes). Média do aceite dos casos do período, % no SLA e variação;
    - uma seção "Vagas em aberto" (todas as áreas), com as vagas do Portal de Disponibilidade. */
-const fmtMin = v => v < 60 ? nf0.format(v) + " min" : Math.floor(v / 60) + "h " + String(Math.round(v % 60)).padStart(2, "0") + "min";
 /* Meta do tempo de aceite (documento oficial, 17/11, S.O.S): meta inicial de `de` min (20); QUANDO o time chegar
    a ela (`inicio` = essa data), mantém `dias` dias (15) e depois −`passo` min (5) a cada `dias` dias, até `ate` min
    (10). Vale a meta do último dia do período. Sem `inicio` (ainda não chegou): a meta é a inicial. */
