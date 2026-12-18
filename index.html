@@ -689,6 +689,10 @@ body {
   <header class="topo">
     <div id="cab"></div>
     <div class="controles">
+      <div class="seg" id="abas" role="group" aria-label="Abas do painel">
+        <button type="button" data-aba="painel" aria-pressed="true">Indicadores</button>
+        <button type="button" data-aba="campanha" aria-pressed="false">Campanha</button>
+      </div>
       <div class="filtro" id="filtro-area"></div>
       <div class="filtro" id="periodos"></div>
       <button class="btn-tema" id="btn-tema" title="Alternar tema" aria-label="Alternar tema">
@@ -702,7 +706,7 @@ body {
   </header>
   <main class="pagina" id="pagina"></main>
 
-  <footer class="rodape"><span id="rodape-fonte"></span><span>← → troca de área · F tela cheia · ☀/☾ tema</span></footer>
+  <footer class="rodape"><span id="rodape-fonte"></span><span><span class="so-painel">← → troca de área · </span>F tela cheia · ☀/☾ tema</span></footer>
 </div>
 <div class="dica" id="dica" role="tooltip"></div>
 
@@ -716,12 +720,15 @@ body {
 
 <!-- O cálculo; o leitor de planilhas (xlsx-bundle.js) é carregado só no Recalcular, ver carregarLeitor -->
 <script src="painel-calculo.js?v=20261216a" onerror=""></script>
+<!-- Aba Campanha: as contas e a tela -->
+<script src="campanha-calculo.js?v=20261218e"></script>
+<script src="campanha.js?v=20261218e"></script>
 
 <script>
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
-const VERSAO_PAINEL = "1.8.2";
+const VERSAO_PAINEL = "1.10.0";
 let D = null;
 let PORTAL = null;
 let quieto = false;
@@ -2863,6 +2870,7 @@ function telaCheia() {
   document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
 }
 function tecla(k) {
+  if (window.CAMPANHA && CAMPANHA.aberta() && k !== "f" && k !== "F") return;   /* na aba Campanha as setas não trocam de área */
   const i = AREAS.findIndex(a => a.id === estado.area);
   if (k === "ArrowRight") troca({ area: AREAS[(i + 1) % AREAS.length].id });
   else if (k === "ArrowLeft") troca({ area: AREAS[(i - 1 + AREAS.length) % AREAS.length].id });
@@ -2886,7 +2894,8 @@ atualizaRodape();
 if (estado.area === "custos" && !location.hash.slice(1).split("/")[1] && !new URLSearchParams(location.search).get("mes")) estado.periodo = "mes";
 avisaPronto();
 await ENTRADA;
-render();
+if (window.CAMPANHA) CAMPANHA.ligar(render);   /* desenha a aba que estiver aberta */
+else { document.getElementById("abas").remove(); render(); }   /* sem os arquivos da campanha, o painel segue igual */
 } /* fim de renderizarDashboard */
 
 /* ───────── Ferramentas do desenvolvedor ───────── */
@@ -3215,6 +3224,10 @@ async function exportarDados() {
         else if (await existeArquivo(nome)) throw new Error("não consegui ler o " + nome + " publicado. Nada ficou completo: tente de novo.");
         else if (!saida.has(nome)) falhas++;
       }
+      /* senha nova: a campanha publicada vai junto, para continuar abrindo com a mesma senha do painel */
+      const campanha = await buscaJSON("campanha.json");
+      if (campanha) saida.set("campanha.json", campanha);
+      else if (await existeArquivo("campanha.json")) throw new Error("não consegui ler o campanha.json publicado. Nada ficou completo: tente de novo.");
     }
     for (const ym of await lerPCM("dados-meses-lista") || []) {   /* meses recalculados neste navegador, como antes */
       if (ym >= mesAtual || (todos && saida.has("dados-" + ym + ".json"))) continue;   /* troca de senha não muda mês fechado */
