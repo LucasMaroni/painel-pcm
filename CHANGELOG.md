@@ -13,8 +13,9 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
-## v1.10.0 — em revisão (ainda não publicada)
+## v1.10.0 — 18/12/2026
 
+**Publicado por:** Paulo Araujo (pnepomuceno20).
 **Feito com apoio do Claude Code (IA)**; regras e visual definidos por Paulo Araujo.
 A v1.9.0 está reservada para os projetos salvos pelo n8n, em preparação.
 
@@ -47,9 +48,6 @@ Os dados publicados e as outras áreas do painel não mudaram.
 
 ### Pendente
 - **Saúde de frota (rastreadores):** falta o relatório do sistema de rastreamento. Fica em "Aguardando" e não entra no % do gestor.
-
-### Antes de publicar
-- Exportar o `campanha.json` com a senha, incluir na branch e trocar o título desta entrada pela data.
 
 ---
 
