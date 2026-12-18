@@ -15,6 +15,9 @@ Os indicadores são calculados no portal (CDF) a partir das planilhas da pasta
 | `.githooks/pre-commit` | Trava que impede publicar dado sem senha ou arquivo fora da lista. |
 | `dados.json` | Dados do **mês corrente**. É o que o painel abre por padrão. |
 | `dados-AAAA-MM.json` | Dados de um **mês fechado** (ex.: `dados-2026-11.json` = novembro de 2026). |
+| `campanha.js` e `campanha-calculo.js` | A aba **Campanha**: a tela e as regras de cálculo. |
+| `campanha.json` | Resultado da campanha, criptografado com a mesma senha. |
+| `logo-grupo-maroni.jpg` | Logo do quadro da aba Campanha. |
 
 > **Não apague o `dados.json`.** Sem ele o painel não tem o que mostrar e abre pedindo as planilhas.
 
@@ -22,7 +25,7 @@ Os indicadores são calculados no portal (CDF) a partir das planilhas da pasta
 
 O **Exportar dados.json** pede uma senha e gera os arquivos criptografados; quem abre o painel digita a mesma senha.
 
-- **Primeira vez ou senha nova:** saem todos os meses. Publicar todos juntos, senão os meses ficam com senhas diferentes.
+- **Primeira vez ou senha nova:** saem todos os meses e o `campanha.json`. Publicar todos juntos, senão os arquivos ficam com senhas diferentes.
 - **Atualização normal:** deixar a senha em branco mantém a atual. Sai o `dados.json` e, se o 706 enviado tiver meses anteriores, saem também os `dados-AAAA-MM.json` recalculados. **Para não mudar um mês fechado, publicar só o `dados.json`.**
 - **A senha não fica no repositório.** Guardar em lugar seguro e nunca escrever em commit, issue ou arquivo do projeto. Sem ela, os arquivos não abrem.
 - **Há nomes de pessoas nos dados** (gestores, solicitantes e mecânicos). A senha é a mesma para todos: passar só a quem precisa ver o painel e trocar quando alguém com a senha sair. O login com a conta Microsoft é o plano B.
@@ -39,7 +42,7 @@ As áreas são identificadas pelo assunto (`#custos`, `#oficina`, `#sos`...). Os
 
 O que entra neste repositório fica público e continua no histórico mesmo depois de apagado. São três barreiras:
 
-- **No computador, antes do commit:** `.githooks/pre-commit` bloqueia `dados*.json` sem senha e qualquer arquivo fora da lista (planilha, PDF, `.env`...). Ligar uma vez em cada clone: `git config core.hooksPath .githooks`. Arquivo novo que deva ser público: acrescentar o nome à lista desse arquivo.
+- **No computador, antes do commit:** `.githooks/pre-commit` bloqueia `dados*.json` e `campanha.json` sem senha e qualquer arquivo fora da lista (planilha, PDF, `.env`...). Ligar uma vez em cada clone: `git config core.hooksPath .githooks`. Arquivo novo que deva ser público: acrescentar o nome à lista desse arquivo.
 - **No GitHub, a cada envio:** a ação *Conferir publicação* faz a mesma conferência, inclusive nos uploads pelo site, e falha se algo passar. O aviso vem depois do envio: ela não impede a publicação.
 - **No painel:** dado publicado sem senha não abre e mostra um aviso.
 
@@ -65,6 +68,23 @@ Para abrir direto um mês fechado: `https://lucasmaroni.github.io/painel-pcm/?me
 1. No gerenciador do painel: enviar as planilhas, **Recalcular** e **Exportar dados.json** (com a senha). O `dados.json` gerado direto no portal sai sem senha: não publicar.
 2. Substituir o `dados.json` do repositório e publicar (commit + push, ou upload pelo GitHub).
 3. Conferir no site o rodapé "Dados de … · gerado …" depois que o deploy terminar (aba **Actions**).
+
+## Aba Campanha (desde a v1.10.0)
+
+As metas da Campanha de Manutenção de dezembro de 2026, por departamento, com a mesma senha do painel. Clicar em um indicador abre a conta, a regra e a lista por trás do número. Link direto: `https://lucasmaroni.github.io/painel-pcm/#campanha`.
+
+**Para atualizar:**
+
+1. Na aba, botão **Atualizar planilhas**: a janela diz o que extrair de cada sistema. Enviar todas de uma vez.
+2. Conferir a **data de corte** (o dia anterior ao da extração) e os avisos. O sinal ⚠ marca número parcial.
+3. **Exportar campanha.json**: sai com a senha do painel.
+4. Publicar só o `campanha.json` e conferir no site o rodapé "Campanha: dados até …".
+
+As planilhas e a prévia ficam só no navegador de quem enviou. Os outros veem o resultado depois que o `campanha.json` é publicado.
+
+**Fechamento:** em 31/12/2026, à noite, 706, Portal e revisões, com corte em 31/12. Em 08/01/2027, só as notas e a SLA, **no mesmo navegador**, que ainda tem as planilhas de 31/12. Guardar esses arquivos: em outro navegador, é preciso enviar todos de novo.
+
+**Para mudar uma regra:** metas, mapas de setor e contas ficam em `campanha-calculo.js`. Somar 1 em `VERSAO`, trocar o `?v=` dos dois arquivos no `index.html` e exportar o `campanha.json` de novo. O que já está publicado não muda sozinho.
 
 ## Virada do mês (passo obrigatório)
 

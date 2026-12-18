@@ -13,11 +13,12 @@ cifrado='\{"cifrado":1,"voltas":[0-9]+,"sal":"[A-Za-z0-9+/=]+","iv":"[A-Za-z0-9+
 
 barrados=$(printf '%s\n' "$arquivos" | while IFS= read -r f; do
   case "$f" in
-    dados.json | dados-[0-9][0-9][0-9][0-9]-[0-9][0-9].json)
+    dados.json | dados-[0-9][0-9][0-9][0-9]-[0-9][0-9].json | campanha.json)
       git show ":$f" | tr -d '\r\n' | grep -Eqx "$cifrado" || echo "  $f: dados sem senha. Exporte de novo pelo painel, com a senha." ;;
     .gitattributes | .gitignore | .nojekyll | .githooks/pre-commit | .github/workflows/conferir-publicacao.yml) ;;
     CHANGELOG.md | README.md | docs/PLANO-ETAPA-2.md) ;;
     index.html | painel-calculo.js | xlsx-bundle.js | logo-maroni-escuro-marca.png) ;;
+    campanha.js | campanha-calculo.js | logo-grupo-maroni.jpg) ;;
     *) echo "  $f: não está na lista de arquivos que podem ser públicos." ;;
   esac
 done)

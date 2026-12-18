@@ -13,6 +13,46 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.10.0 — em revisão (ainda não publicada)
+
+**Feito com apoio do Claude Code (IA)**; regras e visual definidos por Paulo Araujo.
+A v1.9.0 está reservada para os projetos salvos pelo n8n, em preparação.
+
+### Novo
+- **Aba Campanha:** as metas da Campanha de Manutenção de dezembro de 2026, com a mesma senha do painel. São 29 indicadores em 7 departamentos e o % do gestor, no mesmo padrão do quadro da planilha.
+- **Cada número abre:** a conta, a regra em palavras e a lista de O.S, chamados, veículos ou notas por trás dele, com filtro, busca e o que fazer em cada caso.
+- **Atualizar planilhas:** a aba reconhece as cinco planilhas pelos nomes das colunas, calcula no navegador e exporta o `campanha.json` com a senha do painel. Avisa quando uma planilha não cobre o período ou parece cortada, e marca com ⚠ os números parciais.
+
+### Regras diferentes da planilha (definidas em 18/12/2026)
+- **Retorno de serviços:** o ponto 0 é a primeira O.S do veículo no setor, dentro do mês. Conta cada O.S seguinte, de qualquer setor de manutenção, aberta de 24 horas a 30 dias depois do encerramento dela. O.S abertas a menos de 24 horas uma da outra são a mesma visita e contam uma vez. Carretas conta só carretas; Oficina conta cavalos e carretas. Na planilha, as duas colunas tinham a mesma fórmula.
+- **Carreta ou cavalo pela marca,** porque o tipo de veículo do 706 vem errado.
+- **Fora da conta:** a placa de uso interno e as O.S do setor Sinistro.
+- **Notas fiscais:** só a aba MARONI + TKS da planilha do financeiro.
+
+### Alterado
+- **Exportar com senha nova:** o `campanha.json` publicado sai junto com os meses.
+- **Trava de publicação:** bloqueia também o `campanha.json` sem senha, e os arquivos da aba entram na lista.
+- **Cabeçalho:** botões Indicadores e Campanha. Em janela estreita ele ocupa mais uma linha; no celular, o filtro de mês deixa de ficar cortado.
+
+Os dados publicados e as outras áreas do painel não mudaram.
+
+### Conferido
+- **Contas, com as planilhas de 18/12/2026:** os 28 valores em que a regra não mudou são iguais aos da planilha, no corte de 15/12. Retorno, O.S abertas e TMM, que mudaram, são iguais a uma conta feita à parte nos cortes de 15/12 e 17/12, inclusive a lista de O.S do retorno.
+- **Painel atual:** 9 áreas em 7 tamanhos de tela, comparadas com a v1.8.2, com dados de teste. Textos e números iguais em todas; a partir de 1280 px de largura, as telas são idênticas.
+- **Na aba, no Edge:** planilha errada, colunas fora de ordem, SLA em partes, troca da data de corte, números no limite da meta, teclado, tema escuro e celular.
+- **Senha:** outra pessoa abre a campanha só com a senha; com a senha trocada, o `campanha.json` exportado junto abre com os mesmos números.
+- **Trava:** `campanha.json` sem senha, vazio ou com campo aberto, planilha e cópia do código, todos bloqueados.
+- Sem o `campanha.json` ou sem os arquivos da aba, o painel abre normalmente.
+- **Não testado:** a aba no endereço do GitHub Pages, com a senha real.
+
+### Pendente
+- **Saúde de frota (rastreadores):** falta o relatório do sistema de rastreamento. Fica em "Aguardando" e não entra no % do gestor.
+
+### Antes de publicar
+- Exportar o `campanha.json` com a senha, incluir na branch e trocar o título desta entrada pela data.
+
+---
+
 ## v1.8.2 — 16/12/2026
 
 **Publicado por:** Paulo Araujo (pnepomuceno20).
