@@ -719,7 +719,7 @@ body {
 <div id="dev-overlay" class="dev-overlay" hidden></div>
 
 <!-- O cálculo; o leitor de planilhas (xlsx-bundle.js) é carregado só no Recalcular, ver carregarLeitor -->
-<script src="painel-calculo.js?v=20261216a" onerror=""></script>
+<script src="painel-calculo.js?v=20261221a" onerror=""></script>
 <!-- Aba Campanha: as contas e a tela -->
 <script src="campanha-calculo.js?v=20261218e"></script>
 <script src="campanha.js?v=20261218e"></script>
@@ -2137,10 +2137,6 @@ const TELAS = {
           sub: e ? [el("b", null, pct(100 - (e.pctLancado || 0))), " do total de emitidas"]
                  : "Envie Notas Fiscais Emitidas no gerenciador",
           chip: e ? chip(e.var_naoLancadas, "menor", rotAnterior(pid)) : null },
-        { rot: "Sem OS", extra: "fora das regras · ▼ menor é melhor", v: t ? t.semOS : null, fmt: inteiro, cor: "var(--s3)",
-          sub: t ? [el("b", null, inteiro(t.semOS)), " de ", el("b", null, inteiro(t.manut)), " notas de manutenção sem OS"]
-                 : "Nenhuma fonte de dados fornecida",
-          chip: t ? chip(t.var_semOS, "menor", rotAnterior(pid)) : null },
       ],
       blocos: [
         ["Notas emitidas por dia", "lançadas × não lançadas · pela planilha NF", b => {
@@ -2163,11 +2159,6 @@ const TELAS = {
           tabela(b, ["Nota", "Emitente", "Valor", "Emissão"], e.listaNaoLanc.map(x => ({ celulas: [x.nf, x.emitente, x.valor, x.emissao] })));
           if (e.naoLancadas > e.listaNaoLanc.length) b.append(el("p", "bloco__nota", "As " + inteiro(e.listaNaoLanc.length) + " mais recentes de " + inteiro(e.naoLancadas) + "."));
         }, "Notas da planilha Notas Fiscais Emitidas com STATUS NF = NÃO LANÇADO."],
-        ["Notas de manutenção sem OS", t ? inteiro(t.semOS) + " no período" : null, b => {
-          if (!t || !t.semOS) { b.append(el("p", "bloco__nota", t ? "Nenhuma nota de manutenção sem OS no período." : "Nenhuma fonte de dados fornecida")); return; }
-          tabela(b, ["Fornecedor", "Nota", "Tipo", "Lançada"], t.lista.map(x => ({ celulas: [x.fornecedor, x.docto, TIPO[x.tipo] || "—", x.lanc] })));
-          if (t.semOS > t.lista.length) b.append(el("p", "bloco__nota", "As " + inteiro(t.lista.length) + " mais recentes de " + inteiro(t.semOS) + "."));
-        }, "Notas cuja tarefa é manutenção, peças, guincho, pneu ou revisão e que entraram no 141 sem número de OS."],
       ],
     };
   },
