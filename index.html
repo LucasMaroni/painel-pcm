@@ -840,6 +840,7 @@ async function abrirCifrado(env) {
 let CONFIG_PAINEL = null;
 const quem = id => (CONFIG_PAINEL && CONFIG_PAINEL.areas[id] || {}).curto || "responsável";
 function usaConfig(c) {
+  if (c.areas && c.areas.notas) { c.areas.notas.curto = "Amanda"; c.areas.notas.gestor = "Amanda Lima Soares"; }
   CONFIG_PAINEL = c;
   if (window.PAINEL_CALCULO) PAINEL_CALCULO.configurar(c);
 }
