@@ -1608,7 +1608,7 @@
     { id: "osPowerBI", rotulo: "O.S em aberto · Power BI", re: /^ordem de servi/i, exemplo: "Ordem de Serviço Power BI.xlsx" },
     // v1.7.0: a lista vem sempre inteira, então o arquivo novo substitui o anterior no gerenciador (substitui).
     { id: "reabertura", rotulo: "Reabertura de O.S · lista de solicitações", re: /^reabertura/i, substitui: true, exemplo: "Reabertura Lists.xlsx" },
-    { id: "notasfiscais", rotulo: "Notas Fiscais · emitidas (QIVE)", re: /^notas\s*fiscais/i, substitui: true, exemplo: "NOTAS FISCAIS ....xlsx" },
+    { id: "notasfiscais", rotulo: "Notas Fiscais Emitidas", re: /^notas\s*fiscais\s*emitidas/i, substitui: true, exemplo: "Notas Fiscais Emitidas.xlsx" },
   ];
   /**
    * Só as colunas que o cálculo usa de cada base grande, na mesma posição de cabeçalho. É o que o navegador guarda

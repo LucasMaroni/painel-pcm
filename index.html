@@ -2117,7 +2117,7 @@ const TELAS = {
       ],
     };
   },
-  /* Notas fiscais. Cruza as notas emitidas (planilha NOTAS FISCAIS, aba MARONI + TKS) com as lançadas (141).
+  /* Notas fiscais. Cruza as notas emitidas (Notas Fiscais Emitidas, aba MARONI + TKS) com as lançadas (141).
      Indicadores: emitidas × lançadas, notas sem OS (fora das regras de faturamento) e notas não lançadas. */
   notas(a, pid) {
     const t = a.notas ? a.notas[pid] || null : null;
@@ -2127,7 +2127,7 @@ const TELAS = {
       resumo: [
         { rot: "Notas emitidas", extra: "no período · pela planilha NF", v: e ? e.total : null, fmt: inteiro, cor: "var(--o2)",
           sub: e ? [el("b", null, inteiro(e.lancadas)), " lançadas · ", el("b", null, inteiro(e.naoLancadas)), " não lançadas"]
-                 : "Envie a planilha NOTAS FISCAIS no gerenciador",
+                 : "Envie Notas Fiscais Emitidas no gerenciador",
           chip: e ? chip(e.var_total, "maior", rotAnterior(pid)) : null },
         { rot: "Lançadas no 141", extra: "cruzamento com emitidas", v: e ? e.cruzadas : (t ? t.total : null), fmt: inteiro, cor: "var(--g1)",
           sub: e ? [el("b", null, pct(e.pctCruzado141)), " das emitidas encontradas no 141"]
@@ -2135,7 +2135,7 @@ const TELAS = {
           chip: e ? chip(e.var_cruzadas, "maior", rotAnterior(pid)) : (t ? chip(t.var_total, "maior", rotAnterior(pid)) : null) },
         { rot: "Não lançadas", extra: "▼ menor é melhor", v: e ? e.naoLancadas : null, fmt: inteiro, cor: "var(--s2)",
           sub: e ? [el("b", null, pct(100 - (e.pctLancado || 0))), " do total de emitidas"]
-                 : "Envie a planilha NOTAS FISCAIS no gerenciador",
+                 : "Envie Notas Fiscais Emitidas no gerenciador",
           chip: e ? chip(e.var_naoLancadas, "menor", rotAnterior(pid)) : null },
         { rot: "Sem OS", extra: "fora das regras · ▼ menor é melhor", v: t ? t.semOS : null, fmt: inteiro, cor: "var(--s3)",
           sub: t ? [el("b", null, inteiro(t.semOS)), " de ", el("b", null, inteiro(t.manut)), " notas de manutenção sem OS"]
@@ -2150,7 +2150,7 @@ const TELAS = {
             dica: [d.dia, inteiro(d.lancadas) + " lançadas · " + inteiro(d.naoLancadas) + " não lançadas"] })),
             { densa: e.dias.length > 8 });
           b.append(legenda([["Lançadas", "var(--g1)"], ["Não lançadas", "var(--s2)"]]));
-        }, "Data de emissão das notas da planilha NOTAS FISCAIS. Verde: lançadas · vermelho: não lançadas."],
+        }, "Data de emissão das notas. Verde: lançadas · vermelho: não lançadas."],
         ["Notas lançadas por dia", "produtos × serviços · pelo 141", b => {
           if (!t || !t.dias.length) { semFonte(b); return; }
           colunas(b, t.dias.map(d => ({ rot: d.dia.slice(0, 2), atual: true, txt: inteiro(d.p + d.s + d.o),
@@ -2159,10 +2159,10 @@ const TELAS = {
             { densa: t.dias.length > 8 });
         }, "Data de lançamento (DAT. REFER) das notas do 141. Azul: produtos · amarelo: serviços · verde: CT-e e outras."],
         ["Notas não lançadas", e ? inteiro(e.naoLancadas) + " no período" : null, b => {
-          if (!e || !e.naoLancadas) { b.append(el("p", "bloco__nota", e ? "Nenhuma nota não lançada no período." : "Envie a planilha NOTAS FISCAIS no gerenciador")); return; }
+          if (!e || !e.naoLancadas) { b.append(el("p", "bloco__nota", e ? "Nenhuma nota não lançada no período." : "Envie Notas Fiscais Emitidas no gerenciador")); return; }
           tabela(b, ["Nota", "Emitente", "Valor", "Emissão"], e.listaNaoLanc.map(x => ({ celulas: [x.nf, x.emitente, x.valor, x.emissao] })));
           if (e.naoLancadas > e.listaNaoLanc.length) b.append(el("p", "bloco__nota", "As " + inteiro(e.listaNaoLanc.length) + " mais recentes de " + inteiro(e.naoLancadas) + "."));
-        }, "Notas da planilha NOTAS FISCAIS com STATUS NF = NÃO LANÇADO."],
+        }, "Notas da planilha Notas Fiscais Emitidas com STATUS NF = NÃO LANÇADO."],
         ["Notas de manutenção sem OS", t ? inteiro(t.semOS) + " no período" : null, b => {
           if (!t || !t.semOS) { b.append(el("p", "bloco__nota", t ? "Nenhuma nota de manutenção sem OS no período." : "Nenhuma fonte de dados fornecida")); return; }
           tabela(b, ["Fornecedor", "Nota", "Tipo", "Lançada"], t.lista.map(x => ({ celulas: [x.fornecedor, x.docto, TIPO[x.tipo] || "—", x.lanc] })));
@@ -2972,11 +2972,12 @@ async function abrirGerenciador() {
   const MESES_PT = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   const MESES_ROT = ["JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"];
   const rotMes = chave => MESES_ROT[Number(chave.slice(5)) - 1] + "/" + chave.slice(0, 4);
-  const SUB_POWERBI = "0-powerbi", SUB_REABERTURA = "0-reabertura";
+  const SUB_POWERBI = "0-powerbi", SUB_REABERTURA = "0-reabertura", SUB_EMISSAO = "0-emissao";
   function mesDoArquivo(b) {
     const base = window.PAINEL_CALCULO ? window.PAINEL_CALCULO.baseDoArquivo(b.nome) : null;
     if (base && base.id === "osPowerBI") return SUB_POWERBI;
     if (base && base.id === "reabertura") return SUB_REABERTURA;
+    if (base && base.id === "notasfiscais") return SUB_EMISSAO;
     if (b.mes) return b.mes;
     const n = String(b.nome).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
     const m = MESES_PT.findIndex(x => n.includes(x));
@@ -2986,7 +2987,7 @@ async function abrirGerenciador() {
     const ano = y4 ? Number(y4[0]) : (m <= env.getMonth() ? env.getFullYear() : env.getFullYear() - 1);
     return ano + "-" + String(m + 1).padStart(2, "0");
   }
-  const rotuloMes = k => k === SUB_POWERBI ? "Ordem de Serviço | Power BI" : k === SUB_REABERTURA ? "Reabertura de O.S" : k === "9999-99" ? "SEM MÊS" : rotMes(k);
+  const rotuloMes = k => k === SUB_POWERBI ? "Ordem de Serviço | Power BI" : k === SUB_REABERTURA ? "Reabertura de O.S" : k === SUB_EMISSAO ? "Emissão de Notas Fiscais" : k === "9999-99" ? "SEM MÊS" : rotMes(k);
 
   const porGrupo = {};
   bases.forEach((b, i) => { const g = grupoDoArquivo(b.nome); (porGrupo[g] || (porGrupo[g] = [])).push({ ...b, idx: i }); });
@@ -3005,6 +3006,7 @@ async function abrirGerenciador() {
       }
     }
     if (pastaAberta === "Ordem de Serviço") { porMes[SUB_POWERBI] = []; porMes[SUB_REABERTURA] = []; }
+    if (pastaAberta === "Notas Fiscais") { porMes[SUB_EMISSAO] = []; }
     (porGrupo[grupoBase(pastaAberta)] || []).forEach(b => { const k = mesDoArquivo(b); (porMes[k] || (porMes[k] = [])).push(b); });
   }
   if (!pastaMes || !porMes[subpastaAberta]) subpastaAberta = null;
