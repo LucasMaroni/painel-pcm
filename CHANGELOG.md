@@ -31,6 +31,7 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ### Corrigido
 - Na primeira publicação desta versão, a área ficava vazia por três motivos: o `?v=` do `painel-calculo.js` não mudou e o navegador continuou com o cálculo antigo; a tela procurava as notas emitidas um nível abaixo de onde o cálculo as grava; e o cruzamento usava o FORNECEDOR com o código na frente, que nunca casava. O console agora mostra a versão carregada (`[PCM] HTML v… · calculo v…`).
+- Um Recalcular feito com a versão intermediária dessa publicação ficava guardado no navegador e travava a área de Notas fiscais. Agora a área abre e pede um novo Recalcular.
 
 ### Conferido
 - **Cálculo, fora do navegador,** com o mesmo leitor e arquivos reais (706 de outubro e novembro, 141 com os lançamentos de 01 a 14/11 e a planilha da QIVE): a área sai preenchida, e nenhuma nota da TKS ou das outras filiais está no 141.

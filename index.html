@@ -2122,21 +2122,22 @@ const TELAS = {
      + CNPJ do emitente. Só entram os destinatários que aparecem no 141 (ele sai por filial); os demais vão na nota do bloco. */
   notas(a, pid) {
     const t = a.notas ? a.notas[pid] || null : null;
-    const e = a.emitidas ? a.emitidas[pid] || null : null;
+    const em = a.emitidas ? a.emitidas[pid] || null : null;
+    /* Sem "fora", é um cálculo guardado de antes do cruzamento pelo CNPJ (versão intermediária de 21/12): pede o Recalcular. */
+    const e = em && em.fora ? em : null;
+    const semE = em && !e ? "Recalcule no gerenciador: o cálculo guardado é de uma versão anterior" : "Envie Notas Fiscais Emitidas no gerenciador";
     const fora = e && e.fora.length ? " Fora da comparação, por não terem nenhuma nota no 141: " + e.fora.map(x => x.empresa + " " + inteiro(x.n)).join(" · ") + "." : "";
     return {
       resumo: [
         { rot: "Notas emitidas", extra: "no período · QIVE", v: e ? e.total : null, fmt: inteiro, cor: "var(--o2)",
-          sub: e ? [el("b", null, inteiro(e.lancadas)), " lançadas · ", el("b", null, inteiro(e.naoLancadas)), " não lançadas"]
-                 : "Envie Notas Fiscais Emitidas no gerenciador",
+          sub: e ? [el("b", null, inteiro(e.lancadas)), " lançadas · ", el("b", null, inteiro(e.naoLancadas)), " não lançadas"] : semE,
           chip: e ? chip(e.var_total, "maior", rotAnterior(pid)) : null },
         { rot: "Lançadas no 141", extra: "nº da nota + CNPJ", v: e ? e.lancadas : (t ? t.total : null), fmt: inteiro, cor: "var(--g1)",
           sub: e ? [el("b", null, pct(e.pctLancado)), " das emitidas"]
                  : (t ? [el("b", null, inteiro(t.produtos)), " produtos · ", el("b", null, inteiro(t.servicos)), " serviços"] : "Nenhuma fonte de dados fornecida"),
           chip: e ? chip(e.var_lancadas, "maior", rotAnterior(pid)) : (t ? chip(t.var_total, "maior", rotAnterior(pid)) : null) },
         { rot: "Não lançadas", extra: "▼ menor é melhor", v: e ? e.naoLancadas : null, fmt: inteiro, cor: "var(--s2)",
-          sub: e ? [el("b", null, pct(e.pctLancado === null ? null : 100 - e.pctLancado)), " das emitidas"]
-                 : "Envie Notas Fiscais Emitidas no gerenciador",
+          sub: e ? [el("b", null, pct(e.pctLancado === null ? null : 100 - e.pctLancado)), " das emitidas"] : semE,
           chip: e ? chip(e.var_naoLancadas, "menor", rotAnterior(pid)) : null },
       ],
       blocos: [
@@ -2156,7 +2157,7 @@ const TELAS = {
             { densa: t.dias.length > 8 });
         }, "Data de lançamento (DAT. REFER) das notas do 141. Azul: produtos · amarelo: serviços · verde: CT-e e outras."],
         ["Notas não lançadas", e ? inteiro(e.naoLancadas) + " no período" : null, b => {
-          if (!e || !e.naoLancadas) { b.append(el("p", "bloco__nota", e ? "Todas as notas emitidas no período estão no 141." : "Envie Notas Fiscais Emitidas no gerenciador")); return; }
+          if (!e || !e.naoLancadas) { b.append(el("p", "bloco__nota", e ? "Todas as notas emitidas no período estão no 141." : semE)); return; }
           tabela(b, ["Nota", "Emitente", "Valor", "Emissão"], e.listaNaoLanc.map(x => ({ celulas: [x.nf, x.emitente, moeda(x.valor), x.emissao] })));
           if (e.naoLancadas > e.listaNaoLanc.length) b.append(el("p", "bloco__nota", "As " + inteiro(e.listaNaoLanc.length) + " mais recentes de " + inteiro(e.naoLancadas) + "."));
         }, "Notas emitidas (QIVE) que ainda não estão no 141 com o mesmo nº e o mesmo CNPJ do emitente."],
