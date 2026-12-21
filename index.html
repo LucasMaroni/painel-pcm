@@ -729,6 +729,7 @@ body {
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
 const VERSAO_PAINEL = "1.11.0";
+console.info("[PCM] HTML v" + VERSAO_PAINEL + " · calculo v" + (typeof PAINEL_CALCULO !== "undefined" ? PAINEL_CALCULO.VERSAO : "NÃO CARREGADO"));
 let D = null;
 let PORTAL = null;
 let quieto = false;
@@ -3293,11 +3294,13 @@ async function recalcularPainel() {
       const buf = await lerPCM(b.id);
       if (!buf) continue;
       const baseInfo = PAINEL_CALCULO.baseDoArquivo(b.nome);
+      console.info("[PCM] Arquivo:", b.nome, "→ base:", baseInfo ? baseInfo.id : "NÃO RECONHECIDO");
       if (!baseInfo) { if (status) status.textContent = "Não reconheço " + b.nome + " — ignorando."; continue; }
       const livro = X.read(new Uint8Array(buf), { type: "array", cellDates: false, dense: true });
       const abas = {};
       for (const n of livro.SheetNames) abas[n] = X.utils.sheet_to_json(livro.Sheets[n], { header: 1, raw: true, defval: null, blankrows: false });
       const red = PAINEL_CALCULO.reduzir(baseInfo.id, abas);
+      if (baseInfo.id === "notasfiscais") console.info("[PCM] notasfiscais abas:", livro.SheetNames, "linhas:", red.linhas ? red.linhas.length : 0, "header:", red.linhas && red.linhas[0]);
       const arq = { nome: b.nome, mtime: b.data, ...red };
       if (baseInfo.varios) entrada[baseInfo.id].push(arq);
       else if (baseInfo.id === "b141" && entrada.b141) {
