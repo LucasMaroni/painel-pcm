@@ -13,6 +13,38 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.11.0 — 21/12/2026
+
+**Publicado por:** Lucas Alves (LucasMaroni).
+**Feito com apoio do Claude Code (IA)**; regras definidas por Lucas Alves.
+
+### Novo
+- **Notas fiscais emitidas × lançadas:** as emitidas vêm da planilha **Notas Fiscais Emitidas** (QIVE, aba MARONI + TKS), enviada no gerenciador em *Notas Fiscais › Emissão de Notas Fiscais*; as lançadas, do 141. A área mostra emitidas, lançadas no 141 e não lançadas, as emitidas por dia e a lista das não lançadas.
+
+### Regras (definidas em 21/12/2026)
+- **Lançada** é a nota que está no 141 com o mesmo nº e o mesmo CNPJ do emitente. O STATUS NF da planilha não entra. O nº sozinho repete entre fornecedores e o nome muda de grafia: no teste, nº + nome ou dia de emissão deu 3 pares falsos, e nº + CNPJ nenhum.
+- **Só entram os destinatários que aparecem no 141.** O 141 sai por filial, e a aba traz também a TKS e as outras filiais da Transmaroni. Essas notas aparecem contadas na nota do gráfico e não entram como não lançadas.
+
+### Alterado
+- **Notas fiscais:** saíram o cartão "Sem OS" e o quadro "Notas de manutenção sem OS", e a gestora aparece com o nome completo.
+- **O 141 passa a ler também a coluna CNPJ FORNECEDOR.** Não é preciso reenviar: o gerenciador guarda a planilha inteira e lê de novo a cada Recalcular.
+
+### Corrigido
+- Na primeira publicação desta versão, a área ficava vazia por três motivos: o `?v=` do `painel-calculo.js` não mudou e o navegador continuou com o cálculo antigo; a tela procurava as notas emitidas um nível abaixo de onde o cálculo as grava; e o cruzamento usava o FORNECEDOR com o código na frente, que nunca casava. O console agora mostra a versão carregada (`[PCM] HTML v… · calculo v…`).
+
+### Conferido
+- **Cálculo, fora do navegador,** com o mesmo leitor e arquivos reais (706 de outubro e novembro, 141 com os lançamentos de 01 a 14/11 e a planilha da QIVE): a área sai preenchida, e nenhuma nota da TKS ou das outras filiais está no 141.
+- **Não testado:** a tela no endereço do GitHub Pages, com a senha real.
+
+Os dados publicados não mudaram: a área aparece para todos depois do Recalcular com a planilha da QIVE e da publicação do `dados.json` exportado.
+
+### Pendente
+- **Nome no código:** o nome completo da gestora de Notas fiscais está no `index.html` (`usaConfig`), contra a regra da configuração protegida. O próximo **Exportar** leva o nome para o `config`; depois dele, tirar a linha do código.
+- **TKS e outras filiais:** entram na comparação quando houver uma base com o lançamento delas.
+- **Ainda sem fonte:** notas de serviço (NFS-e), prazo de pagamento (dias 12 e 28), estratificação dos atrasos e quadro de colaboradores.
+
+---
+
 ## v1.10.0 — 18/12/2026
 
 **Publicado por:** Paulo Araujo (pnepomuceno20).

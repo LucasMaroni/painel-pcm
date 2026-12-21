@@ -298,69 +298,61 @@
     return { notas: out, emitidas: null };
   }
 
-  const MESES_NF = { janeiro: "01", fevereiro: "02", "março": "03", marco: "03", abril: "04", maio: "05", junho: "06",
-    julho: "07", agosto: "08", setembro: "09", outubro: "10", novembro: "11", dezembro: "12" };
+  /**
+   * Notas fiscais emitidas (QIVE, aba MARONI + TKS) × lançadas (141). Lançada = está no 141 com o mesmo nº e o mesmo CNPJ
+   * do emitente: o nº sozinho repete entre fornecedores, e o nome muda de grafia e vem cortado. O STATUS NF da planilha
+   * não entra (decisão de 21/12: quem diz se a nota foi lançada é o 141).
+   */
+  const numeroNF = (v) => { const m = String(v ?? "").replace(/[.\s]/g, "").match(/\d+/); return m ? m[0].replace(/^0+/, "") : ""; };   // "000.222.344", "104/26"
+  const soDigitos = (v) => String(v ?? "").replace(/\D/g, "").replace(/^0+/, "");
+  function valorNF(v) {   // "R$ 6,021.19 " (como a QIVE exporta) ou "6.021,19"
+    if (typeof v === "number") return v;
+    const s = String(v ?? "").replace(/[^\d,.-]/g, "");
+    return num(s.lastIndexOf(",") > s.lastIndexOf(".") ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, ""));
+  }
   function lerNotasFiscais(arq) {
     if (!arq) return null;
-    const linhas = arq.linhas;
-    const cab = (linhas[0] || []).map((c) => String(c ?? "").trim());
-    if (!cab.includes("Número NF") || !cab.includes("STATUS NF")) return null;
-    return objetos(linhas, 0).map((x) => {
-      const mesStr = norm(x["MÊS"] || x.MES || "");
-      const mm = MESES_NF[mesStr] || null;
-      const emissao = data(x["DATA EMISSÃO"] || x["Data Emissão"]);
-      const anoE = emissao !== null ? String(ano(emissao)) : null;
-      return {
-        nf: String(x["Número NF"] ?? "").trim(),
-        emitente: String(x["Nome Emitente"] ?? "").trim().toUpperCase(),
-        cnpj: String(x["CNPJ Emitente"] ?? "").replace(/\D/g, ""),
-        valor: String(x["Valor Qive"] ?? "").replace(/[R$\s.]/g, "").replace(",", "."),
-        mes: mm && anoE ? anoE + "-" + mm : null,
-        emissao,
-        lancado: /LAN.ADO/i.test(String(x["STATUS NF"] ?? "")) && !/N.O/i.test(String(x["STATUS NF"] ?? "")),
-      };
-    }).filter((x) => x.nf && x.mes);
+    const cab = (arq.linhas[0] || []).map((c) => String(c ?? "").trim());
+    if (!cab.includes("Número NF") || !cab.includes("DATA EMISSÃO")) return null;
+    return objetos(arq.linhas, 0).map((x) => ({
+      num: numeroNF(x["Número NF"]), nf: String(x["Número NF"] ?? "").trim(),
+      emitente: String(x["Nome Emitente"] ?? "").replace(/&amp;/gi, "&").trim().toUpperCase(), cnpj: soDigitos(x["CNPJ Emitente"]),
+      valor: valorNF(x["Valor Qive"]), emissao: data(x["DATA EMISSÃO"]),
+      dest: soDigitos(x["CNPJ Destinatário"]), empresa: String(x["Empresa Destinatária"] ?? "").trim() || "Sem empresa",
+    })).filter((x) => x.num && x.emissao !== null);
   }
 
-  function cruzarNotas(emitidas, lancadas141, periodos, iniMes, ultimoDia) {
-    if (!emitidas || !emitidas.length) return null;
-    const chave141 = new Set();
-    if (lancadas141) {
-      for (const x of lancadas141) {
-        const docto = String(x["Nº DOCTO."] ?? "").trim();
-        const forn = String(x.FORNECEDOR ?? "").trim().toUpperCase();
-        if (docto) chave141.add(docto + "|" + forn);
-      }
-    }
+  function cruzarNotas(emitidas, n141, periodos, iniMes, ultimoDia) {
+    const no141 = new Set((n141 || []).map((x) => numeroNF(x["Nº DOCTO."]) + "|" + soDigitos(x["CNPJ FORNECEDOR"])));
+    const notas = emitidas.map((e) => ({ ...e, lancada: no141.has(e.num + "|" + e.cnpj) }));
+    // O 141 sai por filial e a aba traz também a TKS e as outras filiais: destinatário sem nenhuma nota no 141 fica fora
+    // da comparação, senão todas as notas dele contariam como não lançadas.
+    const cobertos = new Set(notas.filter((e) => e.lancada).map((e) => e.dest));
+    const comparadas = notas.filter((e) => cobertos.has(e.dest)), fora = notas.filter((e) => !cobertos.has(e.dest));
+    const empresasNo141 = new Set(comparadas.map((e) => e.empresa));
+    const rotFora = (e) => (empresasNo141.has(e.empresa) ? e.empresa + " (outras filiais)" : e.empresa);
+    const emP = (l, a, b) => l.filter((x) => x.emissao >= a && x.emissao < b);
+    const resumo = (l) => { const lancadas = l.filter((x) => x.lancada).length; return { total: l.length, lancadas, naoLancadas: l.length - lancadas }; };
     const iniAnt = inicioMes(iniMes - DIA);
-    const emP = (a, b) => emitidas.filter((x) => x.emissao !== null && x.emissao >= a && x.emissao < b);
-    const resumo = (l) => {
-      const total = l.length;
-      const lancadas = l.filter((x) => x.lancado).length;
-      const naoLancadas = total - lancadas;
-      const cruzadas = l.filter((x) => {
-        const docto = x.nf;
-        return chave141.has(docto + "|" + x.emitente);
-      }).length;
-      const semLanc141 = total - cruzadas;
-      return { total, lancadas, naoLancadas, cruzadas, semLanc141 };
-    };
     const out = {};
     periodos.forEach((p, i) => {
-      const l = emP(p.ini, p.fim), r = resumo(l);
+      const l = emP(comparadas, p.ini, p.fim), r = resumo(l);
       const ant = p.id === "mes" ? [iniAnt, iniAnt + (p.fim - p.ini)] : i > 0 ? [periodos[i - 1].ini, periodos[i - 1].fim] : null;
-      const la = ant ? emP(ant[0], ant[1]) : [];
+      const la = ant ? emP(comparadas, ant[0], ant[1]) : [];
       const ra = la.length ? resumo(la) : null;
       const dias = [];
       for (let d = p.ini; d < Math.min(p.fim, ultimoDia + DIA); d += DIA) {
         const ld = l.filter((x) => diaDe(x.emissao) === d);
-        dias.push({ dia: fDM(d), total: ld.length, lancadas: ld.filter((x) => x.lancado).length, naoLancadas: ld.filter((x) => !x.lancado).length });
+        dias.push({ dia: fDM(d), total: ld.length, lancadas: ld.filter((x) => x.lancada).length, naoLancadas: ld.filter((x) => !x.lancada).length });
       }
-      const listaNaoLanc = l.filter((x) => !x.lancado).sort((a, b) => b.emissao - a.emissao).slice(0, 50)
-        .map((x) => ({ nf: x.nf, emitente: x.emitente, valor: x.valor, emissao: fDM(x.emissao) }));
-      out[p.id] = { ...r, var_total: ra ? cmp(r.total, ra.total) : null, var_naoLancadas: ra ? cmp(r.naoLancadas, ra.naoLancadas) : null,
-        var_cruzadas: ra ? cmp(r.cruzadas, ra.cruzadas) : null, dias, listaNaoLanc,
-        pctLancado: r.total ? r2(100 * r.lancadas / r.total) : null, pctCruzado141: r.total ? r2(100 * r.cruzadas / r.total) : null };
+      out[p.id] = {
+        ...r, pctLancado: r.total ? r2(100 * r.lancadas / r.total) : null,
+        var_total: ra ? cmp(r.total, ra.total) : null, var_lancadas: ra ? cmp(r.lancadas, ra.lancadas) : null,
+        var_naoLancadas: ra ? cmp(r.naoLancadas, ra.naoLancadas) : null, dias,
+        listaNaoLanc: l.filter((x) => !x.lancada).sort((a, b) => b.emissao - a.emissao).slice(0, 50)
+          .map((x) => ({ nf: x.nf, emitente: x.emitente, valor: x.valor, emissao: fDM(x.emissao) })),
+        fora: contar(emP(fora, p.ini, p.fim).map(rotFora)).map(([empresa, n]) => ({ empresa, n })),
+      };
     });
     return out;
   }
@@ -1469,13 +1461,7 @@
 
     // ---- Notas fiscais emitidas (QIVE) × lançadas (141) ----
     const nfEmitidas = lerNotasFiscais(b.notasfiscais);
-    if (nfEmitidas && nfEmitidas.length) {
-      const emitidas = cruzarNotas(nfEmitidas, n, periodos, iniMes, ultimoDia);
-      if (emitidas) {
-        if (!areas.notas) areas.notas = {};
-        areas.notas.emitidas = emitidas;
-      }
-    }
+    if (nfEmitidas && nfEmitidas.length) (areas.notas ||= { notas: null }).emitidas = cruzarNotas(nfEmitidas, n, periodos, iniMes, ultimoDia);
 
     // ---- Revisões ----
     const cc = lerRevisoes(b.revisoes);
@@ -1619,7 +1605,8 @@
     o706: ["OS", "Data/Hora Entrada", "Data Encerramento", "Setor OS", "Situação Item", "Classificacao", "Total", "Placa",
       "Marca", "Modelo", "Tipo Veiculo", "Conjunto", "Funcionário Cadastro", "Servicos Solicitados", "Filial OS"],
     b141: ["FORNECEDOR", "Nº DOCTO.", "SERIE", "QTD", "VL UNIT", "VR. NOTA", "OS",
-      "DAT. REFER", "EMISSÃO", "TIPONF", "TAREFA", "CFOP", "SERVIÇO"],   // desde 04/12 (Notas fiscais): lançamento, emissão, tipo e classificação da nota
+      "DAT. REFER", "EMISSÃO", "TIPONF", "TAREFA", "CFOP", "SERVIÇO",   // desde 04/12 (Notas fiscais): lançamento, emissão, tipo e classificação da nota
+      "CNPJ FORNECEDOR"],   // desde 21/12: cruzamento com as notas emitidas (QIVE); no fim, para não desalinhar um 141 que não a tenha
     caixinha: ["ID", "Criado", "Status", "Classificação", "Finalidade", "Valor", "Gestor", "Solicitante"],
     abastecimentos: ["Cod Abastecimento", "Placa", "Data", "Diferença Km"],
     historico: ["Departamento", "TipoVeiculo", "TempoAteAceite", "Duracao", "CasoAbertoEm", "FechadaEm", "Situacao", "DuracaoNoDepartamento", "Placa", "OrdemServico", "DataOcorrencia",
@@ -1627,7 +1614,7 @@
     // Observacao: só a marca de exclusão pelo Histórico fica guardada (ver reduzir), nunca o texto livre.
     movimentacoes: ["Placa", "Evento", "StatusDe", "StatusPara", "TipoManutencao", "DataHora", "Observacao", "DataOcorrencia", "Departamento", "SinistroPositivo"],
     reabertura: ["ID", "Criado", "Departamento", "Status", "Solicitante", "Título", "Motivo"],   // sem Gestor e sem Observação (texto livre)
-    notasfiscais: ["Número NF", "Nome Emitente", "CNPJ Emitente", "Valor Qive", "MÊS", "DATA EMISSÃO", "STATUS NF"],
+    notasfiscais: ["Número NF", "Nome Emitente", "CNPJ Emitente", "Valor Qive", "DATA EMISSÃO", "CNPJ Destinatário", "Empresa Destinatária"],
   };
   COLUNAS.oficina = COLUNAS.o706;
   function reduzir(baseId, abas) {
@@ -1682,7 +1669,7 @@
     } catch { return []; }
   }
 
-  const VERSAO = "2026-12-21.1";   // v1.11.0: notas fiscais emitidas (QIVE) × lançadas (141)
+  const VERSAO = "2026-12-21.2";   // v1.11.0: notas fiscais emitidas (QIVE) × lançadas (141), pelo nº da nota + CNPJ
 
   // Troca só o cenário atual de um resultado do mês corrente por um histórico novo do Portal, sem reenviar as
   // 706: a marca vem do mapa da frota guardado no último cálculo completo.
