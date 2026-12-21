@@ -295,7 +295,74 @@
           .map((x) => ({ fornecedor: x.fornecedor, docto: x.docto, tipo: x.tipo, tarefa: x.tarefa, lanc: fDM(x.lanc) })),
       };
     });
-    return { notas: out, emitidas: null };   // emitidas: aguardando o arquivo da QIVE
+    return { notas: out, emitidas: null };
+  }
+
+  const MESES_NF = { janeiro: "01", fevereiro: "02", "março": "03", marco: "03", abril: "04", maio: "05", junho: "06",
+    julho: "07", agosto: "08", setembro: "09", outubro: "10", novembro: "11", dezembro: "12" };
+  function lerNotasFiscais(arq) {
+    if (!arq) return null;
+    const linhas = arq.linhas;
+    const cab = (linhas[0] || []).map((c) => String(c ?? "").trim());
+    if (!cab.includes("Número NF") || !cab.includes("STATUS NF")) return null;
+    return objetos(linhas, 0).map((x) => {
+      const mesStr = norm(x["MÊS"] || x.MES || "");
+      const mm = MESES_NF[mesStr] || null;
+      const emissao = data(x["DATA EMISSÃO"] || x["Data Emissão"]);
+      const anoE = emissao !== null ? String(ano(emissao)) : null;
+      return {
+        nf: String(x["Número NF"] ?? "").trim(),
+        emitente: String(x["Nome Emitente"] ?? "").trim().toUpperCase(),
+        cnpj: String(x["CNPJ Emitente"] ?? "").replace(/\D/g, ""),
+        valor: String(x["Valor Qive"] ?? "").replace(/[R$\s.]/g, "").replace(",", "."),
+        mes: mm && anoE ? anoE + "-" + mm : null,
+        emissao,
+        lancado: /LAN.ADO/i.test(String(x["STATUS NF"] ?? "")) && !/N.O/i.test(String(x["STATUS NF"] ?? "")),
+      };
+    }).filter((x) => x.nf && x.mes);
+  }
+
+  function cruzarNotas(emitidas, lancadas141, periodos, iniMes, ultimoDia) {
+    if (!emitidas || !emitidas.length) return null;
+    const chave141 = new Set();
+    if (lancadas141) {
+      for (const x of lancadas141) {
+        const docto = String(x["Nº DOCTO."] ?? "").trim();
+        const forn = String(x.FORNECEDOR ?? "").trim().toUpperCase();
+        if (docto) chave141.add(docto + "|" + forn);
+      }
+    }
+    const iniAnt = inicioMes(iniMes - DIA);
+    const emP = (a, b) => emitidas.filter((x) => x.emissao !== null && x.emissao >= a && x.emissao < b);
+    const resumo = (l) => {
+      const total = l.length;
+      const lancadas = l.filter((x) => x.lancado).length;
+      const naoLancadas = total - lancadas;
+      const cruzadas = l.filter((x) => {
+        const docto = x.nf;
+        return chave141.has(docto + "|" + x.emitente);
+      }).length;
+      const semLanc141 = total - cruzadas;
+      return { total, lancadas, naoLancadas, cruzadas, semLanc141 };
+    };
+    const out = {};
+    periodos.forEach((p, i) => {
+      const l = emP(p.ini, p.fim), r = resumo(l);
+      const ant = p.id === "mes" ? [iniAnt, iniAnt + (p.fim - p.ini)] : i > 0 ? [periodos[i - 1].ini, periodos[i - 1].fim] : null;
+      const la = ant ? emP(ant[0], ant[1]) : [];
+      const ra = la.length ? resumo(la) : null;
+      const dias = [];
+      for (let d = p.ini; d < Math.min(p.fim, ultimoDia + DIA); d += DIA) {
+        const ld = l.filter((x) => diaDe(x.emissao) === d);
+        dias.push({ dia: fDM(d), total: ld.length, lancadas: ld.filter((x) => x.lancado).length, naoLancadas: ld.filter((x) => !x.lancado).length });
+      }
+      const listaNaoLanc = l.filter((x) => !x.lancado).sort((a, b) => b.emissao - a.emissao).slice(0, 50)
+        .map((x) => ({ nf: x.nf, emitente: x.emitente, valor: x.valor, emissao: fDM(x.emissao) }));
+      out[p.id] = { ...r, var_total: ra ? cmp(r.total, ra.total) : null, var_naoLancadas: ra ? cmp(r.naoLancadas, ra.naoLancadas) : null,
+        var_cruzadas: ra ? cmp(r.cruzadas, ra.cruzadas) : null, dias, listaNaoLanc,
+        pctLancado: r.total ? r2(100 * r.lancadas / r.total) : null, pctCruzado141: r.total ? r2(100 * r.cruzadas / r.total) : null };
+    });
+    return out;
   }
 
   function lerAbastecimentos(arqs) {
@@ -1049,7 +1116,7 @@
    * O cálculo inteiro (main() do Python).
    * @param {Object} b  { o706: [{nome, mtime, linhas}], b141: {nome, linhas}|null, caixinha: [...], revisoes: {nome, abas}|null,
    *                      abastecimentos: [...], perifericos: {nome, linhas}|null, cameras: [...], camerasHist: [...],
-   *                      historico: {nome, linhas}|null, osPowerBI: {nome, linhas}|null, agora: Date }
+   *                      historico: {nome, linhas}|null, osPowerBI: {nome, linhas}|null, notasfiscais: {nome, linhas}|null, agora: Date }
    */
   // ─── Reabertura de O.S (v1.7.0, fim da tela de Custos) ─────────────────────────────────────────
   // Número oficial = a lista de solicitações de reabertura (decisão de 15/12). O 706 entra só com as O.S abertas e o %.
@@ -1400,6 +1467,16 @@
     const notasDoMes = agruparNotas141(n);
     if (notasDoMes && notasDoMes.some((x) => x.lanc !== null && x.lanc >= iniMes)) areas.notas = indicadoresNotas(notasDoMes, periodos, iniMes, ultimoDia);
 
+    // ---- Notas fiscais emitidas (QIVE) × lançadas (141) ----
+    const nfEmitidas = lerNotasFiscais(b.notasfiscais);
+    if (nfEmitidas && nfEmitidas.length) {
+      const emitidas = cruzarNotas(nfEmitidas, n, periodos, iniMes, ultimoDia);
+      if (emitidas) {
+        if (!areas.notas) areas.notas = {};
+        areas.notas.emitidas = emitidas;
+      }
+    }
+
     // ---- Revisões ----
     const cc = lerRevisoes(b.revisoes);
     if (cc) {
@@ -1501,7 +1578,7 @@
         revisoes: b.revisoes ? b.revisoes.nome : null, perifericos: b.perifericos ? b.perifericos.nome : null,
         cameras: nomes(b.cameras).join(", ") || null, abastecimentos: nomes(b.abastecimentos).reverse().join(" + ") || null,
         historico: b.historico ? b.historico.nome : null, movimentacoes: b.movimentacoes ? b.movimentacoes.nome : null,
-        reabertura: b.reabertura ? b.reabertura.nome : null },
+        reabertura: b.reabertura ? b.reabertura.nome : null, notasfiscais: b.notasfiscais ? b.notasfiscais.nome : null },
       periodos: periodos.map((p) => ({ id: p.id, rotulo: p.rotulo, faixa: p.faixa, d1: diaN(p.ini), d2: diaN(Math.min(p.fim - DIA, ultimoDia)) })),
       areas,
       metas: { aceite: { sos: META_ACEITE_SOS } },
@@ -1531,6 +1608,7 @@
     { id: "osPowerBI", rotulo: "O.S em aberto · Power BI", re: /^ordem de servi/i, exemplo: "Ordem de Serviço Power BI.xlsx" },
     // v1.7.0: a lista vem sempre inteira, então o arquivo novo substitui o anterior no gerenciador (substitui).
     { id: "reabertura", rotulo: "Reabertura de O.S · lista de solicitações", re: /^reabertura/i, substitui: true, exemplo: "Reabertura Lists.xlsx" },
+    { id: "notasfiscais", rotulo: "Notas Fiscais · emitidas (QIVE)", re: /^notas\s*fiscais/i, substitui: true, exemplo: "NOTAS FISCAIS ....xlsx" },
   ];
   /**
    * Só as colunas que o cálculo usa de cada base grande, na mesma posição de cabeçalho. É o que o navegador guarda
@@ -1549,6 +1627,7 @@
     // Observacao: só a marca de exclusão pelo Histórico fica guardada (ver reduzir), nunca o texto livre.
     movimentacoes: ["Placa", "Evento", "StatusDe", "StatusPara", "TipoManutencao", "DataHora", "Observacao", "DataOcorrencia", "Departamento", "SinistroPositivo"],
     reabertura: ["ID", "Criado", "Departamento", "Status", "Solicitante", "Título", "Motivo"],   // sem Gestor e sem Observação (texto livre)
+    notasfiscais: ["Número NF", "Nome Emitente", "CNPJ Emitente", "Valor Qive", "MÊS", "DATA EMISSÃO", "STATUS NF"],
   };
   COLUNAS.oficina = COLUNAS.o706;
   function reduzir(baseId, abas) {
@@ -1560,6 +1639,10 @@
     if (baseId === "reabertura") {   // a aba da lista (a planilha pode ter abas de análise)
       const aba = Object.values(abas).find((l) => ["Criado", "Motivo"].every((c) => (l[0] || []).some((v) => String(v ?? "").trim() === c)));
       if (aba) primeira = aba;
+    }
+    if (baseId === "notasfiscais") {
+      const aba = Object.entries(abas).find(([n]) => /maroni.*tks|tks.*maroni/i.test(n));
+      if (aba) primeira = aba[1];
     }
     if (baseId === "revisoes") {   // as abas que contam (a de postos homologados da REVISÕES PENDENTES não entra)
       return { linhas: primeira, abas: Object.fromEntries(Object.entries(abas).filter(([n]) => !/postos/i.test(n))) };
@@ -1599,7 +1682,7 @@
     } catch { return []; }
   }
 
-  const VERSAO = "2026-12-16.1";   // v1.8.0: áreas sem nomes, configuração protegida, ano da planilha de Periféricos e fotos só no mês corrente
+  const VERSAO = "2026-12-21.1";   // v1.11.0: notas fiscais emitidas (QIVE) × lançadas (141)
 
   // Troca só o cenário atual de um resultado do mês corrente por um histórico novo do Portal, sem reenviar as
   // 706: a marca vem do mapa da frota guardado no último cálculo completo.

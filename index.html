@@ -2117,28 +2117,40 @@ const TELAS = {
       ],
     };
   },
-  /* Notas fiscais (07/12). O documento pede: notas de produtos e de serviços emitidas × lançadas, notas fora
-     das regras de faturamento (prazo 12/28, sem identificação ou criação de OS/OC) e pagamento atrasado com os motivos.
-     Hoje, pelo 141: as notas LANÇADAS (produto × serviço) e as de manutenção sem OS. As EMITIDAS dependem do arquivo da
-     QIVE (ainda em mapeamento; as de serviço ainda não existem lá); prazo 12/28, OC e atraso de pagamento: sem fonte. */
+  /* Notas fiscais. Cruza as notas emitidas (planilha NOTAS FISCAIS, aba MARONI + TKS) com as lançadas (141).
+     Indicadores: emitidas × lançadas, notas sem OS (fora das regras de faturamento) e notas não lançadas. */
   notas(a, pid) {
     const t = a.notas ? a.notas[pid] || null : null;
-    const emitidas = "emitidas: aguardando o arquivo da QIVE";
+    const e = a.notas && a.notas.emitidas ? a.notas.emitidas[pid] || null : null;
     const TIPO = { produto: "Produto", servico: "Serviço", cte: "CT-e", outro: "Outro" };
     return {
       resumo: [
-        { rot: "Notas de produtos", extra: "lançadas no período", v: t ? t.produtos : null, fmt: inteiro, cor: "var(--o2)",
-          sub: t ? emitidas : "Nenhuma fonte de dados fornecida", chip: t ? chip(t.var_produtos, "maior", rotAnterior(pid)) : null },
-        { rot: "Notas de serviços", extra: "lançadas no período", v: t ? t.servicos : null, fmt: inteiro, cor: "var(--o3)",
-          sub: t ? emitidas : "Nenhuma fonte de dados fornecida", chip: t ? chip(t.var_servicos, "maior", rotAnterior(pid)) : null },
-        { rot: "Fora das regras de faturamento", extra: "sem OS · ▼ menor é melhor", v: t ? t.semOS : null, fmt: inteiro, cor: "var(--s2)",
-          sub: t ? [el("b", null, inteiro(t.semOS)), " de ", el("b", null, inteiro(t.manut)), " notas de manutenção sem OS · prazo 12 e 28 em definição"]
+        { rot: "Notas emitidas", extra: "no período · pela planilha NF", v: e ? e.total : null, fmt: inteiro, cor: "var(--o2)",
+          sub: e ? [el("b", null, inteiro(e.lancadas)), " lançadas · ", el("b", null, inteiro(e.naoLancadas)), " não lançadas"]
+                 : "Envie a planilha NOTAS FISCAIS no gerenciador",
+          chip: e ? chip(e.var_total, "maior", rotAnterior(pid)) : null },
+        { rot: "Lançadas no 141", extra: "cruzamento com emitidas", v: e ? e.cruzadas : (t ? t.total : null), fmt: inteiro, cor: "var(--g1)",
+          sub: e ? [el("b", null, pct(e.pctCruzado141)), " das emitidas encontradas no 141"]
+                 : (t ? [el("b", null, inteiro(t.produtos)), " produtos · ", el("b", null, inteiro(t.servicos)), " serviços"] : "Nenhuma fonte de dados fornecida"),
+          chip: e ? chip(e.var_cruzadas, "maior", rotAnterior(pid)) : (t ? chip(t.var_total, "maior", rotAnterior(pid)) : null) },
+        { rot: "Não lançadas", extra: "▼ menor é melhor", v: e ? e.naoLancadas : null, fmt: inteiro, cor: "var(--s2)",
+          sub: e ? [el("b", null, pct(100 - (e.pctLancado || 0))), " do total de emitidas"]
+                 : "Envie a planilha NOTAS FISCAIS no gerenciador",
+          chip: e ? chip(e.var_naoLancadas, "menor", rotAnterior(pid)) : null },
+        { rot: "Sem OS", extra: "fora das regras · ▼ menor é melhor", v: t ? t.semOS : null, fmt: inteiro, cor: "var(--s3)",
+          sub: t ? [el("b", null, inteiro(t.semOS)), " de ", el("b", null, inteiro(t.manut)), " notas de manutenção sem OS"]
                  : "Nenhuma fonte de dados fornecida",
           chip: t ? chip(t.var_semOS, "menor", rotAnterior(pid)) : null },
-        { rot: "Pagamento atrasado", extra: "▼ menor é melhor", v: null, fmt: inteiro, cor: "var(--s3)",
-          sub: "Nenhuma fonte de dados fornecida" },
       ],
       blocos: [
+        ["Notas emitidas por dia", "lançadas × não lançadas · pela planilha NF", b => {
+          if (!e || !e.dias.length) { semFonte(b); return; }
+          colunas(b, e.dias.map(d => ({ rot: d.dia.slice(0, 2), atual: true, txt: inteiro(d.total),
+            partes: [{ v: d.lancadas, cor: "var(--g1)" }, { v: d.naoLancadas, cor: "var(--s2)" }],
+            dica: [d.dia, inteiro(d.lancadas) + " lançadas · " + inteiro(d.naoLancadas) + " não lançadas"] })),
+            { densa: e.dias.length > 8 });
+          b.append(legenda([["Lançadas", "var(--g1)"], ["Não lançadas", "var(--s2)"]]));
+        }, "Data de emissão das notas da planilha NOTAS FISCAIS. Verde: lançadas · vermelho: não lançadas."],
         ["Notas lançadas por dia", "produtos × serviços · pelo 141", b => {
           if (!t || !t.dias.length) { semFonte(b); return; }
           colunas(b, t.dias.map(d => ({ rot: d.dia.slice(0, 2), atual: true, txt: inteiro(d.p + d.s + d.o),
@@ -2146,6 +2158,11 @@ const TELAS = {
             dica: [d.dia, inteiro(d.p) + " de produtos · " + inteiro(d.s) + " de serviços" + (d.o ? " · " + inteiro(d.o) + " CT-e/outras" : "")] })),
             { densa: t.dias.length > 8 });
         }, "Data de lançamento (DAT. REFER) das notas do 141. Azul: produtos · amarelo: serviços · verde: CT-e e outras."],
+        ["Notas não lançadas", e ? inteiro(e.naoLancadas) + " no período" : null, b => {
+          if (!e || !e.naoLancadas) { b.append(el("p", "bloco__nota", e ? "Nenhuma nota não lançada no período." : "Envie a planilha NOTAS FISCAIS no gerenciador")); return; }
+          tabela(b, ["Nota", "Emitente", "Valor", "Emissão"], e.listaNaoLanc.map(x => ({ celulas: [x.nf, x.emitente, x.valor, x.emissao] })));
+          if (e.naoLancadas > e.listaNaoLanc.length) b.append(el("p", "bloco__nota", "As " + inteiro(e.listaNaoLanc.length) + " mais recentes de " + inteiro(e.naoLancadas) + "."));
+        }, "Notas da planilha NOTAS FISCAIS com STATUS NF = NÃO LANÇADO."],
         ["Notas de manutenção sem OS", t ? inteiro(t.semOS) + " no período" : null, b => {
           if (!t || !t.semOS) { b.append(el("p", "bloco__nota", t ? "Nenhuma nota de manutenção sem OS no período." : "Nenhuma fonte de dados fornecida")); return; }
           tabela(b, ["Fornecedor", "Nota", "Tipo", "Lançada"], t.lista.map(x => ({ celulas: [x.fornecedor, x.docto, TIPO[x.tipo] || "—", x.lanc] })));
@@ -2930,7 +2947,7 @@ async function abrirGerenciador() {
   const GRUPOS = [
     { nome: "Portal de Disponibilidade", ids: ["historico", "movimentacoes"] },
     { nome: "Ordem de Serviço", ids: ["o706", "osPowerBI", "reabertura"] },
-    { nome: "Notas Fiscais", ids: ["b141"] },
+    { nome: "Notas Fiscais", ids: ["b141", "notasfiscais"] },
     { nome: "Gerencia Geral | Custos", ids: ["caixinha"] },
     { nome: "Sinistros", ids: ["abastecimentos"] },
     { nome: "Periféricos", ids: ["perifericos", "cameras"] },
@@ -3275,7 +3292,7 @@ async function recalcularPainel() {
     if (!bases.length) { if (status) status.textContent = "Nenhum arquivo para calcular."; if (btn) btn.disabled = false; return; }
     if (!CONFIG_PAINEL) throw new Error("Abra o painel com os dados publicados antes de recalcular: os nomes e os projetos vêm deles.");
     if (typeof PAINEL_CALCULO === "undefined") { if (status) status.textContent = "painel-calculo.js não carregado. Coloque-o ao lado do index.html."; if (btn) btn.disabled = false; return; }
-    const entrada = { o706: [], oficina: null, b141: null, caixinha: [], revisoes: null, abastecimentos: [], perifericos: null, cameras: [], camerasHist: [], historico: null, movimentacoes: null, osPowerBI: null, reabertura: null };
+    const entrada = { o706: [], oficina: null, b141: null, caixinha: [], revisoes: null, abastecimentos: [], perifericos: null, cameras: [], camerasHist: [], historico: null, movimentacoes: null, osPowerBI: null, reabertura: null, notasfiscais: null };
     entrada.reaberturaAnterior = await reaberturaAnterior();
     const X = await carregarLeitor();
     for (const b of bases) {
