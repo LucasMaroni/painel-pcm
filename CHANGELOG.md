@@ -13,6 +13,16 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.13.5 — 22/12/2026
+
+**Publicado por:** Lucas Alves (LucasMaroni).
+**Feito com apoio do Claude Code (IA)**; layout definido por Lucas Alves.
+
+### Mudou
+- Na dica do gráfico de notas por dia, **Entregues ao Fiscal** e **Notas pendentes** mostram também o percentual sobre as notas emitidas no dia.
+
+---
+
 ## v1.13.4 — 22/12/2026
 
 **Publicado por:** Lucas Alves (LucasMaroni).

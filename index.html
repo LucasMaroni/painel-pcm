@@ -428,7 +428,8 @@ body {
 .dica__linha + .dica__linha { margin-top: 7px; }
 .dica__linha i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); flex: none; }
 .dica__linha span { flex: 1; color: var(--tinta-2); }
-.dica__linha strong { font-variant-numeric: tabular-nums; font-size: 1.05rem; }
+.dica__linha strong { font-variant-numeric: tabular-nums; font-size: 1.05rem; min-width: 2.2em; text-align: right; }
+.dica__linha em { font-style: normal; font-variant-numeric: tabular-nums; font-size: .85rem; color: var(--tinta-3); min-width: 3.4em; text-align: right; }
 /* Ícone de explicação no canto do card */
 .bloco__info {
   position: absolute; top: 9px; right: 10px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
@@ -801,7 +802,7 @@ body {
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
-const VERSAO_PAINEL = "1.13.4";
+const VERSAO_PAINEL = "1.13.5";
 console.info("[PCM] HTML v" + VERSAO_PAINEL + " · calculo v" + (typeof PAINEL_CALCULO !== "undefined" ? PAINEL_CALCULO.VERSAO : "NÃO CARREGADO"));
 let D = null;
 let PORTAL = null;
@@ -1254,11 +1255,15 @@ const depois = fn => requestAnimationFrame(() => requestAnimationFrame(fn));
 
 /* ───────── Dica ───────── */
 const dica = document.getElementById("dica");
-/* larga: true = texto mais largo; "grande" = linhas [rótulo, valor, cor] em destaque. */
+/* larga: true = texto mais largo; "grande" = linhas [rótulo, valor, cor, percentual?] em destaque.
+   O percentual (v1.13.5) fica numa coluna discreta antes do valor; linha sem ele deixa a coluna vazia (alinhada). */
 function comDica(alvo, titulo, linhas, larga) {
-  const linhaDica = ([rot, v, cor]) => {
+  const comPct = linhas.some(l => Array.isArray(l) && l[3] != null);
+  const linhaDica = ([rot, v, cor, p]) => {
     const d = el("div", "dica__linha"), i = el("i"); i.style.setProperty("--c", cor || "transparent");
-    d.append(i, el("span", null, rot), el("strong", null, v)); return d;
+    d.append(i, el("span", null, rot));
+    if (comPct) d.append(el("em", null, p == null ? "" : p));
+    d.append(el("strong", null, v)); return d;
   };
   alvo.addEventListener("pointermove", ev => {
     dica.classList.toggle("dica--larga", larga === true);
@@ -2301,7 +2306,9 @@ const TELAS = {
           colunas(b, e.dias.map(d => ({ rot: d.dia.slice(0, 2), atual: true, txt: inteiro(d.total),
             partes: ok ? [{ v: d.entregues, cor: verde, txt: inteiro(d.entregues) }, { v: d.pendentes, cor: azul }] : [{ v: d.total, cor: azul }],
             dicaTit: d.dia, dicaGrande: true,
-            dica: ok ? [["Notas emitidas", inteiro(d.total), azul], ["Entregues ao Fiscal", inteiro(d.entregues), verde], ["Notas pendentes", inteiro(d.pendentes), vermelho]]
+            dica: ok ? [["Notas emitidas", inteiro(d.total), azul],
+                        ["Entregues ao Fiscal", inteiro(d.entregues), verde, d.total ? pct(100 * d.entregues / d.total) : null],
+                        ["Notas pendentes", inteiro(d.pendentes), vermelho, d.total ? pct(100 * d.pendentes / d.total) : null]]
                      : [["Notas emitidas", inteiro(d.total), azul]] })),
             { densa: e.dias.length > 8 });
           b.append(legenda(ok ? [["Notas emitidas", azul], ["Entregues ao Fiscal", verde]] : [["Notas emitidas", azul]]));
