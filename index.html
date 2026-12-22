@@ -730,7 +730,7 @@ body {
 <div id="dev-overlay" class="dev-overlay" hidden></div>
 
 <!-- O cálculo; o leitor de planilhas (xlsx-bundle.js) é carregado só no Recalcular, ver carregarLeitor -->
-<script src="painel-calculo.js?v=20261222c" onerror=""></script>
+<script src="painel-calculo.js?v=20261222d" onerror=""></script>
 <!-- Aba Campanha: as contas e a tela -->
 <script src="campanha-calculo.js?v=20261218e"></script>
 <script src="campanha.js?v=20261218e"></script>
@@ -739,7 +739,7 @@ body {
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
-const VERSAO_PAINEL = "1.12.0";
+const VERSAO_PAINEL = "1.12.1";
 console.info("[PCM] HTML v" + VERSAO_PAINEL + " · calculo v" + (typeof PAINEL_CALCULO !== "undefined" ? PAINEL_CALCULO.VERSAO : "NÃO CARREGADO"));
 let D = null;
 let PORTAL = null;
@@ -2139,7 +2139,7 @@ const TELAS = {
       ],
     };
   },
-  /* Notas fiscais (22/12). Cruza as notas emitidas (Notas Fiscais Emitidas, aba MARONI + TKS; só Transmaroni) com as
+  /* Notas fiscais (22/12). Cruza as notas emitidas (Notas Fiscais Emitidas, aba MARONI + TKS; Transmaroni e TKS) com as
      entregues ao Fiscal (relatório SLA) pelo nº da nota + CNPJ do emitente. O 141 não entra mais nesta área. */
   notas(a, pid) {
     const em = a.emitidas ? a.emitidas[pid] || null : null;
@@ -2151,15 +2151,15 @@ const TELAS = {
     const azul = "var(--o2)", verde = "var(--verde-claro)", vermelho = "var(--s2)";
     return {
       resumo: [
-        { rot: "Notas emitidas", extra: "no período · QIVE", v: e ? e.total : null, fmt: inteiro, cor: azul,
+        { rot: "Notas emitidas", extra: (e && e.faixa ? e.faixa : "no período") + " · QIVE", v: e ? e.total : null, fmt: inteiro, cor: azul,
           sub: ok ? [el("b", null, inteiro(e.entregues)), " entregues · ", el("b", null, inteiro(e.pendentes)), " pendentes"] : e ? semSla : semE,
-          chip: e ? chip(e.var_total, "maior", rotAnterior(pid)) : null },
+          chip: e ? chip(e.var_total, "maior", e.rotAnt || rotAnterior(pid)) : null },
         { rot: "Entregues ao Fiscal", extra: "nº da nota + CNPJ", v: ok ? e.entregues : null, fmt: inteiro, cor: verde,
           sub: ok ? [el("b", null, pct(e.pctEntregue)), " das emitidas"] : e ? semSla : semE,
-          chip: ok ? chip(e.var_entregues, "maior", rotAnterior(pid)) : null },
+          chip: ok ? chip(e.var_entregues, "maior", e.rotAnt || rotAnterior(pid)) : null },
         { rot: "Pendentes", extra: "▼ menor é melhor", v: ok ? e.pendentes : null, fmt: inteiro, cor: vermelho,
           sub: ok ? [el("b", null, pct(e.pctEntregue === null ? null : 100 - e.pctEntregue)), " das emitidas"] : e ? semSla : semE,
-          chip: ok ? chip(e.var_pendentes, "menor", rotAnterior(pid)) : null },
+          chip: ok ? chip(e.var_pendentes, "menor", e.rotAnt || rotAnterior(pid)) : null },
       ],
       blocos: [
         ["Notas emitidas e entregues ao Fiscal por dia", "pela data de emissão · QIVE × SLA", b => {

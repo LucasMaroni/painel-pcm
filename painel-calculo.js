@@ -281,26 +281,34 @@
     return linhas ? { chaves, linhas } : null;
   }
 
-  function cruzarNotas(emitidas, entregas, periodos, iniMes, ultimoDia) {
-    // Só Transmaroni: as notas da TKS ficam de fora (decisão de 22/12).
-    const notas = emitidas.filter((e) => !/\btks\b/i.test(e.empresa))
-      .map((e) => ({ ...e, entregue: entregas ? entregas.chaves.has(e.num + "|" + e.cnpj) : false }));
+  function cruzarNotas(emitidas, entregas, periodosPainel, iniMes, ultimoDia) {
+    // Transmaroni e TKS (22/12): as entregas ao Fiscal das duas estão no relatório SLA.
+    const notas = emitidas.map((e) => ({ ...e, entregue: entregas ? entregas.chaves.has(e.num + "|" + e.cnpj) : false }));
     const emP = (l, a, b) => l.filter((x) => x.emissao >= a && x.emissao < b);
     const resumo = (l) => { const entregues = l.filter((x) => x.entregue).length; return { total: l.length, entregues, pendentes: l.length - entregues }; };
     const iniAnt = inicioMes(iniMes - DIA);
+    // O mês vai até a última emissão da planilha, mesmo que o 706 pare antes: o total do mês bate com a planilha.
+    const fimMes = somaMeses(iniMes, 1);
+    const ultNF = maxDe(emP(notas, iniMes, fimMes).map((x) => diaDe(x.emissao)));
+    const ultimo = ultNF !== null && ultNF > ultimoDia ? ultNF : ultimoDia;
+    const periodos = ultimo === ultimoDia ? periodosPainel : montarPeriodos(iniMes, ultimo);
+    const dd = (n) => String(n).padStart(2, "0"), mesAnt = dd(D_(iniAnt).getUTCMonth() + 1);
     const out = {};
     periodos.forEach((p, i) => {
       const l = emP(notas, p.ini, p.fim), r = resumo(l);
-      const ant = p.id === "mes" ? [iniAnt, iniAnt + (p.fim - p.ini)] : i > 0 ? [periodos[i - 1].ini, periodos[i - 1].fim] : null;
+      // Mês: o mesmo trecho do mês anterior, sem passar do fim dele (dezembro até 31 × novembro até 30).
+      const ant = p.id === "mes" ? [iniAnt, Math.min(iniAnt + (p.fim - p.ini), iniMes)] : i > 0 ? [periodos[i - 1].ini, periodos[i - 1].fim] : null;
       const la = ant ? emP(notas, ant[0], ant[1]) : [];
       const ra = la.length ? resumo(la) : null;
       const dias = [];
-      for (let d = p.ini; d < Math.min(p.fim, ultimoDia + DIA); d += DIA) {
+      for (let d = p.ini; d < Math.min(p.fim, ultimo + DIA); d += DIA) {
         const ld = l.filter((x) => diaDe(x.emissao) === d);
         dias.push({ dia: fDM(d), total: ld.length, entregues: ld.filter((x) => x.entregue).length, pendentes: ld.filter((x) => !x.entregue).length });
       }
       out[p.id] = {
         ...r, pctEntregue: r.total ? r2(100 * r.entregues / r.total) : null, comEntregas: !!entregas,
+        faixa: fDM(p.ini) + " a " + fDM(Math.min(p.fim, ultimo + DIA) - DIA),
+        rotAnt: p.id === "mes" ? "01 a " + dd(D_(ant[1] - DIA).getUTCDate()) + "/" + mesAnt : i > 0 ? periodos[i - 1].rotulo : null,
         var_total: ra ? cmp(r.total, ra.total) : null, var_entregues: ra && entregas ? cmp(r.entregues, ra.entregues) : null,
         var_pendentes: ra && entregas ? cmp(r.pendentes, ra.pendentes) : null, dias,
         listaPendentes: entregas ? l.filter((x) => !x.entregue).sort((a, b) => b.emissao - a.emissao).slice(0, 50)
@@ -1624,7 +1632,7 @@
     } catch { return []; }
   }
 
-  const VERSAO = "2026-12-22.3";   // v1.12.0: notas fiscais emitidas (QIVE) × entregues ao Fiscal (relatório SLA); o 141 sai da área
+  const VERSAO = "2026-12-22.4";   // v1.12.1: notas fiscais com a TKS; o mês das notas vai até a última emissão da planilha
 
   // Troca só o cenário atual de um resultado do mês corrente por um histórico novo do Portal, sem reenviar as
   // 706: a marca vem do mapa da frota guardado no último cálculo completo.

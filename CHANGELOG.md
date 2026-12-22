@@ -13,6 +13,20 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.12.1 — 22/12/2026
+
+**Publicado por:** Lucas Alves (LucasMaroni).
+**Feito com apoio do Claude Code (IA)**; regras definidas por Lucas Alves.
+
+### Regras (definidas em 22/12/2026)
+- **A TKS volta para as notas fiscais.** As entregas ao Fiscal das notas da TKS também estão no relatório SLA, então emitidas e entregues contam Transmaroni e TKS (toda a aba MARONI + TKS).
+- **O mês das notas vai até a última emissão da planilha**, mesmo quando o 706 do gerenciador para antes. Assim o total de emitidas do mês bate com a planilha. O cartão mostra o período das notas, e a comparação é com o mesmo trecho do mês anterior, sem passar do fim dele.
+
+### Conferido
+- Total de emitidas igual à planilha: dezembro (até 19/12) e novembro. Na planilha, a coluna DATA EMISSÃO mistura datas e texto: as duas formas foram conferidas contra o mês da chave de acesso (todas batem).
+
+---
+
 ## v1.12.0 — 22/12/2026
 
 **Publicado por:** Lucas Alves (LucasMaroni).
@@ -37,7 +51,6 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ### Pendente
 - O relatório exportado tem exatamente 2.000 linhas, o que parece ser o limite do sistema. As notas de novembro quase não aparecem nele, então "pendentes" pode estar inflado até chegar a exportação completa.
-- TKS: está no relatório SLA, mas continua fora da análise até decisão.
 
 ---
 
