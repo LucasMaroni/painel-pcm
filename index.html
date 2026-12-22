@@ -793,7 +793,7 @@ body {
 <div id="dev-overlay" class="dev-overlay" hidden></div>
 
 <!-- O cálculo; o leitor de planilhas (xlsx-bundle.js) é carregado só no Recalcular, ver carregarLeitor -->
-<script src="painel-calculo.js?v=20261222e" onerror=""></script>
+<script src="painel-calculo.js?v=20261222f" onerror=""></script>
 <!-- Aba Campanha: as contas e a tela -->
 <script src="campanha-calculo.js?v=20261218e"></script>
 <script src="campanha.js?v=20261218e"></script>
@@ -802,7 +802,7 @@ body {
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
-const VERSAO_PAINEL = "1.13.6";
+const VERSAO_PAINEL = "1.14.0";
 console.info("[PCM] HTML v" + VERSAO_PAINEL + " · calculo v" + (typeof PAINEL_CALCULO !== "undefined" ? PAINEL_CALCULO.VERSAO : "NÃO CARREGADO"));
 let D = null;
 let PORTAL = null;
@@ -1175,7 +1175,7 @@ function mostrarTelaUpload() {
     +   '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--tinta-3)" stroke-width="1.5" stroke-linecap="round" style="margin-bottom:8px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>'
     +   '<p style="margin:0;color:var(--tinta-2);font-size:.95rem"><b>Clique aqui</b> ou arraste os arquivos</p>'
     +   '<p style="margin:4px 0 0;color:var(--tinta-3);font-size:.8rem">706, 141, Caixinha, Revisões, Abastecimentos, Periféricos, Câmeras, Histórico do Portal</p>'
-    +   '<input id="upload-input" type="file" multiple accept=".xls,.xlsx,.xlsm,.csv" hidden>'
+    +   '<input id="upload-input" type="file" multiple accept=".xls,.xlsx,.xlsm" hidden>'
     + '</div>'
     + '<p id="upload-status" style="margin:0;color:var(--maroni);font-size:.9rem;min-height:1.4em"></p>'
     + '</div>';
@@ -2270,60 +2270,63 @@ const TELAS = {
       ],
     };
   },
-  /* Notas fiscais (22/12). Cruza as notas emitidas (Notas Fiscais Emitidas, aba MARONI + TKS; Transmaroni e TKS) com as
-     entregues ao Fiscal (relatório SLA) pelo nº da nota + CNPJ do emitente. O 141 não entra mais nesta área. */
+  /* Notas fiscais (v1.14.0, 22/12): só a planilha Notas Fiscais Emitidas (aba MARONI + TKS; Transmaroni e TKS).
+     Recebidas pelo Fiscal = STATUS NF "LANÇADO" (na planilha, LANÇADO quer dizer RECEBIDO PELO FISCAL).
+     O relatório SLA e o 141 não entram mais nesta área. (Os campos do cálculo seguem com o nome "entregues".) */
   notas(a, pid) {
     const em = a.emitidas ? a.emitidas[pid] || null : null;
-    /* Sem "pendentes", é um cálculo guardado de antes do relatório SLA (comparava com o 141): pede o Recalcular. */
+    /* Sem "pendentes": cálculo guardado de antes da v1.12 (comparava com o 141). Os totais de emitidas valem em qualquer
+       cálculo a partir da v1.12; as recebidas só no cálculo pelo STATUS NF (`fonte`), senão pede o Recalcular. */
     const e = em && em.pendentes !== undefined ? em : null;
-    const semE = em && !e ? "Recalcule no gerenciador: o cálculo guardado é de uma versão anterior" : "Envie Notas Fiscais Emitidas no gerenciador";
-    const semSla = "Envie o relatório SLA (entregas ao Fiscal) no gerenciador";
-    const ok = e && e.comEntregas;
+    const recalc = "Recalcule no gerenciador: o cálculo guardado é de uma versão anterior";
+    const semE = em && !e ? recalc : "Envie Notas Fiscais Emitidas no gerenciador";
+    const semRec = e && e.fonte !== "status" ? recalc : "A planilha enviada não tem a coluna STATUS NF";
+    const ok = e && e.fonte === "status" && e.comEntregas;
     const azul = "var(--o2)", verde = "var(--verde-claro)", vermelho = "var(--s2)", amarelo = "var(--g1)";
     /* Fora da regra só faz sentido se o período já tem dias de 26 a 31 (no começo do mês seria um zero enganoso). */
     const comFora = !!(e && e.fora !== undefined && e.dias.some(d => Number(d.dia.slice(0, 2)) > 25 && d.total > 0));
     return {
       resumo: [
         { rot: "Notas emitidas", extra: (e && e.faixa ? e.faixa : "no período") + " · QIVE", v: e ? e.total : null, fmt: inteiro, cor: azul,
-          sub: ok ? [el("b", null, inteiro(e.entregues)), " entregues · ", el("b", null, inteiro(e.pendentes)), " pendentes"] : e ? semSla : semE,
+          sub: ok ? [el("b", null, inteiro(e.entregues)), " recebidas · ", el("b", null, inteiro(e.pendentes)), " pendentes"] : e ? semRec : semE,
           chip: e ? chip(e.var_total, "maior", e.rotAnt || rotAnterior(pid)) : null },
-        { rot: "Entregues ao Fiscal", extra: "nº da nota + CNPJ", v: ok ? e.entregues : null, fmt: inteiro, cor: verde,
-          sub: ok ? [el("b", null, pct(e.pctEntregue)), " das emitidas"] : e ? semSla : semE,
+        { rot: "Recebidas pelo Fiscal", extra: "STATUS NF: lançado", v: ok ? e.entregues : null, fmt: inteiro, cor: verde,
+          sub: ok ? [el("b", null, pct(e.pctEntregue)), " das emitidas"] : e ? semRec : semE,
           chip: ok ? chip(e.var_entregues, "maior", e.rotAnt || rotAnterior(pid)) : null },
         { rot: "Pendentes", extra: "▼ menor é melhor", v: ok ? e.pendentes : null, fmt: inteiro, cor: vermelho,
-          sub: ok ? [el("b", null, pct(e.pctEntregue === null ? null : 100 - e.pctEntregue)), " das emitidas"] : e ? semSla : semE,
+          sub: ok ? [el("b", null, pct(e.pctEntregue === null ? null : 100 - e.pctEntregue)), " das emitidas"] : e ? semRec : semE,
           chip: ok ? chip(e.var_pendentes, "menor", e.rotAnt || rotAnterior(pid)) : null },
         /* 3a (v1.13.0): emitida de 26 a 31 está fora da regra de prazo do comunicado de datas de pagamento. */
         { rot: "Fora da regra de prazo", extra: "emitidas de 26 a 31 · ▼ menor é melhor", v: comFora ? e.fora : null, fmt: inteiro, cor: amarelo,
           sub: !e ? semE : !comFora ? "o período não tem dias de 26 a 31"
-             : [el("b", null, pct(e.pctFora)), " das emitidas", ...(ok ? [" · ", el("b", null, inteiro(e.foraEntregues)), " seguiram ao Fiscal"] : [])],
+             : [el("b", null, pct(e.pctFora)), " das emitidas", ...(ok ? [" · ", el("b", null, inteiro(e.foraEntregues)), " recebidas pelo Fiscal"] : [])],
           chip: comFora ? chip(e.var_fora, "menor", e.rotAnt || rotAnterior(pid)) : null },
       ],
       blocos: [
-        ["Notas emitidas e entregues ao Fiscal por dia", "pela data de emissão · QIVE × SLA", b => {
+        ["Notas emitidas e recebidas pelo Fiscal por dia", "pela data de emissão · QIVE", b => {
           if (!e || !e.dias.length) { semFonte(b); return; }
           colunas(b, e.dias.map(d => ({ rot: d.dia.slice(0, 2), atual: true, txt: inteiro(d.total),
             partes: ok ? [{ v: d.entregues, cor: verde, txt: inteiro(d.entregues) }, { v: d.pendentes, cor: azul }] : [{ v: d.total, cor: azul }],
             dicaTit: d.dia, dicaGrande: true,
             dica: ok ? [["Notas emitidas", inteiro(d.total), azul],
-                        ["Entregues ao Fiscal", inteiro(d.entregues), verde, d.total ? pct(100 * d.entregues / d.total) : null],
+                        ["Recebidas pelo Fiscal", inteiro(d.entregues), verde, d.total ? pct(100 * d.entregues / d.total) : null],
                         ["Notas pendentes", inteiro(d.pendentes), vermelho, d.total ? pct(100 * d.pendentes / d.total) : null]]
                      : [["Notas emitidas", inteiro(d.total), azul]] })),
             { densa: e.dias.length > 8 });
-          b.append(legenda(ok ? [["Notas emitidas", azul], ["Entregues ao Fiscal", verde]] : [["Notas emitidas", azul]]));
-        }, ok ? null : (e ? semSla + "." : null), { span: 2 }],
-        ["Notas emitidas × entregues ao Fiscal", e ? inteiro(e.total) + " emitidas · " + (e.faixa || "no período") : null, b => {
-          if (!ok) { b.append(el("p", "bloco__nota", e ? semSla : semE)); return; }
+          b.append(legenda(ok ? [["Notas emitidas", azul], ["Recebidas pelo Fiscal", verde]] : [["Notas emitidas", azul]]));
+        }, ok ? null : (e ? semRec + "." : null), { span: 2 }],
+        ["Notas emitidas × recebidas pelo Fiscal", e ? inteiro(e.total) + " emitidas · " + (e.faixa || "no período") : null, b => {
+          if (!ok) { b.append(el("p", "bloco__nota", e ? semRec : semE)); return; }
           if (!e.total) { b.append(el("p", "bloco__nota", "Nenhuma nota emitida no período.")); return; }
           const notas = n => inteiro(n) + (n === 1 ? " nota" : " notas");
           const pPend = 100 - e.pctEntregue;
-          medidor(b, { p: e.pctEntregue, dentro: "entregues", sub: inteiro(e.entregues) + " de " + notas(e.total) + " emitidas",
-            dica: [notas(e.entregues) + " entregues ao Fiscal", "de " + notas(e.total) + " emitidas no período"],
+          medidor(b, { p: e.pctEntregue, dentro: "recebidas", sub: inteiro(e.entregues) + " de " + notas(e.total) + " emitidas",
+            dica: [notas(e.entregues) + " recebidas pelo Fiscal", "de " + notas(e.total) + " emitidas no período"],
             itens: [
-              { nome: "Entregues ao Fiscal", p: e.pctEntregue, txt: notas(e.entregues), cor: "var(--bom)", icone: "ok",
-                dica: [notas(e.entregues) + " · " + pct(e.pctEntregue), "estão no relatório SLA (nº da nota + CNPJ)"] },
-              { nome: "Ainda não entregues", p: pPend, txt: notas(e.pendentes), cor: azul, icone: "espera",
-                dica: [notas(e.pendentes) + " · " + pct(pPend), "emitidas e ainda fora do relatório SLA"] },
+              { nome: "Recebidas pelo Fiscal", p: e.pctEntregue, txt: notas(e.entregues), cor: "var(--bom)", icone: "ok",
+                dica: [notas(e.entregues) + " · " + pct(e.pctEntregue), "STATUS NF \"LANÇADO\" na planilha"] },
+              { nome: "Ainda não recebidas", p: pPend, txt: notas(e.pendentes), cor: azul, icone: "espera",
+                dica: [notas(e.pendentes) + " · " + pct(pPend), "STATUS NF \"NÃO LANÇADO\" na planilha"] },
             ] });
         }, null],
       ],
@@ -3106,7 +3109,7 @@ async function abrirGerenciador() {
   const GRUPOS = [
     { nome: "Portal de Disponibilidade", ids: ["historico", "movimentacoes"] },
     { nome: "Ordem de Serviço", ids: ["o706", "osPowerBI", "reabertura"] },
-    { nome: "Notas Fiscais", ids: ["b141", "notasfiscais", "entregasfiscal"] },
+    { nome: "Notas Fiscais", ids: ["b141", "notasfiscais"] },
     { nome: "Gerencia Geral | Custos", ids: ["caixinha"] },
     { nome: "Sinistros", ids: ["abastecimentos"] },
     { nome: "Periféricos", ids: ["perifericos", "cameras"] },
@@ -3131,13 +3134,12 @@ async function abrirGerenciador() {
   const MESES_PT = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   const MESES_ROT = ["JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"];
   const rotMes = chave => MESES_ROT[Number(chave.slice(5)) - 1] + "/" + chave.slice(0, 4);
-  const SUB_POWERBI = "0-powerbi", SUB_REABERTURA = "0-reabertura", SUB_EMISSAO = "0-emissao", SUB_ENTREGAS = "0-entregas";
+  const SUB_POWERBI = "0-powerbi", SUB_REABERTURA = "0-reabertura", SUB_EMISSAO = "0-emissao";
   function mesDoArquivo(b) {
     const base = window.PAINEL_CALCULO ? window.PAINEL_CALCULO.baseDoArquivo(b.nome) : null;
     if (base && base.id === "osPowerBI") return SUB_POWERBI;
     if (base && base.id === "reabertura") return SUB_REABERTURA;
     if (base && base.id === "notasfiscais") return SUB_EMISSAO;
-    if (base && base.id === "entregasfiscal") return SUB_ENTREGAS;
     if (b.mes) return b.mes;
     const n = String(b.nome).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
     const m = MESES_PT.findIndex(x => n.includes(x));
@@ -3147,7 +3149,7 @@ async function abrirGerenciador() {
     const ano = y4 ? Number(y4[0]) : (m <= env.getMonth() ? env.getFullYear() : env.getFullYear() - 1);
     return ano + "-" + String(m + 1).padStart(2, "0");
   }
-  const rotuloMes = k => k === SUB_POWERBI ? "Ordem de Serviço | Power BI" : k === SUB_REABERTURA ? "Reabertura de O.S" : k === SUB_EMISSAO ? "Emissão de Notas Fiscais" : k === SUB_ENTREGAS ? "Entregas ao Fiscal" : k === "9999-99" ? "SEM MÊS" : rotMes(k);
+  const rotuloMes = k => k === SUB_POWERBI ? "Ordem de Serviço | Power BI" : k === SUB_REABERTURA ? "Reabertura de O.S" : k === SUB_EMISSAO ? "Emissão de Notas Fiscais" : k === "9999-99" ? "SEM MÊS" : rotMes(k);
 
   const porGrupo = {};
   bases.forEach((b, i) => { const g = grupoDoArquivo(b.nome); (porGrupo[g] || (porGrupo[g] = [])).push({ ...b, idx: i }); });
@@ -3166,7 +3168,7 @@ async function abrirGerenciador() {
       }
     }
     if (pastaAberta === "Ordem de Serviço") { porMes[SUB_POWERBI] = []; porMes[SUB_REABERTURA] = []; }
-    if (pastaAberta === "Notas Fiscais") { porMes[SUB_EMISSAO] = []; porMes[SUB_ENTREGAS] = []; }
+    if (pastaAberta === "Notas Fiscais") porMes[SUB_EMISSAO] = [];
     (porGrupo[grupoBase(pastaAberta)] || []).forEach(b => { const k = mesDoArquivo(b); (porMes[k] || (porMes[k] = [])).push(b); });
   }
   if (!pastaMes || !porMes[subpastaAberta]) subpastaAberta = null;
@@ -3220,7 +3222,7 @@ async function abrirGerenciador() {
     + '<button id="dev-projetos"' + (CONFIG_PAINEL ? '' : ' disabled') + '>Projetos</button>'
     + '<button id="dev-exportar"' + (D ? '' : ' disabled') + ' title="Baixa dados.json para publicar no GitHub Pages">Exportar dados.json</button>'
     + '<button id="dev-recalcular"' + (bases.length ? '' : ' disabled') + '>Recalcular</button>'
-    + '<label class="ok">Enviar arquivos<input id="dev-upload" type="file" multiple accept=".xls,.xlsx,.xlsm,.csv" hidden></label>'
+    + '<label class="ok">Enviar arquivos<input id="dev-upload" type="file" multiple accept=".xls,.xlsx,.xlsm" hidden></label>'
     + '</div></div>';
 
   document.getElementById("dev-fechar").onclick = fecharDev;
@@ -3454,7 +3456,7 @@ async function recalcularPainel() {
     if (!bases.length) { if (status) status.textContent = "Nenhum arquivo para calcular."; if (btn) btn.disabled = false; return; }
     if (!CONFIG_PAINEL) throw new Error("Abra o painel com os dados publicados antes de recalcular: os nomes e os projetos vêm deles.");
     if (typeof PAINEL_CALCULO === "undefined") { if (status) status.textContent = "painel-calculo.js não carregado. Coloque-o ao lado do index.html."; if (btn) btn.disabled = false; return; }
-    const entrada = { o706: [], oficina: null, b141: null, caixinha: [], revisoes: null, abastecimentos: [], perifericos: null, cameras: [], camerasHist: [], historico: null, movimentacoes: null, osPowerBI: null, reabertura: null, notasfiscais: null, entregasfiscal: [] };
+    const entrada = { o706: [], oficina: null, b141: null, caixinha: [], revisoes: null, abastecimentos: [], perifericos: null, cameras: [], camerasHist: [], historico: null, movimentacoes: null, osPowerBI: null, reabertura: null, notasfiscais: null };
     entrada.reaberturaAnterior = await reaberturaAnterior();
     const X = await carregarLeitor();
     for (const b of bases) {
@@ -3464,8 +3466,7 @@ async function recalcularPainel() {
       const baseInfo = PAINEL_CALCULO.baseDoArquivo(b.nome);
       console.info("[PCM] Arquivo:", b.nome, "→ base:", baseInfo ? baseInfo.id : "NÃO RECONHECIDO");
       if (!baseInfo) { if (status) status.textContent = "Não reconheço " + b.nome + " — ignorando."; continue; }
-      /* CSV (relatório SLA): tudo como texto. Sem isso o leitor troca dia e mês (02/12 vira 12/02). */
-      const livro = X.read(new Uint8Array(buf), baseInfo.csv ? { type: "array", raw: true, dense: true, codepage: 65001 } : { type: "array", cellDates: false, dense: true });
+      const livro = X.read(new Uint8Array(buf), { type: "array", cellDates: false, dense: true });
       const abas = {};
       for (const n of livro.SheetNames) abas[n] = X.utils.sheet_to_json(livro.Sheets[n], { header: 1, raw: true, defval: null, blankrows: false });
       const red = PAINEL_CALCULO.reduzir(baseInfo.id, abas);

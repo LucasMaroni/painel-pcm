@@ -13,6 +13,29 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.14.0 — 22/12/2026
+
+**Publicado por:** Lucas Alves (LucasMaroni).
+**Feito com apoio do Claude Code (IA)**; regras definidas por Lucas Alves.
+
+### Regras (definidas em 22/12/2026)
+- **Notas fiscais usam só a planilha Notas Fiscais Emitidas** (aba MARONI + TKS). **Recebidas pelo Fiscal = STATUS NF "LANÇADO"**: na planilha, LANÇADO quer dizer RECEBIDO PELO FISCAL. Pendentes = "NÃO LANÇADO".
+- O relatório SLA sai do painel (nem base, nem subpasta no gerenciador). O 141 continua fora desta área.
+
+### Mudou
+- "Entregues ao Fiscal" virou **Recebidas pelo Fiscal** nos cartões, no gráfico por dia, na dica e no medidor.
+- O gerenciador volta a aceitar só planilhas do Excel (.xls, .xlsx, .xlsm).
+- Cálculo guardado antes desta versão: a área mostra os totais de emitidas e pede o Recalcular nas recebidas, em vez de mostrar números do relatório SLA com o nome novo.
+
+### Conferido
+- Novembro: 2.542 emitidas, 2.373 recebidas (169 pendentes). Dezembro (até 19/12): 1.451 emitidas, 498 recebidas (34,3%), 953 pendentes. Iguais à contagem da coluna STATUS NF da planilha.
+
+### Pendente
+- Recalcular, exportar e publicar o `dados.json` para o painel publicado mostrar as recebidas pela planilha.
+- Um relatório SLA guardado no gerenciador passa a aparecer em "Outros" como não reconhecido: apagar (ele traz nomes e e-mails de pessoas).
+
+---
+
 ## v1.13.6 — 22/12/2026
 
 **Publicado por:** Lucas Alves (LucasMaroni).

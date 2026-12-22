@@ -239,11 +239,9 @@
   }
 
   /**
-   * Notas fiscais (22/12): emitidas (QIVE, aba MARONI + TKS) × entregues ao Fiscal (relatório SLA do sistema de entregas,
-   * "sla-AAAA-MM-DD.csv"). Tudo o que está no SLA já foi entregue ao Fiscal, em qualquer etapa (Entregue ao Fiscal,
-   * Recebida pelo Fiscal, Pronta para o financeiro, Entregue no financeiro, Concluída). Entregue = está no SLA com o mesmo
-   * nº e o mesmo CNPJ do emitente: o nº sozinho repete entre fornecedores, e a chave de acesso falta nas notas de serviço.
-   * No teste de 22/12, nº + CNPJ e a chave casaram as mesmas notas. O 141 não entra (a equipe não lança mais as notas).
+   * Notas fiscais (v1.14.0, 22/12): só a planilha Notas Fiscais Emitidas (QIVE, aba MARONI + TKS). Emitidas = as linhas;
+   * recebidas pelo Fiscal = STATUS NF "LANÇADO" (decisão de 22/12: na planilha, LANÇADO quer dizer RECEBIDO PELO FISCAL).
+   * O relatório SLA e o 141 não entram mais nesta área.
    */
   const numeroNF = (v) => { const m = String(v ?? "").replace(/[.\s]/g, "").match(/\d+/); return m ? m[0].replace(/^0+/, "") : ""; };   // "000.222.344", "104/26"
   const soDigitos = (v) => String(v ?? "").replace(/\D/g, "").replace(/^0+/, "");
@@ -256,34 +254,22 @@
     if (!arq) return null;
     const cab = (arq.linhas[0] || []).map((c) => String(c ?? "").trim());
     if (!cab.includes("Número NF") || !cab.includes("DATA EMISSÃO")) return null;
+    const comStatus = cab.includes("STATUS NF");
     return objetos(arq.linhas, 0).map((x) => ({
       num: numeroNF(x["Número NF"]), nf: String(x["Número NF"] ?? "").trim(),
       emitente: String(x["Nome Emitente"] ?? "").replace(/&amp;/gi, "&").trim().toUpperCase(), cnpj: soDigitos(x["CNPJ Emitente"]),
       valor: valorNF(x["Valor Qive"]), emissao: data(x["DATA EMISSÃO"]),
       dest: soDigitos(x["CNPJ Destinatário"]), empresa: String(x["Empresa Destinatária"] ?? "").trim() || "Sem empresa",
+      // null = planilha sem a coluna STATUS NF (não dá para dizer se foi recebida)
+      recebida: comStatus ? norm(x["STATUS NF"]) === "lancado" : null,
     })).filter((x) => x.num && x.emissao !== null);
   }
-  /* Entregas ao Fiscal: um ou mais relatórios SLA (o sistema exporta no máximo 2.000 linhas por vez). A entrega não se
-     desfaz, então vale a união dos arquivos; a mesma nota em dois arquivos conta uma vez. Devolve o conjunto nº|CNPJ. */
-  function lerEntregasFiscal(arqs) {
-    if (!arqs || !arqs.length) return null;
-    const chaves = new Set();
-    let linhas = 0;
-    for (const a of arqs) {
-      const cab = (a.linhas[0] || []).map((c) => String(c ?? "").trim());
-      if (!cab.includes("NF") || !cab.includes("CNPJ")) continue;
-      for (const x of objetos(a.linhas, 0)) {
-        const k = numeroNF(x.NF) + "|" + soDigitos(x.CNPJ);
-        if (k.startsWith("|") || k.endsWith("|")) continue;
-        chaves.add(k); linhas++;
-      }
-    }
-    return linhas ? { chaves, linhas } : null;
-  }
 
-  function cruzarNotas(emitidas, entregas, periodosPainel, iniMes, ultimoDia) {
-    // Transmaroni e TKS (22/12): as entregas ao Fiscal das duas estão no relatório SLA.
-    const notas = emitidas.map((e) => ({ ...e, entregue: entregas ? entregas.chaves.has(e.num + "|" + e.cnpj) : false }));
+  /* `entregue` (nome mantido nos campos do resultado) = recebida pelo Fiscal: STATUS NF "LANÇADO" na planilha. */
+  function cruzarNotas(emitidas, periodosPainel, iniMes, ultimoDia) {
+    const comStatus = emitidas.some((e) => e.recebida !== null);
+    const entregas = comStatus || null;
+    const notas = emitidas.map((e) => ({ ...e, entregue: e.recebida === true }));
     const emP = (l, a, b) => l.filter((x) => x.emissao >= a && x.emissao < b);
     const resumo = (l) => { const entregues = l.filter((x) => x.entregue).length; return { total: l.length, entregues, pendentes: l.length - entregues }; };
     const iniAnt = inicioMes(iniMes - DIA);
@@ -307,7 +293,7 @@
         dias.push({ dia: fDM(d), total: ld.length, entregues: ld.filter((x) => x.entregue).length, pendentes: ld.filter((x) => !x.entregue).length });
       }
       out[p.id] = {
-        ...r, pctEntregue: r.total ? r2(100 * r.entregues / r.total) : null, comEntregas: !!entregas,
+        ...r, pctEntregue: r.total ? r2(100 * r.entregues / r.total) : null, comEntregas: !!entregas, fonte: "status",
         faixa: fDM(p.ini) + " a " + fDM(Math.min(p.fim, ultimo + DIA) - DIA),
         rotAnt: p.id === "mes" ? "01 a " + dd(D_(ant[1] - DIA).getUTCDate()) + "/" + mesAnt : i > 0 ? periodos[i - 1].rotulo : null,
         var_total: ra ? cmp(r.total, ra.total) : null, var_entregues: ra && entregas ? cmp(r.entregues, ra.entregues) : null,
@@ -325,8 +311,9 @@
   function foraDaRegra(x) { return D_(x.emissao).getUTCDate() > DIA_LIMITE_PRAZO; }
 
   /* Histórico dos últimos meses (até o mês do painel) e os emitentes com mais notas fora da regra nesses meses. */
-  function regraPrazo(emitidas, entregas, iniMes, meses = 6) {
-    const notas = emitidas.map((e) => ({ ...e, entregue: entregas ? entregas.chaves.has(e.num + "|" + e.cnpj) : false }));
+  function regraPrazo(emitidas, iniMes, meses = 6) {
+    const entregas = emitidas.some((e) => e.recebida !== null) || null;
+    const notas = emitidas.map((e) => ({ ...e, entregue: e.recebida === true }));
     const primeira = minDe(notas.map((x) => x.emissao));
     if (primeira === null) return null;
     let ini = somaMeses(iniMes, -(meses - 1));
@@ -1455,11 +1442,10 @@
     const cams = lerCameras(b.cameras, iniRecente, b.camerasHist).filter((x) => !mesAlvo || x.mes <= fAM(iniMes));
     areas.perifericos = { meses: mp || [], mes_atual: fAM(iniMes), cameras: cams };
 
-    // ---- Notas fiscais emitidas (QIVE) × entregues ao Fiscal (SLA) ----
+    // ---- Notas fiscais emitidas × recebidas pelo Fiscal (só a planilha da QIVE, STATUS NF) ----
     const nfEmitidas = lerNotasFiscais(b.notasfiscais);
-    const entregas = lerEntregasFiscal(b.entregasfiscal);
-    if (nfEmitidas && nfEmitidas.length) areas.notas = { emitidas: cruzarNotas(nfEmitidas, entregas, periodos, iniMes, ultimoDia),
-      prazo: regraPrazo(nfEmitidas, entregas, iniMes) };
+    if (nfEmitidas && nfEmitidas.length) areas.notas = { emitidas: cruzarNotas(nfEmitidas, periodos, iniMes, ultimoDia),
+      prazo: regraPrazo(nfEmitidas, iniMes) };
 
     // ---- Revisões ----
     const cc = lerRevisoes(b.revisoes);
@@ -1562,8 +1548,7 @@
         revisoes: b.revisoes ? b.revisoes.nome : null, perifericos: b.perifericos ? b.perifericos.nome : null,
         cameras: nomes(b.cameras).join(", ") || null, abastecimentos: nomes(b.abastecimentos).reverse().join(" + ") || null,
         historico: b.historico ? b.historico.nome : null, movimentacoes: b.movimentacoes ? b.movimentacoes.nome : null,
-        reabertura: b.reabertura ? b.reabertura.nome : null, notasfiscais: b.notasfiscais ? b.notasfiscais.nome : null,
-        entregasfiscal: nomes(b.entregasfiscal).join(" + ") || null },
+        reabertura: b.reabertura ? b.reabertura.nome : null, notasfiscais: b.notasfiscais ? b.notasfiscais.nome : null },
       periodos: periodos.map((p) => ({ id: p.id, rotulo: p.rotulo, faixa: p.faixa, d1: diaN(p.ini), d2: diaN(Math.min(p.fim - DIA, ultimoDia)) })),
       areas,
       metas: { aceite: { sos: META_ACEITE_SOS } },
@@ -1594,8 +1579,6 @@
     // v1.7.0: a lista vem sempre inteira, então o arquivo novo substitui o anterior no gerenciador (substitui).
     { id: "reabertura", rotulo: "Reabertura de O.S · lista de solicitações", re: /^reabertura/i, substitui: true, exemplo: "Reabertura Lists.xlsx" },
     { id: "notasfiscais", rotulo: "Notas Fiscais Emitidas", re: /^notas\s*fiscais\s*emitidas/i, substitui: true, exemplo: "Notas Fiscais Emitidas.xlsx" },
-    // 22/12: relatório SLA do sistema de entregas (CSV). Vários: o sistema exporta no máximo 2.000 linhas por vez.
-    { id: "entregasfiscal", rotulo: "Notas entregues ao Fiscal (SLA)", re: /^sla\b/i, varios: true, csv: true, exemplo: "sla-2026-12-22.csv" },
   ];
   /**
    * Só as colunas que o cálculo usa de cada base grande, na mesma posição de cabeçalho. É o que o navegador guarda
@@ -1615,8 +1598,8 @@
     // Observacao: só a marca de exclusão pelo Histórico fica guardada (ver reduzir), nunca o texto livre.
     movimentacoes: ["Placa", "Evento", "StatusDe", "StatusPara", "TipoManutencao", "DataHora", "Observacao", "DataOcorrencia", "Departamento", "SinistroPositivo"],
     reabertura: ["ID", "Criado", "Departamento", "Status", "Solicitante", "Título", "Motivo"],   // sem Gestor e sem Observação (texto livre)
-    notasfiscais: ["Número NF", "Nome Emitente", "CNPJ Emitente", "Valor Qive", "DATA EMISSÃO", "CNPJ Destinatário", "Empresa Destinatária"],
-    entregasfiscal: ["NF", "CNPJ", "Etapa atual"],   // sem Gestor e Responsável (nomes de pessoas)
+    notasfiscais: ["Número NF", "Nome Emitente", "CNPJ Emitente", "Valor Qive", "DATA EMISSÃO", "CNPJ Destinatário", "Empresa Destinatária",
+      "STATUS NF"],   // v1.14.0: LANÇADO = recebida pelo Fiscal
   };
   COLUNAS.oficina = COLUNAS.o706;
   function reduzir(baseId, abas) {
@@ -1655,9 +1638,8 @@
 
   function baseDoArquivo(nome) {
     const n = norm(nome);
-    if (!/\.(xlsx?|xlsm|csv)$/i.test(String(nome)) || String(nome).startsWith("~$")) return null;   // ~$ = temporário do Excel
-    const csv = /\.csv$/i.test(String(nome));
-    return BASES.find((b) => b.re.test(n) && !!b.csv === csv) || null;   // CSV só nas bases que são CSV (e vice-versa)
+    if (!/\.(xlsx?|xlsm)$/i.test(String(nome)) || String(nome).startsWith("~$")) return null;   // ~$ = temporário do Excel
+    return BASES.find((b) => b.re.test(n)) || null;
   }
 
   // Versão das REGRAS deste arquivo. O cálculo guardado no SharePoint só vale com a mesma versão: mudou uma
@@ -1672,7 +1654,7 @@
     } catch { return []; }
   }
 
-  const VERSAO = "2026-12-22.5";   // v1.13.0: regra de prazo (notas emitidas de 26 a 31); sem a lista de pendentes
+  const VERSAO = "2026-12-22.6";   // v1.14.0: notas recebidas pelo Fiscal = STATUS NF "LANÇADO" da planilha (sem o relatório SLA)
 
   // Troca só o cenário atual de um resultado do mês corrente por um histórico novo do Portal, sem reenviar as
   // 706: a marca vem do mapa da frota guardado no último cálculo completo.
