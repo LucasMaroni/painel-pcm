@@ -13,6 +13,17 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.13.1 — 22/12/2026
+
+**Publicado por:** Lucas Alves (LucasMaroni).
+**Feito com apoio do Claude Code (IA)**; layout definido por Lucas Alves.
+
+### Mudou
+- O gráfico de notas por dia volta a ocupar 2/3 da largura. Ao lado, novo gráfico de rosca **Notas emitidas × entregues ao Fiscal**, com o percentual entregue no centro e um brilho que dá uma volta na rosca a cada 1 segundo (desligado quando o sistema pede menos animação).
+- Os quadros da regra de prazo seguem na segunda linha.
+
+---
+
 ## v1.13.0 — 22/12/2026
 
 **Publicado por:** Lucas Alves (LucasMaroni).
