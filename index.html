@@ -311,10 +311,8 @@ body {
 .colunas__rots.colunas--densa span { font-size: .68rem; max-width: none; }
 .coluna[data-proj] .coluna__seg { background: color-mix(in srgb, var(--c) 22%, transparent); outline: 1.5px dashed var(--c); outline-offset: -1.5px; }
 .coluna[data-proj] .coluna__v { color: var(--tinta-3); }
-.coluna__par { flex: 1; width: 100%; display: flex; gap: 2px; }
-.coluna__sub { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
-.coluna__par .coluna__v { font-size: .74rem; margin-bottom: 4px; }
-.colunas--densa .coluna__par .coluna__v { font-size: .6rem; letter-spacing: -.02em; }
+.coluna__seg > span { display: flex; height: 100%; align-items: center; justify-content: center; font-size: .7rem; font-weight: 700; color: #fff; }
+.colunas--densa .coluna__seg > span { font-size: .6rem; }
 /* Página em seções: a primeira ocupa a tela; as outras aparecem ao rolar */
 .pagina { overflow-y: auto; scroll-snap-type: y proximity; gap: 28px; padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
 .pagina::-webkit-scrollbar { width: 8px; }
@@ -1351,33 +1349,16 @@ function colunas(alvo, itens, opc = {}) {
     const val = el("div", "coluna__v", it.txt);
     const pilha = el("div", "coluna__pilha");
     pilha.style.transitionDelay = (200 + k * 90) + "ms";
-    it.partes.forEach(p => { const s = el("div", "coluna__seg"); s.style.setProperty("--c", p.cor); s.style.setProperty("--f", p.v || 0); pilha.append(s); });
+    it.partes.forEach(p => {
+      const s = el("div", "coluna__seg"); s.style.setProperty("--c", p.cor); s.style.setProperty("--f", p.v || 0);
+      if (p.txt && (p.v || 0) / max >= .12) s.append(el("span", null, p.txt));   /* número dentro da parte, se couber */
+      pilha.append(s);
+    });
     col.append(val, pilha);
     comDica(col, it.rot, it.dica || [it.txt]);
     area.append(col);
     const r = el("span", null, it.rot); if (it.atual) r.dataset.atual = ""; rots.append(r);
     depois(() => { pilha.style.height = `calc(${(88 * tot[k] / max).toFixed(2)}% - 4px)`; val.style.opacity = 1; });
-  });
-  alvo.append(area, rots);
-}
-/* Colunas lado a lado em cada rótulo (ex.: emitidas × lançadas no dia), na mesma escala. itens: {rot, barras:[{v, cor}], dica:[]} */
-function colunasPar(alvo, itens, opc = {}) {
-  const area = el("div", "colunas colunas--par"), rots = el("div", "colunas__rots");
-  if (opc.densa) { area.classList.add("colunas--densa"); rots.classList.add("colunas--densa"); }
-  const max = Math.max(1, ...itens.flatMap(i => i.barras.map(b => b.v || 0)));
-  itens.forEach((it, k) => {
-    const col = el("div", "coluna"), par = el("div", "coluna__par");
-    it.barras.forEach(b => {
-      const sub = el("div", "coluna__sub"), val = el("div", "coluna__v", inteiro(b.v)), pilha = el("div", "coluna__pilha");
-      const s = el("div", "coluna__seg"); s.style.setProperty("--c", b.cor); s.style.setProperty("--f", 1); pilha.append(s);
-      pilha.style.transitionDelay = (200 + k * 60) + "ms";
-      sub.append(val, pilha); par.append(sub);
-      depois(() => { pilha.style.height = `calc(${(88 * (b.v || 0) / max).toFixed(2)}% - 4px)`; val.style.opacity = 1; });
-    });
-    col.append(par);
-    comDica(col, it.rot, it.dica);
-    area.append(col);
-    rots.append(el("span", null, it.rot));
   });
   alvo.append(area, rots);
 }
@@ -2167,21 +2148,15 @@ const TELAS = {
           chip: e ? chip(e.var_naoLancadas, "menor", rotAnterior(pid)) : null },
       ],
       blocos: [
-        ["Notas emitidas e lançadas por dia", "emissão (QIVE) × lançamento (141)", b => {
-          const porDia = new Map();
-          for (const d of e ? e.dias : []) porDia.set(d.dia, { em: d });
-          for (const d of t ? t.dias : []) porDia.set(d.dia, { ...porDia.get(d.dia), la: d });
-          if (![...porDia.values()].some(x => (x.em && x.em.total) || (x.la && x.la.p + x.la.s + x.la.o))) { semFonte(b); return; }
-          const dias = [...porDia].map(([dia, { em: de, la: dl }]) => {
-            const lanc = dl ? dl.p + dl.s + dl.o : null;
-            return { rot: dia.slice(0, 2), barras: [{ v: de ? de.total : null, cor: "var(--o2)" }, { v: lanc, cor: "var(--g1)" }],
-              dica: [dia,
-                de ? inteiro(de.total) + " emitidas · " + inteiro(de.lancadas) + " já no 141 · " + inteiro(de.naoLancadas) + " ainda não" : "Emitidas: sem a planilha da QIVE",
-                dl ? inteiro(lanc) + " lançadas no 141 · " + inteiro(dl.p) + " de produtos · " + inteiro(dl.s) + " de serviços" + (dl.o ? " · " + inteiro(dl.o) + " CT-e/outras" : "") : "Lançadas: sem o 141"] };
-          });
-          colunasPar(b, dias, { densa: dias.length > 8 });
-          b.append(legenda([["Notas emitidas", "var(--o2)"], ["Notas lançadas", "var(--g1)"]]));
-        }, "Azul: notas emitidas no dia (QIVE, data de emissão). Amarelo: notas lançadas no dia no 141 (DAT. REFER), de todos os tipos." + fora, { span: 2 }],
+        ["Notas emitidas e lançadas por dia", "pela data de emissão · QIVE × 141", b => {
+          if (!e || !e.dias.length) { semFonte(b); return; }
+          const azul = "var(--o2)", verde = "var(--verde-claro)";
+          colunas(b, e.dias.map(d => ({ rot: d.dia.slice(0, 2), atual: true, txt: inteiro(d.total),
+            partes: [{ v: d.lancadas, cor: verde, txt: inteiro(d.lancadas) }, { v: d.naoLancadas, cor: azul }],
+            dica: [d.dia, inteiro(d.total) + " notas emitidas", inteiro(d.lancadas) + " já lançadas no 141 · " + inteiro(d.naoLancadas) + " ainda não"] })),
+            { densa: e.dias.length > 8 });
+          b.append(legenda([["Notas emitidas", azul], ["Notas lançadas", verde]]));
+        }, "Cada coluna é o total de notas emitidas no dia (número em cima); a parte verde, com o número dentro, são as que já estão no 141." + fora, { span: 2 }],
         ["Notas não lançadas", e ? inteiro(e.naoLancadas) + " no período" : null, b => {
           if (!e || !e.naoLancadas) { b.append(el("p", "bloco__nota", e ? "Todas as notas emitidas no período estão no 141." : semE)); return; }
           tabela(b, ["Nota", "Emitente", "Valor", "Emissão"], e.listaNaoLanc.map(x => ({ celulas: [x.nf, x.emitente, moeda(x.valor), x.emissao] })));
