@@ -18,7 +18,11 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 **Publicado por:** Lucas Alves (LucasMaroni).
 **Feito com apoio do Claude Code (IA)**; layout definido por Lucas Alves.
 
+### Regras (definidas em 22/12/2026)
+- **Notas fiscais só da Transmaroni.** As notas emitidas para a TKS saem da análise: elas são lançadas no SAP Business One, não no 141. Esse relatório pode entrar depois. As outras filiais da Transmaroni continuam entrando só quando aparecem no 141, como na v1.11.0.
+
 ### Alterado
+- **Notas fiscais:** saiu a nota embaixo do gráfico por dia, que explicava as colunas e listava as notas fora da comparação.
 - **Notas fiscais:** os quadros "Notas emitidas por dia" e "Notas lançadas por dia" viraram um só, "Notas emitidas e lançadas por dia", com uma coluna por dia de emissão: a altura é o total de notas emitidas (QIVE, número em cima) e a parte verde, no verde da Caixinha, são as que já estão no 141 (número dentro); o azul é o que falta lançar. As lançadas passam a contar só as notas da QIVE, na mesma base dos cartões; o total do 141 por dia, de todos os tipos, saiu da área. O quadro ocupa duas das três colunas, e a lista de não lançadas fica ao lado.
 - **Colunas:** uma parte da coluna pode mostrar o próprio número dentro, quando cabe.
 

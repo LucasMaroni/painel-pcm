@@ -324,8 +324,9 @@
 
   function cruzarNotas(emitidas, n141, periodos, iniMes, ultimoDia) {
     const no141 = new Set((n141 || []).map((x) => numeroNF(x["Nº DOCTO."]) + "|" + soDigitos(x["CNPJ FORNECEDOR"])));
-    const notas = emitidas.map((e) => ({ ...e, lancada: no141.has(e.num + "|" + e.cnpj) }));
-    // O 141 sai por filial e a aba traz também a TKS e as outras filiais: destinatário sem nenhuma nota no 141 fica fora
+    // Só Transmaroni: as notas da TKS são lançadas no SAP Business One, não no 141 (podem entrar depois, com esse relatório).
+    const notas = emitidas.filter((e) => !/\btks\b/i.test(e.empresa)).map((e) => ({ ...e, lancada: no141.has(e.num + "|" + e.cnpj) }));
+    // O 141 sai por filial e a aba traz também as outras filiais: destinatário sem nenhuma nota no 141 fica fora
     // da comparação, senão todas as notas dele contariam como não lançadas.
     const cobertos = new Set(notas.filter((e) => e.lancada).map((e) => e.dest));
     const comparadas = notas.filter((e) => cobertos.has(e.dest)), fora = notas.filter((e) => !cobertos.has(e.dest));
@@ -1669,7 +1670,7 @@
     } catch { return []; }
   }
 
-  const VERSAO = "2026-12-21.2";   // v1.11.0: notas fiscais emitidas (QIVE) × lançadas (141), pelo nº da nota + CNPJ
+  const VERSAO = "2026-12-22.1";   // v1.11.1: notas fiscais só da Transmaroni (TKS fica de fora: lança no SAP)
 
   // Troca só o cenário atual de um resultado do mês corrente por um histórico novo do Portal, sem reenviar as
   // 706: a marca vem do mapa da frota guardado no último cálculo completo.

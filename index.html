@@ -722,7 +722,7 @@ body {
 <div id="dev-overlay" class="dev-overlay" hidden></div>
 
 <!-- O cálculo; o leitor de planilhas (xlsx-bundle.js) é carregado só no Recalcular, ver carregarLeitor -->
-<script src="painel-calculo.js?v=20261221b" onerror=""></script>
+<script src="painel-calculo.js?v=20261222a" onerror=""></script>
 <!-- Aba Campanha: as contas e a tela -->
 <script src="campanha-calculo.js?v=20261218e"></script>
 <script src="campanha.js?v=20261218e"></script>
@@ -2133,7 +2133,6 @@ const TELAS = {
     /* Sem "fora", é um cálculo guardado de antes do cruzamento pelo CNPJ (versão intermediária de 21/12): pede o Recalcular. */
     const e = em && em.fora ? em : null;
     const semE = em && !e ? "Recalcule no gerenciador: o cálculo guardado é de uma versão anterior" : "Envie Notas Fiscais Emitidas no gerenciador";
-    const fora = e && e.fora.length ? " Fora da comparação, por não terem nenhuma nota no 141: " + e.fora.map(x => x.empresa + " " + inteiro(x.n)).join(" · ") + "." : "";
     return {
       resumo: [
         { rot: "Notas emitidas", extra: "no período · QIVE", v: e ? e.total : null, fmt: inteiro, cor: "var(--o2)",
@@ -2156,7 +2155,7 @@ const TELAS = {
             dica: [d.dia, inteiro(d.total) + " notas emitidas", inteiro(d.lancadas) + " já lançadas no 141 · " + inteiro(d.naoLancadas) + " ainda não"] })),
             { densa: e.dias.length > 8 });
           b.append(legenda([["Notas emitidas", azul], ["Notas lançadas", verde]]));
-        }, "Cada coluna é o total de notas emitidas no dia (número em cima); a parte verde, com o número dentro, são as que já estão no 141." + fora, { span: 2 }],
+        }, null, { span: 2 }],
         ["Notas não lançadas", e ? inteiro(e.naoLancadas) + " no período" : null, b => {
           if (!e || !e.naoLancadas) { b.append(el("p", "bloco__nota", e ? "Todas as notas emitidas no período estão no 141." : semE)); return; }
           tabela(b, ["Nota", "Emitente", "Valor", "Emissão"], e.listaNaoLanc.map(x => ({ celulas: [x.nf, x.emitente, moeda(x.valor), x.emissao] })));
