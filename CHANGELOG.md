@@ -13,6 +13,16 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.13.2 — 22/12/2026
+
+**Publicado por:** Lucas Alves (LucasMaroni).
+**Feito com apoio do Claude Code (IA)**; layout definido por Lucas Alves.
+
+### Mudou
+- A rosca **Notas emitidas × entregues ao Fiscal** virou o mesmo medidor da aderência ao prazo do Portal de Disponibilidade: anel verde com degradê e brilho, ponta luminosa com pulso, miolo com profundidade, número que sobe em contagem e o reflexo branco que dá a volta no anel (uma volta e uma pausa curta). Ao lado, as duas situações (entregues ao Fiscal / ainda não entregues) com ícone, %, barra e quantidade.
+
+---
+
 ## v1.13.1 — 22/12/2026
 
 **Publicado por:** Lucas Alves (LucasMaroni).

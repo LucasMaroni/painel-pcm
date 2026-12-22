@@ -344,11 +344,65 @@ body {
 .rosca__fig { position: relative; width: min(190px, 100%); aspect-ratio: 1; }
 .rosca__fig svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .rosca__fig circle { fill: none; stroke-width: 15; transition: stroke-dasharray 1.1s var(--ease) .25s; }
-/* Brilho que dá uma volta por segundo (C = 2π·42 = 263,89) */
-.rosca__fig circle.rosca__brilho { stroke: #fff; stroke-width: 15; stroke-linecap: round; opacity: .55; pointer-events: none;
-  filter: blur(2px) drop-shadow(0 0 4px #fff); transition: none;
-  animation: rosca-brilho 1s linear infinite; }
-@keyframes rosca-brilho { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -263.89; } }
+/* ── Medidor (v1.13.2): o mesmo anel da aderência ao prazo do Portal de Disponibilidade ──
+   Trilho num tom claro da cor, arco com degradê e brilho, ponta luminosa com pulso, miolo com leve
+   profundidade e o reflexo branco que dá a volta. O arco anda pelo JS junto com a contagem do número. */
+.med { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: clamp(.9rem, 2.2vw, 1.8rem);
+  width: 100%; margin: auto 0; }
+.med__lado { display: flex; flex-direction: column; align-items: center; gap: .45rem; }
+.med__fig { position: relative; width: clamp(8rem, 12vw, 12.5rem); aspect-ratio: 1; flex: none;
+  --anel: var(--bom); --anel-claro: var(--verde-claro); }
+.med__svg { width: 100%; height: 100%; overflow: visible; }
+.med__trilho { fill: none; stroke: color-mix(in srgb, var(--anel) 15%, var(--superficie)); stroke-width: 9; }
+.med__arco { fill: none; stroke-width: 9; stroke-linecap: round;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--anel) 45%, transparent)); }
+[data-theme="dark"] .med__arco { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--anel) 55%, transparent)); }
+.med__cor1 { stop-color: var(--anel-claro); }
+.med__cor2 { stop-color: var(--anel); }
+.med__ponta { fill: #fff; stroke: none; filter: drop-shadow(0 0 2.5px color-mix(in srgb, var(--anel) 90%, transparent)); }
+.med__halo { fill: none; stroke: var(--anel); stroke-width: 1.6; opacity: 0; transform-box: fill-box; transform-origin: center;
+  animation: med-halo 3.6s cubic-bezier(.2, .7, .3, 1) 1.2s infinite; }
+@keyframes med-halo { 0%, 40% { opacity: 0; transform: scale(1); } 46% { opacity: .65; transform: scale(1); }
+  80%, 100% { opacity: 0; transform: scale(2.6); } }
+.med__centro { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: .2rem; color: var(--tinta); }
+.med__centro::before { content: ""; position: absolute; inset: 16%; border-radius: 50%;
+  background: radial-gradient(circle at 50% 28%, var(--superficie) 0%, color-mix(in srgb, var(--anel) 7%, var(--sutil)) 100%);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .07), 0 1px 0 rgba(255, 255, 255, .6); }
+[data-theme="dark"] .med__centro::before { box-shadow: inset 0 1px 3px rgba(0, 0, 0, .35), 0 1px 0 rgba(255, 255, 255, .04); }
+.med__centro > * { position: relative; }
+.med__num { display: flex; align-items: flex-start; }
+.med__valor { font-size: clamp(1.7rem, 2.6vw, 2.6rem); font-weight: 800; line-height: 1; letter-spacing: -.02em; }
+.med__pct { font-size: .95rem; font-weight: 700; margin-left: .08rem; color: var(--tinta-2); position: relative; top: -.3em; }
+.med__dentro { font-size: .58rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--tinta-3); }
+.med__sub { font-size: .76rem; color: var(--tinta-3); white-space: nowrap; }
+/* Reflexo: faixa de luz branca com cauda (conic-gradient) recortada no formato do anel (máscara radial: o anel tem
+   raio 50 e espessura 9 num quadro de 120, a faixa vai de 75% a 91% do raio). Uma volta em ~1,6 s e ~2 s de pausa. */
+.med__reflexo { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 0deg, rgba(255, 255, 255, 0) 0deg 270deg, rgba(255, 255, 255, .12) 300deg,
+    rgba(255, 255, 255, .55) 340deg, rgba(255, 255, 255, .95) 356deg, rgba(255, 255, 255, 0) 360deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 74.5%, #000 76%, #000 90%, transparent 91.5%);
+          mask: radial-gradient(closest-side, transparent 74.5%, #000 76%, #000 90%, transparent 91.5%);
+  filter: blur(.6px); opacity: 0; animation: med-reflexo 3.6s cubic-bezier(.55, .1, .35, 1) 1.2s infinite; }
+@keyframes med-reflexo { 0% { transform: rotate(0deg); opacity: 0; } 6%, 38% { opacity: 1; }
+  44% { transform: rotate(360deg); opacity: 0; } 100% { transform: rotate(360deg); opacity: 0; } }
+[data-theme="dark"] .med__reflexo { filter: blur(.6px) opacity(.75); }
+/* Situações empilhadas ao lado: ícone num círculo tingido, nome, %, barra (trilho no tom claro) e quantidade. */
+.med__pilha { display: flex; flex-direction: column; gap: .9rem; min-width: 0; padding-left: clamp(.7rem, 1.6vw, 1.3rem);
+  border-left: 1px solid var(--hairline); }
+.med__item { --c: var(--bom); display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "icone nome pct" "icone trilho n"; column-gap: .65rem; row-gap: .35rem; align-items: center; }
+.med__icone { grid-area: icone; width: 2.1rem; height: 2.1rem; border-radius: 50%; display: grid; place-items: center; color: var(--c);
+  background: color-mix(in srgb, var(--c) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 30%, transparent); }
+.med__icone svg { width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.med__nome { grid-area: nome; min-width: 0; font-size: .82rem; font-weight: 600; color: var(--tinta-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.med__ipct { grid-area: pct; justify-self: end; font-size: 1.15rem; font-weight: 800; line-height: 1; color: var(--tinta); letter-spacing: -.01em; }
+.med__itrilho { grid-area: trilho; height: 6px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--c) 15%, transparent); }
+.med__ibarra { display: block; height: 100%; border-radius: 999px; transform-origin: left center;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 62%, #fff), var(--c)); animation: med-enche .9s cubic-bezier(.33, 1, .68, 1) both; }
+.med__item:nth-child(2) .med__ibarra { animation-delay: .08s; }
+@keyframes med-enche { from { transform: scaleX(0); } }
+.med__n { grid-area: n; justify-self: end; font-size: .7rem; color: var(--tinta-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rosca__centro { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
 .rosca__centro b { font-size: 1.25rem; }
 .rosca__centro span { font-size: .72rem; color: var(--tinta-3); }
@@ -559,8 +613,10 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .entra, .pagina.sai { animation: none; opacity: 1; transform: none; }
   .barra__fatia, .coluna__pilha, .rosca__fig circle, .coluna__v { transition: none; }
-  .rosca__fig circle.rosca__brilho { animation: none; display: none; }
+  .med__reflexo, .med__halo { animation: none; display: none; }
+  .med__ibarra { animation: none; }
 }
+.quieto .med__ibarra { animation: none; }
 /* Atualização dos dados do portal com o painel aberto (17/11): redesenha sem animar */
 .quieto .entra, .quieto .pagina.sai { animation: none; opacity: 1; transform: none; }
 .quieto .barra__fatia, .quieto .coluna__pilha, .quieto .rosca__fig circle, .quieto .coluna__v { transition: none; }
@@ -745,7 +801,7 @@ body {
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
-const VERSAO_PAINEL = "1.13.1";
+const VERSAO_PAINEL = "1.13.2";
 console.info("[PCM] HTML v" + VERSAO_PAINEL + " · calculo v" + (typeof PAINEL_CALCULO !== "undefined" ? PAINEL_CALCULO.VERSAO : "NÃO CARREGADO"));
 let D = null;
 let PORTAL = null;
@@ -1382,9 +1438,73 @@ function colunas(alvo, itens, opc = {}) {
   });
   alvo.append(area, rots);
 }
+/* Medidor (v1.13.2): o anel da aderência ao prazo do Portal de Disponibilidade, com as situações empilhadas ao lado.
+   o: { p (0 a 100), dentro (nome dentro do anel), sub (embaixo do anel), dica: [],
+        itens: [{ nome, p, txt, cor, icone: "ok"|"espera", dica: [] }] }
+   O arco e a ponta andam quadro a quadro junto com a contagem do número; com menos movimento pedido, pinta direto. */
+const ICONES_MED = { ok: ["M6.5 12.5l3.6 3.6 7.4-8.2"], espera: ["M12 7.5v4.8l3 1.9", "M19 12a7 7 0 1 1-14 0a7 7 0 1 1 14 0"] };
+let medidorN = 0;
+function medidor(alvo, o) {
+  const ns = "http://www.w3.org/2000/svg";
+  const sv = (tag, at) => { const e = document.createElementNS(ns, tag); for (const k in at || {}) e.setAttribute(k, at[k]); return e; };
+  const RAIO = 50, C = 2 * Math.PI * RAIO, para = Math.max(0, Math.min(100, o.p || 0)) / 100;
+  const caixa = el("div", "med"), lado = el("div", "med__lado"), fig = el("div", "med__fig");
+  const s = sv("svg", { viewBox: "0 0 120 120", class: "med__svg", "aria-hidden": "true" });
+  const id = "med-grad-" + (++medidorN);
+  const defs = sv("defs"), grad = sv("linearGradient", { id, x1: "0", y1: "0", x2: "1", y2: "1" });
+  grad.append(sv("stop", { offset: "0%", class: "med__cor1" }), sv("stop", { offset: "100%", class: "med__cor2" }));
+  defs.append(grad);
+  const arco = sv("circle", { cx: 60, cy: 60, r: RAIO, class: "med__arco", transform: "rotate(-90 60 60)", "stroke-dasharray": String(C) });
+  arco.style.stroke = `url(#${id})`;
+  const halo = sv("circle", { r: 5, class: "med__halo" }), ponta = sv("circle", { r: 4.2, class: "med__ponta" });
+  s.append(defs, sv("circle", { cx: 60, cy: 60, r: RAIO, class: "med__trilho" }), arco, halo, ponta);
+  const centro = el("div", "med__centro"), num = el("span", "med__num"), valor = el("strong", "med__valor", nf1.format(0));
+  num.append(valor, el("span", "med__pct", "%"));
+  centro.append(num, el("span", "med__dentro", o.dentro || ""));
+  fig.append(s, el("span", "med__reflexo"), centro);
+  lado.append(fig);
+  if (o.sub) lado.append(el("span", "med__sub", o.sub));
+  if (o.dica) comDica(fig, o.dentro, o.dica);
+  caixa.append(lado);
+  if (o.itens && o.itens.length) {
+    const pilha = el("div", "med__pilha");
+    for (const it of o.itens) {
+      const item = el("div", "med__item"); item.style.setProperty("--c", it.cor);
+      const ic = el("span", "med__icone"), d = sv("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" });
+      for (const p of ICONES_MED[it.icone] || []) d.append(sv("path", { d: p }));
+      ic.append(d);
+      const tr = el("span", "med__itrilho"), br = el("span", "med__ibarra"); br.style.width = it.p ? it.p + "%" : "0"; tr.append(br);
+      item.append(ic, el("span", "med__nome", it.nome), el("strong", "med__ipct", pct(it.p)), tr, el("span", "med__n", it.txt));
+      comDica(item, it.nome, it.dica || [it.txt]);
+      pilha.append(item);
+    }
+    caixa.append(pilha);
+  }
+  alvo.append(caixa);
+  function pintar(f) {
+    const x = Math.max(0, Math.min(1, f));
+    arco.setAttribute("stroke-dashoffset", String(C * (1 - x)));
+    // Zero: sem a bolinha da ponta redonda do traço nem a ponta luminosa (display: a animação do halo venceria a opacidade).
+    arco.style.display = ponta.style.display = halo.style.display = x > 0.002 ? "" : "none";
+    const ang = (x * 360 - 90) * Math.PI / 180;
+    const cx = (60 + RAIO * Math.cos(ang)).toFixed(2), cy = (60 + RAIO * Math.sin(ang)).toFixed(2);
+    for (const c of [ponta, halo]) { c.setAttribute("cx", cx); c.setAttribute("cy", cy); }
+  }
+  const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches || !!alvo.closest(".quieto");
+  if (quieto) { pintar(para); valor.textContent = nf1.format(para * 100); return; }
+  pintar(0);
+  const DUR = 1100, suave = t => 1 - Math.pow(1 - t, 3);
+  depois(() => {
+    const t0 = performance.now();
+    (function passo(agora) {
+      const t = Math.min(1, Math.max(0, (agora - t0) / DUR)), k = suave(t);
+      pintar(para * k); valor.textContent = nf1.format(para * 100 * k);
+      if (t < 1 && fig.isConnected) requestAnimationFrame(passo);
+    })(t0);
+  });
+}
 /* Rosca. fatias: {nome, v, cor, txt} */
-/* opc.brilho (v1.13.1, notas fiscais): um brilho dá uma volta na rosca a cada 1 s. */
-function rosca(alvo, fatias, centroV, centroRot, opc = {}) {
+function rosca(alvo, fatias, centroV, centroRot) {
   const total = fatias.reduce((s, f) => s + f.v, 0) || 1;
   const R = 42, C = 2 * Math.PI * R, gap = 1.2;
   const box = el("div", "rosca"), fig = el("div", "rosca__fig");
@@ -1403,12 +1523,6 @@ function rosca(alvo, fatias, centroV, centroRot, opc = {}) {
     comDica(c, f.nome, [f.txt, pct(100 * f.v / total) + " do total"]);
     return [c, len];
   });
-  if (opc.brilho) {
-    const b = document.createElementNS(ns, "circle");
-    b.setAttribute("cx", 50); b.setAttribute("cy", 50); b.setAttribute("r", R); b.setAttribute("class", "rosca__brilho");
-    b.setAttribute("stroke-dasharray", `16 ${C - 16}`);
-    svg.append(b);
-  }
   const centro = el("div", "rosca__centro"); centro.append(el("b", null, centroV), el("span", null, centroRot));
   fig.append(svg, centro);
   const leg = el("div", "rosca__leg");
@@ -2196,10 +2310,16 @@ const TELAS = {
         ["Notas emitidas × entregues ao Fiscal", e ? inteiro(e.total) + " emitidas · " + (e.faixa || "no período") : null, b => {
           if (!ok) { b.append(el("p", "bloco__nota", e ? semSla : semE)); return; }
           if (!e.total) { b.append(el("p", "bloco__nota", "Nenhuma nota emitida no período.")); return; }
-          rosca(b, [
-            { nome: "Entregues ao Fiscal", v: e.entregues, cor: verde, txt: inteiro(e.entregues) + (e.entregues === 1 ? " nota" : " notas") },
-            { nome: "Ainda não entregues", v: e.pendentes, cor: azul, txt: inteiro(e.pendentes) + (e.pendentes === 1 ? " nota" : " notas") },
-          ], pct(e.pctEntregue), "entregues ao Fiscal", { brilho: true });
+          const notas = n => inteiro(n) + (n === 1 ? " nota" : " notas");
+          const pPend = 100 - e.pctEntregue;
+          medidor(b, { p: e.pctEntregue, dentro: "entregues", sub: inteiro(e.entregues) + " de " + notas(e.total) + " emitidas",
+            dica: [notas(e.entregues) + " entregues ao Fiscal", "de " + notas(e.total) + " emitidas no período"],
+            itens: [
+              { nome: "Entregues ao Fiscal", p: e.pctEntregue, txt: notas(e.entregues), cor: "var(--bom)", icone: "ok",
+                dica: [notas(e.entregues) + " · " + pct(e.pctEntregue), "estão no relatório SLA (nº da nota + CNPJ)"] },
+              { nome: "Ainda não entregues", p: pPend, txt: notas(e.pendentes), cor: azul, icone: "espera",
+                dica: [notas(e.pendentes) + " · " + pct(pPend), "emitidas e ainda fora do relatório SLA"] },
+            ] });
         }, "Das notas emitidas no período (QIVE), a parte que já está no relatório SLA."],
         ["Notas fora da regra de prazo por mês", pz ? pz.faixa + " · emitidas de 26 a 31" : null, b => {
           if (!pz) { b.append(el("p", "bloco__nota", em && !a.prazo ? "Recalcule no gerenciador: o cálculo guardado é de uma versão anterior" : semE)); return; }
