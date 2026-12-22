@@ -13,6 +13,16 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.13.3 — 22/12/2026
+
+**Publicado por:** Lucas Alves (LucasMaroni).
+**Feito com apoio do Claude Code (IA)**; layout definido por Lucas Alves.
+
+### Mudou
+- Saíram os quadros **Notas fora da regra de prazo por mês** e **Emitentes com mais notas fora da regra**. O cartão **Fora da regra de prazo** continua. A área fica com uma linha: o gráfico de notas por dia e o medidor de entregues ao Fiscal.
+
+---
+
 ## v1.13.2 — 22/12/2026
 
 **Publicado por:** Lucas Alves (LucasMaroni).

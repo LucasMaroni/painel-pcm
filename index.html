@@ -801,7 +801,7 @@ body {
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
-const VERSAO_PAINEL = "1.13.2";
+const VERSAO_PAINEL = "1.13.3";
 console.info("[PCM] HTML v" + VERSAO_PAINEL + " · calculo v" + (typeof PAINEL_CALCULO !== "undefined" ? PAINEL_CALCULO.VERSAO : "NÃO CARREGADO"));
 let D = null;
 let PORTAL = null;
@@ -2278,7 +2278,6 @@ const TELAS = {
     const azul = "var(--o2)", verde = "var(--verde-claro)", vermelho = "var(--s2)", amarelo = "var(--g1)";
     /* Fora da regra só faz sentido se o período já tem dias de 26 a 31 (no começo do mês seria um zero enganoso). */
     const comFora = !!(e && e.fora !== undefined && e.dias.some(d => Number(d.dia.slice(0, 2)) > 25 && d.total > 0));
-    const pz = a.prazo && a.prazo.historico ? a.prazo : null;
     return {
       resumo: [
         { rot: "Notas emitidas", extra: (e && e.faixa ? e.faixa : "no período") + " · QIVE", v: e ? e.total : null, fmt: inteiro, cor: azul,
@@ -2321,30 +2320,8 @@ const TELAS = {
                 dica: [notas(e.pendentes) + " · " + pct(pPend), "emitidas e ainda fora do relatório SLA"] },
             ] });
         }, "Das notas emitidas no período (QIVE), a parte que já está no relatório SLA."],
-        ["Notas fora da regra de prazo por mês", pz ? pz.faixa + " · emitidas de 26 a 31" : null, b => {
-          if (!pz) { b.append(el("p", "bloco__nota", em && !a.prazo ? "Recalcule no gerenciador: o cálculo guardado é de uma versão anterior" : semE)); return; }
-          const cs = pz.comEntregas;
-          colunas(b, pz.historico.map((h, k) => {
-            const segue = cs ? h.foraEntregues : 0;
-            return { rot: h.mes, atual: true, txt: h.emAndamento ? "—" : inteiro(h.fora),
-              partes: h.emAndamento ? [] : [{ v: segue, cor: vermelho, txt: cs ? inteiro(segue) : null }, { v: h.fora - segue, cor: amarelo }],
-              dicaTit: h.nome, dicaGrande: true,
-              dica: h.emAndamento ? [["Mês em andamento", "ainda não chegou ao dia 26", "var(--tinta-3)"]]
-                : [["Notas emitidas", inteiro(h.total), azul], ["Fora da regra (26 a 31)", inteiro(h.fora) + " · " + pct(h.pctFora), amarelo],
-                   ...(cs ? [["Seguiram ao Fiscal", inteiro(h.foraEntregues), vermelho]] : [])] };
-          }));
-          b.append(legenda(cs ? [["Fora da regra", amarelo], ["Seguiram ao Fiscal mesmo assim", vermelho]] : [["Fora da regra", amarelo]]));
-        }, "Pela regra de datas de pagamento, a nota emitida de 26 a 31 é recusada. Em vermelho, as que mesmo assim estão no relatório SLA.", { span: 2 }],
-        ["Emitentes com mais notas fora da regra", pz ? pz.faixa : null, b => {
-          if (!pz || !pz.emitentes.length) { b.append(el("p", "bloco__nota", pz ? "Nenhuma nota emitida de 26 a 31 nesses meses." : semE)); return; }
-          const cs = pz.comEntregas;
-          barras(b, pz.emitentes.map(x => ({ rot: x.emitente, txt: inteiro(x.n),
-            partes: [{ v: cs ? x.entregues : 0, cor: vermelho }, { v: x.n - (cs ? x.entregues : 0), cor: amarelo }],
-            dica: [inteiro(x.n) + (x.n === 1 ? " nota emitida de 26 a 31" : " notas emitidas de 26 a 31"),
-                   ...(cs ? [inteiro(x.entregues) + " seguiram ao Fiscal"] : [])] })));
-        }, "Os 10 emitentes com mais notas emitidas de 26 a 31: por onde começar a conversa com o fornecedor."],
       ],
-      cols: 3, linhas: 2,
+      cols: 3,
     };
   },
   revisoes(a, pid) {
