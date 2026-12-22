@@ -802,7 +802,7 @@ body {
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
-const VERSAO_PAINEL = "1.13.5";
+const VERSAO_PAINEL = "1.13.6";
 console.info("[PCM] HTML v" + VERSAO_PAINEL + " · calculo v" + (typeof PAINEL_CALCULO !== "undefined" ? PAINEL_CALCULO.VERSAO : "NÃO CARREGADO"));
 let D = null;
 let PORTAL = null;
@@ -915,7 +915,6 @@ async function abrirCifrado(env) {
 let CONFIG_PAINEL = null;
 const quem = id => (CONFIG_PAINEL && CONFIG_PAINEL.areas[id] || {}).curto || "responsável";
 function usaConfig(c) {
-  if (c.areas && c.areas.notas) { c.areas.notas.curto = "Amanda"; c.areas.notas.gestor = "Amanda Lima Soares"; }
   CONFIG_PAINEL = c;
   if (window.PAINEL_CALCULO) PAINEL_CALCULO.configurar(c);
 }

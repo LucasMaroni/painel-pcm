@@ -13,6 +13,16 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.13.6 — 22/12/2026
+
+**Publicado por:** Lucas Alves (LucasMaroni).
+**Feito com apoio do Claude Code (IA)**.
+
+### Corrigido
+- O nome da gestora de Notas fiscais saiu do código: vem só do campo `config` do `dados.json` criptografado, como o das outras áreas (regra do README). Publicado junto com o `dados.json` de 22/12, que já leva o nome na configuração.
+
+---
+
 ## v1.13.5 — 22/12/2026
 
 **Publicado por:** Lucas Alves (LucasMaroni).
