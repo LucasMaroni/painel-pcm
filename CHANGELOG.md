@@ -19,7 +19,8 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 **Feito com apoio do Claude Code (IA)**; layout definido por Lucas Alves.
 
 ### Regras (definidas em 22/12/2026)
-- **Notas fiscais só da Transmaroni.** As notas emitidas para a TKS saem da análise: elas são lançadas no SAP Business One, não no 141. Esse relatório pode entrar depois. As outras filiais da Transmaroni continuam entrando só quando aparecem no 141, como na v1.11.0. A partir de agora o 141 enviado no gerenciador traz todas as filiais, para nenhuma ficar de fora.
+- **Notas fiscais só da Transmaroni.** As notas emitidas para a TKS saem da análise: elas são lançadas no SAP Business One, não no 141. Esse relatório pode entrar depois. 
+- **Todas as filiais da Transmaroni entram na conta**, mesmo as que não aparecem no 141 enviado (substitui a regra da v1.11.0 de comparar só os destinatários presentes no 141). Assim o total de emitidas bate com a planilha. Enquanto o 141 trouxer só parte das filiais, as notas das outras aparecem como não lançadas. O 141 de todas as filiais pode vir num arquivo só ou num arquivo por filial: o gerenciador junta os 141.
 
 ### Alterado
 - **Notas fiscais:** saiu a nota embaixo do gráfico por dia, que explicava as colunas e listava as notas fora da comparação.
