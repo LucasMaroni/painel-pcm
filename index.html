@@ -362,6 +362,14 @@ body {
 .dica--larga { max-width: 420px; line-height: 1.45; padding: 10px 13px; }
 .dica--larga b { margin-bottom: 6px; color: var(--maroni); }
 .dica--larga div + div { margin-top: 4px; }
+/* Dica grande (rótulo · valor por linha), como a das revisões por operação, no mesmo container */
+.dica--grande { max-width: none; min-width: 240px; padding: 14px 18px; font-size: .95rem; border-radius: 10px; }
+.dica--grande b { font-size: 1.05rem; margin-bottom: 10px; }
+.dica__linha { display: flex; align-items: center; gap: 10px; }
+.dica__linha + .dica__linha { margin-top: 7px; }
+.dica__linha i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); flex: none; }
+.dica__linha span { flex: 1; color: var(--tinta-2); }
+.dica__linha strong { font-variant-numeric: tabular-nums; font-size: 1.05rem; }
 /* Ícone de explicação no canto do card */
 .bloco__info {
   position: absolute; top: 9px; right: 10px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
@@ -1184,10 +1192,16 @@ const depois = fn => requestAnimationFrame(() => requestAnimationFrame(fn));
 
 /* ───────── Dica ───────── */
 const dica = document.getElementById("dica");
+/* larga: true = texto mais largo; "grande" = linhas [rótulo, valor, cor] em destaque. */
 function comDica(alvo, titulo, linhas, larga) {
+  const linhaDica = ([rot, v, cor]) => {
+    const d = el("div", "dica__linha"), i = el("i"); i.style.setProperty("--c", cor || "transparent");
+    d.append(i, el("span", null, rot), el("strong", null, v)); return d;
+  };
   alvo.addEventListener("pointermove", ev => {
-    dica.classList.toggle("dica--larga", !!larga);
-    dica.replaceChildren(el("b", null, titulo), ...linhas.map(l => el("div", null, l)));
+    dica.classList.toggle("dica--larga", larga === true);
+    dica.classList.toggle("dica--grande", larga === "grande");
+    dica.replaceChildren(el("b", null, titulo), ...linhas.map(l => Array.isArray(l) ? linhaDica(l) : el("div", null, l)));
     const w = dica.offsetWidth, h = dica.offsetHeight;
     let x = ev.clientX + 14, y = ev.clientY + 14;
     if (x + w > innerWidth - 8) x = ev.clientX - w - 14;
@@ -1355,7 +1369,7 @@ function colunas(alvo, itens, opc = {}) {
       pilha.append(s);
     });
     col.append(val, pilha);
-    comDica(col, it.rot, it.dica || [it.txt]);
+    comDica(col, it.dicaTit || it.rot, it.dica || [it.txt], it.dicaGrande ? "grande" : undefined);
     area.append(col);
     const r = el("span", null, it.rot); if (it.atual) r.dataset.atual = ""; rots.append(r);
     depois(() => { pilha.style.height = `calc(${(88 * tot[k] / max).toFixed(2)}% - 4px)`; val.style.opacity = 1; });
@@ -2152,7 +2166,8 @@ const TELAS = {
           const azul = "var(--o2)", verde = "var(--verde-claro)";
           colunas(b, e.dias.map(d => ({ rot: d.dia.slice(0, 2), atual: true, txt: inteiro(d.total),
             partes: [{ v: d.lancadas, cor: verde, txt: inteiro(d.lancadas) }, { v: d.naoLancadas, cor: azul }],
-            dica: [d.dia, inteiro(d.total) + " notas emitidas", inteiro(d.lancadas) + " já lançadas no 141 · " + inteiro(d.naoLancadas) + " ainda não"] })),
+            dicaTit: d.dia, dicaGrande: true,
+            dica: [["Notas emitidas", inteiro(d.total), azul], ["Notas lançadas", inteiro(d.lancadas), verde], ["Notas pendentes", inteiro(d.naoLancadas), "var(--s2)"]] })),
             { densa: e.dias.length > 8 });
           b.append(legenda([["Notas emitidas", azul], ["Notas lançadas", verde]]));
         }, null, { span: 2 }],
