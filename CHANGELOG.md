@@ -13,6 +13,19 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.11.1 — 22/12/2026
+
+**Publicado por:** Lucas Alves (LucasMaroni).
+**Feito com apoio do Claude Code (IA)**; layout definido por Lucas Alves.
+
+### Alterado
+- **Notas fiscais:** os quadros "Notas emitidas por dia" e "Notas lançadas por dia" viraram um só, "Notas emitidas e lançadas por dia", com duas colunas em cada dia (emitidas pela QIVE e lançadas no 141) e o número em cima de cada uma. O quadro ocupa duas das três colunas, e a lista de não lançadas fica ao lado. A divisão por lançada/não lançada e por produto/serviço continua na dica de cada dia.
+
+### Conferido
+- Desenho no Edge com o CSS e as funções do painel e os dados reais de novembro, em 1900 px e 800 px de largura (no estreito, um quadro embaixo do outro).
+
+---
+
 ## v1.11.0 — 21/12/2026
 
 **Publicado por:** Lucas Alves (LucasMaroni).

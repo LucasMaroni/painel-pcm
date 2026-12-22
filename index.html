@@ -311,6 +311,10 @@ body {
 .colunas__rots.colunas--densa span { font-size: .68rem; max-width: none; }
 .coluna[data-proj] .coluna__seg { background: color-mix(in srgb, var(--c) 22%, transparent); outline: 1.5px dashed var(--c); outline-offset: -1.5px; }
 .coluna[data-proj] .coluna__v { color: var(--tinta-3); }
+.coluna__par { flex: 1; width: 100%; display: flex; gap: 2px; }
+.coluna__sub { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.coluna__par .coluna__v { font-size: .74rem; margin-bottom: 4px; }
+.colunas--densa .coluna__par .coluna__v { font-size: .6rem; letter-spacing: -.02em; }
 /* Página em seções: a primeira ocupa a tela; as outras aparecem ao rolar */
 .pagina { overflow-y: auto; scroll-snap-type: y proximity; gap: 28px; padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
 .pagina::-webkit-scrollbar { width: 8px; }
@@ -553,6 +557,7 @@ body {
   .app { height: auto; min-height: 100vh; overflow: visible; padding: 12px 16px; }
   .resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .blocos { grid-template-columns: 1fr; }
+  .blocos > .bloco { grid-column: 1 / -1 !important; }   /* o quadro de 2 colunas (span) não abre coluna extra */
   .bloco { min-height: 260px; }
   .areas { justify-content: flex-start; }
 }
@@ -728,7 +733,7 @@ body {
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
-const VERSAO_PAINEL = "1.11.0";
+const VERSAO_PAINEL = "1.11.1";
 console.info("[PCM] HTML v" + VERSAO_PAINEL + " · calculo v" + (typeof PAINEL_CALCULO !== "undefined" ? PAINEL_CALCULO.VERSAO : "NÃO CARREGADO"));
 let D = null;
 let PORTAL = null;
@@ -1352,6 +1357,27 @@ function colunas(alvo, itens, opc = {}) {
     area.append(col);
     const r = el("span", null, it.rot); if (it.atual) r.dataset.atual = ""; rots.append(r);
     depois(() => { pilha.style.height = `calc(${(88 * tot[k] / max).toFixed(2)}% - 4px)`; val.style.opacity = 1; });
+  });
+  alvo.append(area, rots);
+}
+/* Colunas lado a lado em cada rótulo (ex.: emitidas × lançadas no dia), na mesma escala. itens: {rot, barras:[{v, cor}], dica:[]} */
+function colunasPar(alvo, itens, opc = {}) {
+  const area = el("div", "colunas colunas--par"), rots = el("div", "colunas__rots");
+  if (opc.densa) { area.classList.add("colunas--densa"); rots.classList.add("colunas--densa"); }
+  const max = Math.max(1, ...itens.flatMap(i => i.barras.map(b => b.v || 0)));
+  itens.forEach((it, k) => {
+    const col = el("div", "coluna"), par = el("div", "coluna__par");
+    it.barras.forEach(b => {
+      const sub = el("div", "coluna__sub"), val = el("div", "coluna__v", inteiro(b.v)), pilha = el("div", "coluna__pilha");
+      const s = el("div", "coluna__seg"); s.style.setProperty("--c", b.cor); s.style.setProperty("--f", 1); pilha.append(s);
+      pilha.style.transitionDelay = (200 + k * 60) + "ms";
+      sub.append(val, pilha); par.append(sub);
+      depois(() => { pilha.style.height = `calc(${(88 * (b.v || 0) / max).toFixed(2)}% - 4px)`; val.style.opacity = 1; });
+    });
+    col.append(par);
+    comDica(col, it.rot, it.dica);
+    area.append(col);
+    rots.append(el("span", null, it.rot));
   });
   alvo.append(area, rots);
 }
@@ -2141,27 +2167,28 @@ const TELAS = {
           chip: e ? chip(e.var_naoLancadas, "menor", rotAnterior(pid)) : null },
       ],
       blocos: [
-        ["Notas emitidas por dia", "lançadas × não lançadas · QIVE × 141", b => {
-          if (!e || !e.dias.length) { semFonte(b); return; }
-          colunas(b, e.dias.map(d => ({ rot: d.dia.slice(0, 2), atual: true, txt: inteiro(d.total),
-            partes: [{ v: d.lancadas, cor: "var(--g1)" }, { v: d.naoLancadas, cor: "var(--s2)" }],
-            dica: [d.dia, inteiro(d.lancadas) + " lançadas · " + inteiro(d.naoLancadas) + " não lançadas"] })),
-            { densa: e.dias.length > 8 });
-          b.append(legenda([["Lançadas", "var(--g1)"], ["Não lançadas", "var(--s2)"]]));
-        }, "Data de emissão das notas. Verde: já estão no 141 · vermelho: ainda não." + fora],
-        ["Notas lançadas por dia", "produtos × serviços · pelo 141", b => {
-          if (!t || !t.dias.length) { semFonte(b); return; }
-          colunas(b, t.dias.map(d => ({ rot: d.dia.slice(0, 2), atual: true, txt: inteiro(d.p + d.s + d.o),
-            partes: [{ v: d.p, cor: "var(--o2)" }, { v: d.s, cor: "var(--g1)" }, { v: d.o, cor: "var(--s3)" }],
-            dica: [d.dia, inteiro(d.p) + " de produtos · " + inteiro(d.s) + " de serviços" + (d.o ? " · " + inteiro(d.o) + " CT-e/outras" : "")] })),
-            { densa: t.dias.length > 8 });
-        }, "Data de lançamento (DAT. REFER) das notas do 141. Azul: produtos · amarelo: serviços · verde: CT-e e outras."],
+        ["Notas emitidas e lançadas por dia", "emissão (QIVE) × lançamento (141)", b => {
+          const porDia = new Map();
+          for (const d of e ? e.dias : []) porDia.set(d.dia, { em: d });
+          for (const d of t ? t.dias : []) porDia.set(d.dia, { ...porDia.get(d.dia), la: d });
+          if (![...porDia.values()].some(x => (x.em && x.em.total) || (x.la && x.la.p + x.la.s + x.la.o))) { semFonte(b); return; }
+          const dias = [...porDia].map(([dia, { em: de, la: dl }]) => {
+            const lanc = dl ? dl.p + dl.s + dl.o : null;
+            return { rot: dia.slice(0, 2), barras: [{ v: de ? de.total : null, cor: "var(--o2)" }, { v: lanc, cor: "var(--g1)" }],
+              dica: [dia,
+                de ? inteiro(de.total) + " emitidas · " + inteiro(de.lancadas) + " já no 141 · " + inteiro(de.naoLancadas) + " ainda não" : "Emitidas: sem a planilha da QIVE",
+                dl ? inteiro(lanc) + " lançadas no 141 · " + inteiro(dl.p) + " de produtos · " + inteiro(dl.s) + " de serviços" + (dl.o ? " · " + inteiro(dl.o) + " CT-e/outras" : "") : "Lançadas: sem o 141"] };
+          });
+          colunasPar(b, dias, { densa: dias.length > 8 });
+          b.append(legenda([["Notas emitidas", "var(--o2)"], ["Notas lançadas", "var(--g1)"]]));
+        }, "Azul: notas emitidas no dia (QIVE, data de emissão). Amarelo: notas lançadas no dia no 141 (DAT. REFER), de todos os tipos." + fora, { span: 2 }],
         ["Notas não lançadas", e ? inteiro(e.naoLancadas) + " no período" : null, b => {
           if (!e || !e.naoLancadas) { b.append(el("p", "bloco__nota", e ? "Todas as notas emitidas no período estão no 141." : semE)); return; }
           tabela(b, ["Nota", "Emitente", "Valor", "Emissão"], e.listaNaoLanc.map(x => ({ celulas: [x.nf, x.emitente, moeda(x.valor), x.emissao] })));
           if (e.naoLancadas > e.listaNaoLanc.length) b.append(el("p", "bloco__nota", "As " + inteiro(e.listaNaoLanc.length) + " mais recentes de " + inteiro(e.naoLancadas) + "."));
         }, "Notas emitidas (QIVE) que ainda não estão no 141 com o mesmo nº e o mesmo CNPJ do emitente."],
       ],
+      cols: 3,
     };
   },
   revisoes(a, pid) {
@@ -2706,7 +2733,7 @@ function render(anima = true) {
     if (s.gridRows) { sec.classList.add("secao--linhas"); blocos.style.gridTemplateRows = s.gridRows; }
     else if (s.linhas) { sec.classList.add("secao--linhas"); blocos.style.gridTemplateRows = "repeat(" + s.linhas + ", minmax(180px, 1fr))"; }
     const bs = s.blocos.map(([t, r, fn, nota, opc]) => {
-      const b = bloco(t, r, nota); if (opc && opc.larga) b.style.gridColumn = "1 / -1";
+      const b = bloco(t, r, nota); if (opc && opc.larga) b.style.gridColumn = "1 / -1"; else if (opc && opc.span) b.style.gridColumn = "span " + opc.span;
       blocos.append(b); return [b, fn];
     });
     sec.append(blocos);
