@@ -239,69 +239,11 @@
   }
 
   /**
-   * Notas fiscais (04/12). O 141 lista os ITENS das notas lançadas; uma nota = fornecedor + nº + série.
-   * "Lançada" = DAT. REFER (a data em que entrou no sistema). Produto × serviço pelo que a própria nota traz: CFOP
-   * (produto) ou código de serviço (serviço); CT-e (frete) fica à parte. Isso bate com o TIPONF (NFS/NSM/NKS... = serviço).
-   * "De manutenção" = tarefa de manutenção, peças, guincho, pneu ou revisão: só nelas a OS é esperada na nota.
-   */
-  const TAREFA_MANUT = /MANUTEN|PE[ÇC]AS|GUINCHO|PNEU|REVIS/i;
-  const semCodigo = (s) => String(s ?? "").replace(/^[\d.\s]+-\s*/, "").trim();   // "9 - NFS MANUT..." → "NFS MANUT..."
-  function agruparNotas141(n141) {
-    if (!n141) return null;
-    const grupos = new Map();
-    for (const x of n141) {
-      const k = [str(x.FORNECEDOR), str(x["Nº DOCTO."]), str(x.SERIE)].join("|");
-      if (!grupos.has(k)) grupos.set(k, []);
-      grupos.get(k).push(x);
-    }
-    return [...grupos.values()].map((itens) => {
-      const x = itens[0], tiponf = txt(x.TIPONF), tarefa = semCodigo(x.TAREFA);
-      const temCfop = itens.some((i) => !vazio(i.CFOP));
-      const temServ = itens.some((i) => !vazio(i["SERVIÇO"]) && String(i["SERVIÇO"]).replace(/[\s-]/g, "") !== "");
-      return {
-        lanc: data(x["DAT. REFER"]), emissao: data(x["EMISSÃO"]),
-        tipo: tiponf === "CTE" ? "cte" : temCfop ? "produto" : temServ ? "servico" : "outro",
-        manut: TAREFA_MANUT.test(tarefa), os: itens.some((i) => !vazio(i.OS)),
-        fornecedor: semCodigo(x.FORNECEDOR), docto: String(x["Nº DOCTO."] ?? "").trim(), tarefa,
-      };
-    });
-  }
-  function indicadoresNotas(notas, periodos, iniMes, ultimoDia) {
-    const iniAnt = inicioMes(iniMes - DIA);
-    const noP = (a, b) => notas.filter((x) => x.lanc !== null && x.lanc >= a && x.lanc < b);
-    const resumo = (l) => ({
-      total: l.length, produtos: l.filter((x) => x.tipo === "produto").length, servicos: l.filter((x) => x.tipo === "servico").length,
-      outros: l.filter((x) => x.tipo === "cte" || x.tipo === "outro").length,
-      manut: l.filter((x) => x.manut).length, semOS: l.filter((x) => x.manut && !x.os).length,
-    });
-    const out = {};
-    periodos.forEach((p, i) => {
-      const l = noP(p.ini, p.fim), r = resumo(l);
-      // Comparação com o mesmo trecho do mês anterior (mês) ou com a semana anterior; só quando o 141 tem esse trecho.
-      const ant = p.id === "mes" ? [iniAnt, iniAnt + (p.fim - p.ini)] : i > 0 ? [periodos[i - 1].ini, periodos[i - 1].fim] : null;
-      const la = ant ? noP(ant[0], ant[1]) : [];
-      const ra = la.length ? resumo(la) : null;
-      const dias = [];
-      for (let d = p.ini; d < Math.min(p.fim, ultimoDia + DIA); d += DIA) {
-        const ld = l.filter((x) => diaDe(x.lanc) === d);
-        dias.push({ dia: fDM(d), p: ld.filter((x) => x.tipo === "produto").length, s: ld.filter((x) => x.tipo === "servico").length,
-          o: ld.filter((x) => x.tipo === "cte" || x.tipo === "outro").length });
-      }
-      out[p.id] = {
-        ...r, var_total: ra ? cmp(r.total, ra.total) : null, var_produtos: ra ? cmp(r.produtos, ra.produtos) : null,
-        var_servicos: ra ? cmp(r.servicos, ra.servicos) : null, var_semOS: ra ? cmp(r.semOS, ra.semOS) : null,
-        dias,
-        lista: l.filter((x) => x.manut && !x.os).sort((a2, b2) => b2.lanc - a2.lanc || (a2.fornecedor < b2.fornecedor ? -1 : 1)).slice(0, 40)
-          .map((x) => ({ fornecedor: x.fornecedor, docto: x.docto, tipo: x.tipo, tarefa: x.tarefa, lanc: fDM(x.lanc) })),
-      };
-    });
-    return { notas: out, emitidas: null };
-  }
-
-  /**
-   * Notas fiscais emitidas (QIVE, aba MARONI + TKS) × lançadas (141). Lançada = está no 141 com o mesmo nº e o mesmo CNPJ
-   * do emitente: o nº sozinho repete entre fornecedores, e o nome muda de grafia e vem cortado. O STATUS NF da planilha
-   * não entra (decisão de 21/12: quem diz se a nota foi lançada é o 141).
+   * Notas fiscais (22/12): emitidas (QIVE, aba MARONI + TKS) × entregues ao Fiscal (relatório SLA do sistema de entregas,
+   * "sla-AAAA-MM-DD.csv"). Tudo o que está no SLA já foi entregue ao Fiscal, em qualquer etapa (Entregue ao Fiscal,
+   * Recebida pelo Fiscal, Pronta para o financeiro, Entregue no financeiro, Concluída). Entregue = está no SLA com o mesmo
+   * nº e o mesmo CNPJ do emitente: o nº sozinho repete entre fornecedores, e a chave de acesso falta nas notas de serviço.
+   * No teste de 22/12, nº + CNPJ e a chave casaram as mesmas notas. O 141 não entra (a equipe não lança mais as notas).
    */
   const numeroNF = (v) => { const m = String(v ?? "").replace(/[.\s]/g, "").match(/\d+/); return m ? m[0].replace(/^0+/, "") : ""; };   // "000.222.344", "104/26"
   const soDigitos = (v) => String(v ?? "").replace(/\D/g, "").replace(/^0+/, "");
@@ -321,35 +263,48 @@
       dest: soDigitos(x["CNPJ Destinatário"]), empresa: String(x["Empresa Destinatária"] ?? "").trim() || "Sem empresa",
     })).filter((x) => x.num && x.emissao !== null);
   }
+  /* Entregas ao Fiscal: um ou mais relatórios SLA (o sistema exporta no máximo 2.000 linhas por vez). A entrega não se
+     desfaz, então vale a união dos arquivos; a mesma nota em dois arquivos conta uma vez. Devolve o conjunto nº|CNPJ. */
+  function lerEntregasFiscal(arqs) {
+    if (!arqs || !arqs.length) return null;
+    const chaves = new Set();
+    let linhas = 0;
+    for (const a of arqs) {
+      const cab = (a.linhas[0] || []).map((c) => String(c ?? "").trim());
+      if (!cab.includes("NF") || !cab.includes("CNPJ")) continue;
+      for (const x of objetos(a.linhas, 0)) {
+        const k = numeroNF(x.NF) + "|" + soDigitos(x.CNPJ);
+        if (k.startsWith("|") || k.endsWith("|")) continue;
+        chaves.add(k); linhas++;
+      }
+    }
+    return linhas ? { chaves, linhas } : null;
+  }
 
-  function cruzarNotas(emitidas, n141, periodos, iniMes, ultimoDia) {
-    const no141 = new Set((n141 || []).map((x) => numeroNF(x["Nº DOCTO."]) + "|" + soDigitos(x["CNPJ FORNECEDOR"])));
-    // Só Transmaroni: as notas da TKS são lançadas no SAP Business One, não no 141 (podem entrar depois, com esse relatório).
-    const notas = emitidas.filter((e) => !/\btks\b/i.test(e.empresa)).map((e) => ({ ...e, lancada: no141.has(e.num + "|" + e.cnpj) }));
-    // Todas as filiais da Transmaroni entram (22/12). Nota de filial que não veio no 141 enviado conta como não lançada:
-    // o 141 deve vir com todas as filiais (um arquivo só ou um por filial; o gerenciador junta os 141).
-    const comparadas = notas;
+  function cruzarNotas(emitidas, entregas, periodos, iniMes, ultimoDia) {
+    // Só Transmaroni: as notas da TKS ficam de fora (decisão de 22/12).
+    const notas = emitidas.filter((e) => !/\btks\b/i.test(e.empresa))
+      .map((e) => ({ ...e, entregue: entregas ? entregas.chaves.has(e.num + "|" + e.cnpj) : false }));
     const emP = (l, a, b) => l.filter((x) => x.emissao >= a && x.emissao < b);
-    const resumo = (l) => { const lancadas = l.filter((x) => x.lancada).length; return { total: l.length, lancadas, naoLancadas: l.length - lancadas }; };
+    const resumo = (l) => { const entregues = l.filter((x) => x.entregue).length; return { total: l.length, entregues, pendentes: l.length - entregues }; };
     const iniAnt = inicioMes(iniMes - DIA);
     const out = {};
     periodos.forEach((p, i) => {
-      const l = emP(comparadas, p.ini, p.fim), r = resumo(l);
+      const l = emP(notas, p.ini, p.fim), r = resumo(l);
       const ant = p.id === "mes" ? [iniAnt, iniAnt + (p.fim - p.ini)] : i > 0 ? [periodos[i - 1].ini, periodos[i - 1].fim] : null;
-      const la = ant ? emP(comparadas, ant[0], ant[1]) : [];
+      const la = ant ? emP(notas, ant[0], ant[1]) : [];
       const ra = la.length ? resumo(la) : null;
       const dias = [];
       for (let d = p.ini; d < Math.min(p.fim, ultimoDia + DIA); d += DIA) {
         const ld = l.filter((x) => diaDe(x.emissao) === d);
-        dias.push({ dia: fDM(d), total: ld.length, lancadas: ld.filter((x) => x.lancada).length, naoLancadas: ld.filter((x) => !x.lancada).length });
+        dias.push({ dia: fDM(d), total: ld.length, entregues: ld.filter((x) => x.entregue).length, pendentes: ld.filter((x) => !x.entregue).length });
       }
       out[p.id] = {
-        ...r, pctLancado: r.total ? r2(100 * r.lancadas / r.total) : null,
-        var_total: ra ? cmp(r.total, ra.total) : null, var_lancadas: ra ? cmp(r.lancadas, ra.lancadas) : null,
-        var_naoLancadas: ra ? cmp(r.naoLancadas, ra.naoLancadas) : null, dias,
-        listaNaoLanc: l.filter((x) => !x.lancada).sort((a, b) => b.emissao - a.emissao).slice(0, 50)
-          .map((x) => ({ nf: x.nf, emitente: x.emitente, valor: x.valor, emissao: fDM(x.emissao) })),
-        fora: [],   // desde 22/12 nenhuma nota da Transmaroni fica fora; mantido porque a tela usa para reconhecer o formato
+        ...r, pctEntregue: r.total ? r2(100 * r.entregues / r.total) : null, comEntregas: !!entregas,
+        var_total: ra ? cmp(r.total, ra.total) : null, var_entregues: ra && entregas ? cmp(r.entregues, ra.entregues) : null,
+        var_pendentes: ra && entregas ? cmp(r.pendentes, ra.pendentes) : null, dias,
+        listaPendentes: entregas ? l.filter((x) => !x.entregue).sort((a, b) => b.emissao - a.emissao).slice(0, 50)
+          .map((x) => ({ nf: x.nf, emitente: x.emitente, valor: x.valor, emissao: fDM(x.emissao) })) : [],
       };
     });
     return out;
@@ -1453,13 +1408,10 @@
     const cams = lerCameras(b.cameras, iniRecente, b.camerasHist).filter((x) => !mesAlvo || x.mes <= fAM(iniMes));
     areas.perifericos = { meses: mp || [], mes_atual: fAM(iniMes), cameras: cams };
 
-    // ---- Notas fiscais lançadas (141) ----
-    const notasDoMes = agruparNotas141(n);
-    if (notasDoMes && notasDoMes.some((x) => x.lanc !== null && x.lanc >= iniMes)) areas.notas = indicadoresNotas(notasDoMes, periodos, iniMes, ultimoDia);
-
-    // ---- Notas fiscais emitidas (QIVE) × lançadas (141) ----
+    // ---- Notas fiscais emitidas (QIVE) × entregues ao Fiscal (SLA) ----
     const nfEmitidas = lerNotasFiscais(b.notasfiscais);
-    if (nfEmitidas && nfEmitidas.length) (areas.notas ||= { notas: null }).emitidas = cruzarNotas(nfEmitidas, n, periodos, iniMes, ultimoDia);
+    const entregas = lerEntregasFiscal(b.entregasfiscal);
+    if (nfEmitidas && nfEmitidas.length) areas.notas = { emitidas: cruzarNotas(nfEmitidas, entregas, periodos, iniMes, ultimoDia) };
 
     // ---- Revisões ----
     const cc = lerRevisoes(b.revisoes);
@@ -1562,7 +1514,8 @@
         revisoes: b.revisoes ? b.revisoes.nome : null, perifericos: b.perifericos ? b.perifericos.nome : null,
         cameras: nomes(b.cameras).join(", ") || null, abastecimentos: nomes(b.abastecimentos).reverse().join(" + ") || null,
         historico: b.historico ? b.historico.nome : null, movimentacoes: b.movimentacoes ? b.movimentacoes.nome : null,
-        reabertura: b.reabertura ? b.reabertura.nome : null, notasfiscais: b.notasfiscais ? b.notasfiscais.nome : null },
+        reabertura: b.reabertura ? b.reabertura.nome : null, notasfiscais: b.notasfiscais ? b.notasfiscais.nome : null,
+        entregasfiscal: nomes(b.entregasfiscal).join(" + ") || null },
       periodos: periodos.map((p) => ({ id: p.id, rotulo: p.rotulo, faixa: p.faixa, d1: diaN(p.ini), d2: diaN(Math.min(p.fim - DIA, ultimoDia)) })),
       areas,
       metas: { aceite: { sos: META_ACEITE_SOS } },
@@ -1593,6 +1546,8 @@
     // v1.7.0: a lista vem sempre inteira, então o arquivo novo substitui o anterior no gerenciador (substitui).
     { id: "reabertura", rotulo: "Reabertura de O.S · lista de solicitações", re: /^reabertura/i, substitui: true, exemplo: "Reabertura Lists.xlsx" },
     { id: "notasfiscais", rotulo: "Notas Fiscais Emitidas", re: /^notas\s*fiscais\s*emitidas/i, substitui: true, exemplo: "Notas Fiscais Emitidas.xlsx" },
+    // 22/12: relatório SLA do sistema de entregas (CSV). Vários: o sistema exporta no máximo 2.000 linhas por vez.
+    { id: "entregasfiscal", rotulo: "Notas entregues ao Fiscal (SLA)", re: /^sla\b/i, varios: true, csv: true, exemplo: "sla-2026-12-22.csv" },
   ];
   /**
    * Só as colunas que o cálculo usa de cada base grande, na mesma posição de cabeçalho. É o que o navegador guarda
@@ -1613,6 +1568,7 @@
     movimentacoes: ["Placa", "Evento", "StatusDe", "StatusPara", "TipoManutencao", "DataHora", "Observacao", "DataOcorrencia", "Departamento", "SinistroPositivo"],
     reabertura: ["ID", "Criado", "Departamento", "Status", "Solicitante", "Título", "Motivo"],   // sem Gestor e sem Observação (texto livre)
     notasfiscais: ["Número NF", "Nome Emitente", "CNPJ Emitente", "Valor Qive", "DATA EMISSÃO", "CNPJ Destinatário", "Empresa Destinatária"],
+    entregasfiscal: ["NF", "CNPJ", "Etapa atual"],   // sem Gestor e Responsável (nomes de pessoas)
   };
   COLUNAS.oficina = COLUNAS.o706;
   function reduzir(baseId, abas) {
@@ -1651,8 +1607,9 @@
 
   function baseDoArquivo(nome) {
     const n = norm(nome);
-    if (!/\.(xlsx?|xlsm)$/i.test(String(nome)) || String(nome).startsWith("~$")) return null;   // ~$ = temporário do Excel
-    return BASES.find((b) => b.re.test(n)) || null;
+    if (!/\.(xlsx?|xlsm|csv)$/i.test(String(nome)) || String(nome).startsWith("~$")) return null;   // ~$ = temporário do Excel
+    const csv = /\.csv$/i.test(String(nome));
+    return BASES.find((b) => b.re.test(n) && !!b.csv === csv) || null;   // CSV só nas bases que são CSV (e vice-versa)
   }
 
   // Versão das REGRAS deste arquivo. O cálculo guardado no SharePoint só vale com a mesma versão: mudou uma
@@ -1667,7 +1624,7 @@
     } catch { return []; }
   }
 
-  const VERSAO = "2026-12-22.2";   // v1.11.1: notas fiscais só da Transmaroni, todas as filiais (TKS fica de fora: lança no SAP)
+  const VERSAO = "2026-12-22.3";   // v1.12.0: notas fiscais emitidas (QIVE) × entregues ao Fiscal (relatório SLA); o 141 sai da área
 
   // Troca só o cenário atual de um resultado do mês corrente por um histórico novo do Portal, sem reenviar as
   // 706: a marca vem do mapa da frota guardado no último cálculo completo.

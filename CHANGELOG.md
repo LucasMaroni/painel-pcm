@@ -13,6 +13,34 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.12.0 — 22/12/2026
+
+**Publicado por:** Lucas Alves (LucasMaroni).
+**Feito com apoio do Claude Code (IA)**; regras definidas por Lucas Alves.
+
+### Novo
+- **Relatório SLA (entregas ao Fiscal)**, o CSV exportado do sistema de entregas (`sla-AAAA-MM-DD.csv`), enviado no gerenciador em *Notas Fiscais › Entregas ao Fiscal*. O gerenciador passa a aceitar `.csv`. Pode haver vários arquivos: o sistema exporta no máximo 2.000 linhas por vez, e o painel junta todos (a mesma nota em dois arquivos conta uma vez).
+
+### Regras (definidas em 22/12/2026)
+- **O indicador de notas fiscais passa a ser emitidas × entregues ao Fiscal.** A equipe não lança mais as notas, então o 141 sai desta área. Ele continua valendo para o custo das O.S.
+- **Entregue** é a nota emitida (QIVE) que está no relatório SLA com o mesmo nº e o mesmo CNPJ do emitente, em qualquer etapa: tudo o que está no relatório já foi entregue ao Fiscal. No teste, nº + CNPJ e a chave de acesso casaram as mesmas notas. A chave não é usada porque falta nas notas sem chave (serviços).
+- Continua só Transmaroni (todas as filiais), pela data de emissão.
+
+### Alterado
+- **Notas fiscais:** os cartões passam a ser Notas emitidas, Entregues ao Fiscal e Pendentes. O gráfico por dia vira "Notas emitidas e entregues ao Fiscal por dia", com o verde para as entregues. A dica mostra emitidas, entregues e pendentes, e a lista vira "Notas pendentes". Sem o relatório SLA, a área mostra só as emitidas e pede o arquivo.
+- **Cálculo:** saíram os indicadores de notas lançadas no 141 (produtos, serviços, sem OS). Saiu também o aviso que barrava o Recalcular com um 141 antigo.
+- Do relatório SLA o painel guarda só nº, CNPJ e etapa. Gestor e Responsável não são lidos.
+
+### Conferido
+- Ponta a ponta com a planilha da QIVE e o relatório SLA reais, lidos como no Recalcular. O mesmo relatório enviado duas vezes não muda os números. Com o leitor padrão, o CSV trocava dia e mês, por isso ele é lido como texto.
+- Desenho no Edge com e sem o relatório SLA.
+
+### Pendente
+- O relatório exportado tem exatamente 2.000 linhas, o que parece ser o limite do sistema. As notas de novembro quase não aparecem nele, então "pendentes" pode estar inflado até chegar a exportação completa.
+- TKS: está no relatório SLA, mas continua fora da análise até decisão.
+
+---
+
 ## v1.11.1 — 22/12/2026
 
 **Publicado por:** Lucas Alves (LucasMaroni).
