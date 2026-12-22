@@ -19,7 +19,7 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 **Feito com apoio do Claude Code (IA)**; layout definido por Lucas Alves.
 
 ### Regras (definidas em 22/12/2026)
-- **Notas fiscais só da Transmaroni.** As notas emitidas para a TKS saem da análise: elas são lançadas no SAP Business One, não no 141. Esse relatório pode entrar depois. As outras filiais da Transmaroni continuam entrando só quando aparecem no 141, como na v1.11.0.
+- **Notas fiscais só da Transmaroni.** As notas emitidas para a TKS saem da análise: elas são lançadas no SAP Business One, não no 141. Esse relatório pode entrar depois. As outras filiais da Transmaroni continuam entrando só quando aparecem no 141, como na v1.11.0. A partir de agora o 141 enviado no gerenciador traz todas as filiais, para nenhuma ficar de fora.
 
 ### Alterado
 - **Notas fiscais:** saiu a nota embaixo do gráfico por dia, que explicava as colunas e listava as notas fora da comparação.
