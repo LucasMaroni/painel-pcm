@@ -300,6 +300,7 @@
       const ant = p.id === "mes" ? [iniAnt, Math.min(iniAnt + (p.fim - p.ini), iniMes)] : i > 0 ? [periodos[i - 1].ini, periodos[i - 1].fim] : null;
       const la = ant ? emP(notas, ant[0], ant[1]) : [];
       const ra = la.length ? resumo(la) : null;
+      const fora = l.filter(foraDaRegra), foraAnt = la.filter(foraDaRegra);
       const dias = [];
       for (let d = p.ini; d < Math.min(p.fim, ultimo + DIA); d += DIA) {
         const ld = l.filter((x) => diaDe(x.emissao) === d);
@@ -311,11 +312,49 @@
         rotAnt: p.id === "mes" ? "01 a " + dd(D_(ant[1] - DIA).getUTCDate()) + "/" + mesAnt : i > 0 ? periodos[i - 1].rotulo : null,
         var_total: ra ? cmp(r.total, ra.total) : null, var_entregues: ra && entregas ? cmp(r.entregues, ra.entregues) : null,
         var_pendentes: ra && entregas ? cmp(r.pendentes, ra.pendentes) : null, dias,
-        listaPendentes: entregas ? l.filter((x) => !x.entregue).sort((a, b) => b.emissao - a.emissao).slice(0, 50)
-          .map((x) => ({ nf: x.nf, emitente: x.emitente, valor: x.valor, emissao: fDM(x.emissao) })) : [],
+        fora: fora.length, foraEntregues: entregas ? fora.filter((x) => x.entregue).length : null,
+        pctFora: r.total ? r2(100 * fora.length / r.total) : null, var_fora: ra ? cmp(fora.length, foraAnt.length) : null,
       };
     });
     return out;
+  }
+
+  /* Regra de prazo (comunicado de datas de pagamento): emissão de 01 a 12 paga dia 12 do mês seguinte, de 13 a 25 paga
+     dia 28 do mês seguinte, de 26 a 31 é recusada. Vale o dia da EMISSÃO. Fora da regra = emitida de 26 a 31. */
+  const DIA_LIMITE_PRAZO = 25;
+  function foraDaRegra(x) { return D_(x.emissao).getUTCDate() > DIA_LIMITE_PRAZO; }
+
+  /* Histórico dos últimos meses (até o mês do painel) e os emitentes com mais notas fora da regra nesses meses. */
+  function regraPrazo(emitidas, entregas, iniMes, meses = 6) {
+    const notas = emitidas.map((e) => ({ ...e, entregue: entregas ? entregas.chaves.has(e.num + "|" + e.cnpj) : false }));
+    const primeira = minDe(notas.map((x) => x.emissao));
+    if (primeira === null) return null;
+    let ini = somaMeses(iniMes, -(meses - 1));
+    if (ini < inicioMes(primeira)) ini = inicioMes(primeira);
+    const historico = [], janela = [];
+    for (let m = ini; m <= iniMes; m = somaMeses(m, 1)) {
+      const l = notas.filter((x) => x.emissao >= m && x.emissao < somaMeses(m, 1));
+      const f = l.filter(foraDaRegra);
+      const ultDia = maxDe(l.map((x) => D_(x.emissao).getUTCDate()));
+      const dt = D_(m);
+      historico.push({ mes: MESES[dt.getUTCMonth()].slice(0, 3) + "/" + String(dt.getUTCFullYear()).slice(2),
+        nome: MESES[dt.getUTCMonth()], total: l.length, fora: f.length,
+        foraEntregues: entregas ? f.filter((x) => x.entregue).length : null,
+        pctFora: l.length ? r2(100 * f.length / l.length) : null,
+        // Mês que ainda não chegou ao dia 26 na planilha: o número de fora da regra ainda não diz nada.
+        emAndamento: ultDia === null || ultDia <= DIA_LIMITE_PRAZO });
+      janela.push(...f);
+    }
+    const porEmitente = new Map();
+    for (const x of janela) {
+      const k = x.emitente;   // pelo nome: as filiais do mesmo fornecedor (CNPJs diferentes) somam juntas
+      const o = porEmitente.get(k) || { emitente: x.emitente, n: 0, entregues: 0 };
+      o.n++; if (x.entregue) o.entregues++;
+      porEmitente.set(k, o);
+    }
+    const emitentes = [...porEmitente.values()].sort((a, b) => b.n - a.n || a.emitente.localeCompare(b.emitente)).slice(0, 10);
+    return { historico, emitentes, totalFora: janela.length, comEntregas: !!entregas,
+      faixa: historico.length ? historico[0].nome + " a " + historico[historico.length - 1].nome : null };
   }
 
   function lerAbastecimentos(arqs) {
@@ -1419,7 +1458,8 @@
     // ---- Notas fiscais emitidas (QIVE) × entregues ao Fiscal (SLA) ----
     const nfEmitidas = lerNotasFiscais(b.notasfiscais);
     const entregas = lerEntregasFiscal(b.entregasfiscal);
-    if (nfEmitidas && nfEmitidas.length) areas.notas = { emitidas: cruzarNotas(nfEmitidas, entregas, periodos, iniMes, ultimoDia) };
+    if (nfEmitidas && nfEmitidas.length) areas.notas = { emitidas: cruzarNotas(nfEmitidas, entregas, periodos, iniMes, ultimoDia),
+      prazo: regraPrazo(nfEmitidas, entregas, iniMes) };
 
     // ---- Revisões ----
     const cc = lerRevisoes(b.revisoes);
@@ -1632,7 +1672,7 @@
     } catch { return []; }
   }
 
-  const VERSAO = "2026-12-22.4";   // v1.12.1: notas fiscais com a TKS; o mês das notas vai até a última emissão da planilha
+  const VERSAO = "2026-12-22.5";   // v1.13.0: regra de prazo (notas emitidas de 26 a 31); sem a lista de pendentes
 
   // Troca só o cenário atual de um resultado do mês corrente por um histórico novo do Portal, sem reenviar as
   // 706: a marca vem do mapa da frota guardado no último cálculo completo.

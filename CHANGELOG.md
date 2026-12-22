@@ -13,6 +13,24 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.13.0 — 22/12/2026
+
+**Publicado por:** Lucas Alves (LucasMaroni).
+**Feito com apoio do Claude Code (IA)**; regras definidas por Lucas Alves.
+
+### Regras (definidas em 22/12/2026)
+- **Regra de prazo de pagamento** (comunicado de datas de pagamento): nota emitida de 01 a 12 é paga no dia 12 do mês seguinte, de 13 a 25 no dia 28 do mês seguinte, e de 26 a 31 é recusada. Vale o dia da emissão. **Fora da regra de prazo = nota emitida de 26 a 31.**
+
+### Novo
+- Cartão **Fora da regra de prazo**: notas emitidas de 26 a 31 no período, a % das emitidas e quantas seguiram ao Fiscal mesmo assim (estão no relatório SLA). Em período que ainda não tem emissões de 26 a 31, o cartão fica sem número em vez de mostrar um zero enganoso.
+- Quadro **Notas fora da regra de prazo por mês** (até 6 meses, até o mês do painel). O mês que ainda não chegou ao dia 26 aparece como "—".
+- Quadro **Emitentes com mais notas fora da regra** (os 10 maiores nesses meses; filiais do mesmo fornecedor somam juntas).
+
+### Mudou
+- Saiu o quadro com a lista de notas pendentes. O gráfico de notas por dia ocupa agora a largura toda.
+
+---
+
 ## v1.12.1 — 22/12/2026
 
 **Publicado por:** Lucas Alves (LucasMaroni).
