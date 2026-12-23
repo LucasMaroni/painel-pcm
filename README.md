@@ -11,7 +11,8 @@ Os indicadores são calculados no portal (CDF) a partir das planilhas da pasta
 |---|---|
 | `index.html` | O painel (telas, filtros e gráficos). |
 | `painel-calculo.js` | As regras de cálculo (as mesmas do portal). Usado no modo desenvolvedor. |
-| `xlsx-bundle.js` | Leitor de planilhas, carregado só no **Recalcular**. |
+| `arquivos.js` | O que é cada planilha, a conferência antes do **Recalcular** e a comparação do **Exportar**. |
+| `xlsx-bundle.js` | Leitor de planilhas, carregado só no envio dos arquivos. |
 | `.githooks/pre-commit` | Trava que impede publicar dado sem senha ou arquivo fora da lista. |
 | `dados.json` | Dados do **mês corrente**. É o que o painel abre por padrão. |
 | `dados-AAAA-MM.json` | Dados de um **mês fechado** (ex.: `dados-2026-11.json` = novembro de 2026). |
@@ -23,10 +24,10 @@ Os indicadores são calculados no portal (CDF) a partir das planilhas da pasta
 
 ## Senha dos dados (desde a v1.7.0)
 
-O **Exportar dados.json** pede uma senha e gera os arquivos criptografados; quem abre o painel digita a mesma senha.
+O **Exportar** pede uma senha e gera os arquivos criptografados; quem abre o painel digita a mesma senha.
 
 - **Primeira vez ou senha nova:** saem todos os meses e o `campanha.json`. Publicar todos juntos, senão os arquivos ficam com senhas diferentes.
-- **Atualização normal:** deixar a senha em branco mantém a atual. Sai o `dados.json` e, se o 706 enviado tiver meses anteriores, saem também os `dados-AAAA-MM.json` recalculados. **Para não mudar um mês fechado, publicar só o `dados.json`.**
+- **Atualização normal:** deixar a senha em branco mantém a atual. Saem o `dados.json` e o `campanha.json` e, se o 706 enviado tiver meses anteriores, também os `dados-AAAA-MM.json` recalculados. **Para não mudar um mês fechado, publicar só o `dados.json` e o `campanha.json`.**
 - **A senha não fica no repositório.** Guardar em lugar seguro e nunca escrever em commit, issue ou arquivo do projeto. Sem ela, os arquivos não abrem.
 - **Há nomes de pessoas nos dados** (gestores, solicitantes e mecânicos). A senha é a mesma para todos: passar só a quem precisa ver o painel e trocar quando alguém com a senha sair. O login com a conta Microsoft é o plano B.
 
@@ -62,33 +63,66 @@ Para abrir direto um mês fechado: `https://lucasmaroni.github.io/painel-pcm/?me
 - As pendências de revisão, as O.S em aberto (Power BI) e o cenário atual são uma foto do dia do cálculo. Um mês recalculado depois fica sem elas.
 - A relação de câmeras aparece a partir do mês escrito no nome do arquivo (ex.: `CAMERAS COM PROBLEMAS NOVEMBRO.xlsx`). **Sem o mês no nome, vale a data do arquivo, e a relação pode cair no mês errado.**
 - Nos períodos que não servem para comparar, aparece um aviso no topo da tela (campo `avisos` do `config`).
+- Em Notas fiscais, os meses fechados antes da v1.14.0 mostram os números da planilha de notas que está no mês corrente. Nota repetida na planilha (mesmo número, CNPJ e emissão) conta uma vez, e a tela diz quantas ficaram fora.
 
 ## Atualização do dia (mesmo mês)
 
-1. No gerenciador do painel: enviar as planilhas, **Recalcular** e **Exportar dados.json** (com a senha). O `dados.json` gerado direto no portal sai sem senha: não publicar.
-2. Substituir o `dados.json` do repositório e publicar (commit + push, ou upload pelo GitHub).
-3. Conferir no site o rodapé "Dados de … · gerado …" depois que o deploy terminar (aba **Actions**).
+Desde a v1.15.0, um envio só: as mesmas planilhas alimentam as abas Indicadores e Campanha.
+
+1. Na engrenagem do painel, ou no **Atualizar planilhas** da aba Campanha, clicar em **Enviar arquivos** e escolher todas de uma vez (também dá para arrastar). O painel reconhece cada planilha pelas colunas, e não pelo nome do arquivo. A nova tira a antiga que ela cobre.
+2. Ver a **conferência**, com o período de cada planilha: ✓ certa, ! atrasada ou incompleta, ✕ falta enviar.
+3. **Recalcular**. As duas abas saem com a mesma data: o último dia do 706.
+4. **Exportar**. Baixa o `dados.json` e o `campanha.json`, com a senha. Se o arquivo novo tiver menos informação que o que está no ar, um aviso mostra o que ficaria pior, antes de baixar.
+5. Publicar os dois juntos (commit + push, ou upload pelo GitHub) e conferir no site o rodapé "Dados de … · gerado …" depois que o deploy terminar (aba **Actions**).
+
+| Planilha | Serve para | O que extrair |
+|---|---|---|
+| 706 · Histórico de Manutenções | Indicadores e Campanha | Data de entrada desde 01/10/2026 até ontem, com uma linha por O.S |
+| Portal · Ocorrências | Indicadores e Campanha | Todos os chamados, desde 01/10/2026 |
+| Portal · Movimentações | Indicadores e Campanha | A lista inteira, exportada no mesmo dia do Portal, com a coluna Observacao |
+| Revisões e tacógrafos | Indicadores e Campanha | A planilha de revisões pendentes do dia |
+| Notas fiscais emitidas | Indicadores e Campanha | A planilha com a aba MARONI + TKS |
+| SLA das notas | Campanha, só o tempo médio das notas | Dezembro em diante. Se vier com 2.000 linhas, exportar em partes, por período, e enviar todas juntas |
+| 141 · Notas de entrada | Indicadores | Os lançamentos do mês, com todas as filiais |
+| Caixinha | Indicadores | A lista inteira |
+| Abastecimentos | Indicadores | Desde setembro de 2026 |
+| Reabertura de O.S | Indicadores | A lista inteira |
+| Custo de periféricos e câmeras com problemas | Indicadores | Só quando houver mês novo. Nas câmeras, com o mês no nome do arquivo |
+
+- **As planilhas ficam só no navegador de quem enviou.** Quem exporta publica apenas o que tem ali. Se duas pessoas atualizam, combinar quem exporta: é a causa mais comum de um número voltar para trás.
+- **A SLA traz nomes e e-mails.** O painel guarda só o que a conta usa, e não o arquivo.
+- O `dados.json` gerado direto no portal sai sem senha: não publicar.
 
 ## Aba Campanha (desde a v1.10.0)
 
-As metas da Campanha de Manutenção de dezembro de 2026, por departamento, com a mesma senha do painel. Clicar em um indicador abre a conta, a regra e a lista por trás do número. Link direto: `https://lucasmaroni.github.io/painel-pcm/#campanha`.
+As metas da Campanha de Manutenção de dezembro de 2026, por departamento, com a mesma senha do painel. Clicar em um indicador abre a conta, a regra e a lista por trás do número. O sinal ⚠ marca número parcial. Link direto: `https://lucasmaroni.github.io/painel-pcm/#campanha`.
 
-**Para atualizar:**
+A atualização é a do dia, no mesmo envio dos Indicadores. Os outros veem o resultado depois que o `campanha.json` é publicado.
 
-1. Na aba, botão **Atualizar planilhas**: a janela diz o que extrair de cada sistema. Enviar todas de uma vez.
-2. Conferir a **data de corte** (o dia anterior ao da extração) e os avisos. O sinal ⚠ marca número parcial.
-3. **Exportar campanha.json**: sai com a senha do painel.
-4. Publicar só o `campanha.json` e conferir no site o rodapé "Campanha: dados até …".
+**O que conta (desde a v1.15.0):**
 
-As planilhas e a prévia ficam só no navegador de quem enviou. Os outros veem o resultado depois que o `campanha.json` é publicado.
+- **Só dezembro:** O.S e chamados que entraram a partir de 01/12/2026. A O.S de um chamado mais antigo sai junto com ele.
+- **Entrega sem O.S por indisponibilidade pelo operacional:** o caso sai da conta. Vale a frase fixa que o Portal grava na entrega. Chamado com nº de O.S conta normalmente.
+- **Concessionárias:** casos na etapa *Buscando fornecedor* (motor) ficam fora, aqui e na aba Indicadores.
+- **Retorno de serviços:** só o mesmo problema, que é o Conjunto do 706. Desistência não conta.
+- **Retirada de peça:** é saída de material, como no almoxarifado. Fica fora da campanha e da área da Oficina, em qualquer setor.
+- **Nota entregue ao fiscal:** só a que tem *STATUS NF* LANÇADO na planilha do financeiro, como na aba Indicadores. Nota repetida na planilha conta uma vez, também nas duas abas. O tempo médio usa o dia em que a nota chegou ao fiscal, que só a SLA traz.
 
-**Fechamento:** em 31/12/2026, à noite, 706, Portal e revisões, com corte em 31/12. Em 08/01/2027, só as notas e a SLA, **no mesmo navegador**, que ainda tem as planilhas de 31/12. Guardar esses arquivos: em outro navegador, é preciso enviar todos de novo.
+Cada indicador tem a lista **Fora da conta**, com o motivo de cada caso.
 
-**Para mudar uma regra:** metas, mapas de setor e contas ficam em `campanha-calculo.js`. Somar 1 em `VERSAO`, trocar o `?v=` dos dois arquivos no `index.html` e exportar o `campanha.json` de novo. O que já está publicado não muda sozinho.
+**Fechamento:**
+
+1. Enviar as planilhas com dados até 31/12/2026 e recalcular. A de revisões é uma foto do dia: usar a de 31/12.
+2. Na engrenagem, clicar em **Fechar campanha** (só libera com os dados até 31/12). Exportar e publicar.
+3. Até 08/01/2027, seguir com a atualização do dia. Fechada, a campanha não muda com as planilhas de janeiro: só os dois indicadores de notas seguem. A planilha de notas não traz a data do lançamento, então o número final é o da planilha de 08/01.
+
+**Reabrir** desfaz o fechamento, no mesmo lugar.
+
+**Para mudar uma regra:** metas, mapas de setor e contas ficam em `campanha-calculo.js`; o que é cada planilha, em `arquivos.js`. Somar 1 em `VERSAO`, trocar o `?v=` dos arquivos no `index.html`, recalcular e exportar de novo. O que já está publicado não muda sozinho.
 
 ## Virada do mês (passo obrigatório)
 
-Desde a v1.7.0, o **Exportar** já gera o arquivo do mês que fechou junto com o do mês novo: conferir o passo 2 e publicar os dois. Se ele não sair, fazer à mão, antes de publicar o primeiro `dados.json` do mês novo:
+Desde a v1.7.0, o **Exportar** já gera o arquivo do mês que fechou junto com o do mês novo: conferir o passo 2 e publicar os dois, com o `campanha.json`. Se ele não sair, fazer à mão, antes de publicar o primeiro `dados.json` do mês novo:
 
 1. **Copiar o `dados.json` atual** (o do mês que fechou) para `dados-AAAA-MM.json` com o ano e o mês dele.
    Exemplo: na virada de novembro para dezembro de 2026, `dados.json` → `dados-2026-11.json`.

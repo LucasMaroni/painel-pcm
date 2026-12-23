@@ -1,14 +1,14 @@
 /* Aba "Campanha" do Painel de PCM: a tela, a janela que abre cada número e a atualização das planilhas.
-   As contas ficam em campanha-calculo.js. Do index.html, usa a senha e a criptografia (SENHA, SAL_PUBLICADO, abrirCifrado,
-   decifrar, cifrar, pedirSenhaExportar), o leitor de planilhas (carregarLeitor), o banco do navegador (lerPCMCru, gravarPCM,
-   apagarPCM) e o estilo. Texto de planilha entra sempre como texto (append), nunca como HTML. */
+   As contas ficam em campanha-calculo.js. As planilhas são as mesmas da aba Indicadores (v1.15.0): um envio só, no gerenciador do
+   index.html, que chama CAMPANHA.recalcular. Do index.html, usa também a senha (SENHA, abrirCifrado, decifrar), o banco do navegador
+   (lerPCMCru, gravarPCM, apagarPCM) e o estilo. Texto de planilha entra sempre como texto (append), nunca como HTML. */
 (function () {
   "use strict";
   const K = window.CAMPANHA_CALCULO;
   if (!K) return;
-  const ARQUIVO = "campanha.json", GUARDA_BASES = "campanha-bases", GUARDA_RESULTADO = "campanha-resultado";
+  const ARQUIVO = "campanha.json", GUARDA_RESULTADO = "campanha-resultado";
   let aberta = location.hash === "#campanha", painel = null;
-  let R = null, daqui = false, erro = "", carregado = null;   // R: o resultado na tela; daqui: calculado neste navegador e ainda não publicado
+  let R = null, daqui = false, erro = "", carregado = null, publicada = null;   // R: o resultado na tela; daqui: calculado neste navegador e ainda não publicado; publicada: a que está no ar
 
   /* ───────── Estilo ───────── (aqui porque a página só aceita estilo embutido) */
   const CSS = `
@@ -89,6 +89,7 @@
   .camp-titulo h1 { font-size: 1.3rem; line-height: 1.15; }
   .camp-titulo p { font-size: .8rem; line-height: 1.5; }
   .camp-previa { margin-left: 8px; font-size: .7rem; font-weight: 700; padding: .05rem .5rem; border-radius: 999px; border: 1px dashed var(--go2); color: var(--tinta-2); white-space: nowrap; }
+  .camp-fechada { margin-left: 8px; font-size: .7rem; font-weight: 700; padding: .05rem .5rem; border-radius: 999px; background: var(--tinta); color: var(--plano); white-space: nowrap; }
   .camp-vazio { margin: auto; max-width: 520px; text-align: center; display: grid; gap: 14px; justify-items: center; color: var(--tinta-2); }
   .camp-vazio p { margin: 0; line-height: 1.5; }
   /* janelas */
@@ -99,8 +100,6 @@
   .camp-janela__cab h2 small { display: block; font-size: .78rem; font-weight: 600; color: var(--tinta-3); }
   .camp-janela__cab .fechar { margin-left: auto; flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--hairline); background: none; color: var(--tinta-2); cursor: pointer; display: grid; place-items: center; }
   .camp-janela__corpo { flex: 1; min-height: 0; overflow: auto; padding: 14px 20px 18px; display: flex; flex-direction: column; gap: 12px; }
-  .camp-janela__pe { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--hairline); }
-  .camp-janela__pe .camp-estado { margin-right: auto; font-size: .85rem; color: var(--tinta-2); }
   .camp-bt { font: inherit; font-size: .85rem; font-weight: 700; border-radius: 8px; padding: .5rem 1rem; cursor: pointer; border: 1px solid var(--hairline); background: none; color: var(--tinta-2); white-space: nowrap; }
   .camp-bt:hover { color: var(--tinta); border-color: var(--tinta-3); }
   .camp-bt:disabled { opacity: .5; cursor: default; }
@@ -141,20 +140,10 @@
   .camp-graf__dias { display: flex; gap: 2px; padding-top: 4px; }
   .camp-graf__dias span { flex: 1; min-width: 0; text-align: center; font-size: .72rem; color: var(--tinta-3); }
   .camp-graf figcaption { margin-top: 4px; font-size: .78rem; color: var(--tinta-3); }
-  /* atualizar planilhas */
-  .camp-solta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 14px 16px; border: 2px dashed var(--hairline); border-radius: 10px; font-size: .88rem; color: var(--tinta-2); }
-  .camp-solta[data-sobre] { border-color: var(--maroni); background: color-mix(in srgb, var(--maroni) 8%, transparent); }
-  .camp-data { display: flex; align-items: center; gap: 10px; margin-left: auto; font-size: .85rem; font-weight: 600; }
-  .camp-data input { font: inherit; padding: .38rem .55rem; border-radius: 8px; border: 1px solid var(--hairline); background: var(--plano); color: var(--tinta); color-scheme: inherit; }
-  .camp-tab--bases td { vertical-align: middle; line-height: 1.4; }
-  .camp-tab--bases th { padding: 8px 12px; font-size: .74rem; color: var(--tinta-2); }
-  .camp-tab--bases small { display: block; color: var(--tinta-3); }
-  .camp-erro { margin: 0; padding: 8px 12px; border-left: 3px solid #cf3434; border-radius: 6px; background: color-mix(in srgb, #cf3434 10%, transparent); font-size: .86rem; white-space: pre-line; }
   @media (max-width: 1000px) {
     .camp-janela { width: 100vw; height: 100dvh; border-radius: 0; }
     .camp-barra input { width: 100%; margin-left: 0; }
     .camp-janela .seg { flex-wrap: wrap; border-radius: 12px; }
-    .camp-data { margin-left: 0; }
     .topo .controles { flex-wrap: wrap; margin-left: 0; }
   }`;
 
@@ -166,8 +155,6 @@
     aviso: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/>', alvo: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>', envia: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/>',
     barras: '<path d="M3.8 13h2.5v5.3H3.8zM7.8 8.8h2.5v9.5H7.8zM11.8 3.5h2.5v14.8h-2.5zM15.8 8.8h2.5v9.5h-2.5zM3.5 20.2h16.8V3.5"/>' };
   const SITUACAO = { dentro: "Dentro da meta", fora: "Fora da meta", aguardando: "Aguardando" };
-  /* Sinal redondo da janela de atualização: enviada ou falta enviar */
-  function sinal(ok) { const x = el("span", "camp-sit", svg(ok ? I.certo : I.espera, 13, 3.4)), t = ok ? "Enviada" : "Falta enviar"; x.dataset.s = ok ? "dentro" : "aguardando"; x.setAttribute("role", "img"); x.setAttribute("aria-label", t); x.title = t; return x; }
   function chip(s) { const c = el("span", "camp-chip", SITUACAO[s]); c.dataset.s = s; return c; }
   const norm = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
 
@@ -176,7 +163,6 @@
   const p2 = n => String(n).padStart(2, "0");
   const dia = t => { const d = new Date(t); return p2(d.getUTCDate()) + "/" + p2(d.getUTCMonth() + 1) + "/" + d.getUTCFullYear(); };
   const hora = t => { const d = new Date(t); return p2(d.getUTCHours()) + ":" + p2(d.getUTCMinutes()); };
-  const iso = t => new Date(t).toISOString().slice(0, 10);
   const agora = () => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()); };
   const FORMATO = {
     t: v => String(v), n: v => typeof v === "number" ? nf[0].format(v) : String(v), d: v => typeof v === "number" ? dia(v) : String(v), dh: v => dia(v) + " " + hora(v),
@@ -309,6 +295,7 @@
     const t = el("div", "camp-titulo", el("h1", "", "Campanha de Manutenção")), c = el("div", "cab", ic, t);
     if (R) {
       const p = el("p", "", "Metas de " + R.mes + " · dados até ", el("b", "", dia(R.corte))); t.append(p);
+      if (R.fechada) { const x = el("span", "camp-fechada", "Fechada em " + dia(R.fechada.em)); x.title = "Os números não mudam mais. Só os de notas seguem, até " + dia(K.CAMPANHA.prazoNotas) + "."; p.append(x); }
       if (daqui) { const x = el("span", "camp-previa", "Prévia neste navegador"); x.title = "Calculada com as planilhas enviadas aqui. Os outros só veem depois de exportar e publicar."; p.append(x); }
       if (R.avisos.some(a => a.afeta.length)) { const x = bt("camp-parcial", "", () => document.getElementById("camp-avisos").scrollIntoView({ behavior: "smooth", block: "end" })); x.append(svg(I.aviso, 12), "Números parciais"); x.title = "Ver os avisos sobre as planilhas"; p.append(x); }
     }
@@ -321,7 +308,7 @@
     const pag = document.getElementById("pagina");
     if (!R) {
       const v = el("div", "camp-vazio", el("p", "", erro || (carregado ? "A campanha ainda não tem dados publicados." : "Carregando a campanha…")));
-      if (carregado) v.append(bt("camp-bt camp-bt--forte", "Atualizar planilhas", abrirAtualizar));
+      if (carregado) v.append(bt("camp-bt camp-bt--forte", "Atualizar planilhas", abrirGerenciador));
       pag.replaceChildren(v); return;
     }
     const g = R.geral, COLUNAS = [["dep", "Departamento"], ["ind", "Indicador"], ["meta", "Meta"], ["real", "Realizado"], ["sit", "Status"]];
@@ -343,17 +330,16 @@
       });
       tab.append(corpo);
     }
-    /* O nome do gestor vem da configuração protegida do painel (área Frota · visão geral), nunca do código */
-    const chefe = CONFIG_PAINEL && CONFIG_PAINEL.areas.frota && CONFIG_PAINEL.areas.frota.gestor, sit = g.pct == null ? "aguardando" : g.pct >= g.meta ? "dentro" : "fora";
-    const nome = el("th", "", "GESTOR" + (chefe ? ": " + chefe.toUpperCase() : ""), el("span", "camp-so-cel", " · meta ≥ " + g.meta + "%")); nome.colSpan = 2; nome.scope = "row";
+    const sit = g.pct == null ? "aguardando" : g.pct >= g.meta ? "dentro" : "fora";
+    const nome = el("th", "", GESTOR_GERAL.toUpperCase(), el("span", "camp-so-cel", " · meta ≥ " + g.meta + "%")); nome.colSpan = 2; nome.scope = "row";
     const total = celula("real", g.pct == null ? "" : realizado({ valor: g.pct, un: "pct", meta: { op: ">=", v: g.meta }, situacao: sit }, 0));
     total.title = g.dentro + " de " + (g.dentro + g.fora) + " indicadores na meta";
     tab.append(vao(" vao--fim"), el("tfoot", "", el("tr", "", nome, celula("meta", "≥ " + g.meta + "%"), total, status(sit))));
     const quadro = el("section", "camp-quadro", el("header", "camp-faixa", logo, el("h2", "", svg(I.barras, 30, .7), "Indicadores por Departamento")), el("div", "camp-fio"), tab,
-      el("p", "camp-nota", "Indicadores em AGUARDANDO (sem dado) não entram no % do gestor. Clique em um indicador para ver a lista."));
+      el("p", "camp-nota", (R.nota ? R.nota + " " : "") + "Indicadores em AGUARDANDO (sem dado) não entram no % do gestor. Clique em um indicador para ver a lista."));
     const bases = el("ul", "camp-bases");
-    const CURTO = { os: "706", portal: "Portal", revisoes: "Revisões", notas: "Notas", sla: "SLA" };
-    for (const b of R.bases) bases.append(el("li", "", el("b", "", CURTO[b.id] + " "), b.falta ? "não enviada" : "até " + (b.id === "portal" || b.id === "os" ? dia(b.ate).slice(0, 5) + " " + hora(b.ate) : dia(b.ate).slice(0, 5))));
+    const CURTO = { os: "706", portal: "Portal", movimentos: "Movimentações", revisoes: "Revisões", notas: "Notas", sla: "SLA" };
+    for (const b of R.bases) bases.append(el("li", "", el("b", "", CURTO[b.id] + " "), b.falta ? "não enviada" : "até " + (b.id === "portal" || b.id === "os" || b.id === "movimentos" ? dia(b.ate).slice(0, 5) + " " + hora(b.ate) : dia(b.ate).slice(0, 5))));
     const parciais = R.avisos.filter(a => a.afeta.length);
     const planilhas = el("section", "camp-cartao", el("h2", "camp-rot", parciais.length ? "Números parciais: leia antes de usar" : "Planilhas desta atualização"), bases,
       parciais.length ? listaAvisos(parciais) : el("p", "camp-apoio", "Nenhum aviso: as planilhas cobrem o período da campanha."));
@@ -379,11 +365,9 @@
     erro = "";
     let pub = null, aqui = await lerPCMCru(GUARDA_RESULTADO);
     try { pub = await buscarPublicado(); } catch (e) { erro = e.message || String(e); }
-    if (aqui && aqui.v !== K.VERSAO) {   /* a regra mudou: refaz a conta com as planilhas guardadas, se ainda servirem */
-      const g = await lerPCMCru(GUARDA_BASES);
-      aqui = g && g.v === K.VERSAO_BASES ? K.calcular(g.bases, g.corte, agora()) : null;
-      if (aqui) await gravarPCM(GUARDA_RESULTADO, aqui); else erro = erro || "A regra do cálculo mudou. Envie as planilhas de novo para recalcular.";
-    }
+    publicada = pub;
+    if (aqui && aqui.v !== K.VERSAO) { aqui = null; await apagarPCM(GUARDA_RESULTADO); }   /* a regra mudou: o próximo Recalcular refaz */
+    await apagarPCM("campanha-bases");   /* até a v1.14.0 a aba guardava as planilhas dela à parte */
     if (pub && pub.v > K.VERSAO) { pub = null; erro = "A campanha publicada é de uma versão mais nova do painel. Aperte Ctrl + F5."; }
     daqui = !!(aqui && (!pub || aqui.gerado > pub.gerado));
     R = daqui ? aqui : pub;
@@ -391,105 +375,25 @@
     desenhar();
   }
 
-  /* ───────── Atualizar planilhas ───────── */
-  async function lerArquivo(f) {
-    const buf = await f.arrayBuffer();
-    if (/\.(csv|txt)$/i.test(f.name)) {
-      let t; try { t = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch { t = new TextDecoder("windows-1252").decode(buf); }
-      return K.ler(f.name, { csv: K.lerCSV(t) });
-    }
-    const X = await carregarLeitor(), u = new Uint8Array(buf), quais = K.abasUteis(X.read(u, { type: "array", bookSheets: true }).SheetNames);
-    const livro = X.read(u, { type: "array", cellDates: false, dense: true, sheets: quais }), abas = {};
-    for (const n of quais) if (livro.Sheets[n]) abas[n] = X.utils.sheet_to_json(livro.Sheets[n], { header: 1, raw: true, defval: null, blankrows: false });
-    return K.ler(f.name, abas);
+  /* ───────── O que o gerenciador usa ───────── (um envio só para as duas abas) */
+  let lendo = null;
+  const preparar = () => lendo || (lendo = carregado ? Promise.resolve() : carregar().catch(e => { carregado = true; erro = "Não consegui abrir a campanha: " + (e.message || e); desenhar(); }));
+  /* partes: { id da base: [cada arquivo lido por CAMPANHA_CALCULO.ler] }. ultimoDia: o último dia do 706, o mesmo da aba Indicadores.
+     Fechada, a campanha só recebe as notas. */
+  async function recalcular(partes, ultimoDia) {
+    if (!Object.keys(partes).length) return null;
+    await preparar();
+    const bases = {}, C = K.CAMPANHA;
+    for (const id in partes) bases[id] = K.juntar(partes[id]);
+    const novo = K.calcular(bases, K.fimDoDia(Math.min(Math.max(ultimoDia, C.ini), C.fim)), agora());
+    await guardar(R && R.fechada ? K.manterFechada(R, novo) : novo);
+    return R;
   }
-  async function abrirAtualizar() {
-    const guardado = await lerPCMCru(GUARDA_BASES);
-    const g = guardado && guardado.v === K.VERSAO_BASES ? guardado : { v: K.VERSAO_BASES, bases: {}, corte: null };   /* de outra versão: pode faltar coluna */
-    const w = janela("Atualizar planilhas", "Campanha de Manutenção"), C = K.CAMPANHA;
-    const escolhe = el("input"); escolhe.type = "file"; escolhe.multiple = true; escolhe.accept = ".xls,.xlsx,.xlsm,.csv"; escolhe.hidden = true;
-    let acrescenta = false;
-    escolhe.onchange = () => { const f = [...escolhe.files]; escolhe.value = ""; receber(f, acrescenta); };
-    const data = el("input"); data.type = "date"; data.min = iso(C.ini); data.max = iso(C.fim);
-    data.onchange = () => { if (data.value) { g.corte = K.fimDoDia(Date.parse(data.value + "T00:00:00Z")); calcular(); } };
-    const solta = el("div", "camp-solta", bt("camp-bt camp-bt--forte", "Escolher planilhas", () => { acrescenta = false; escolhe.click(); }), "ou arraste as planilhas para cá, todas de uma vez.",
-      el("label", "camp-data", "Data de corte", data), escolhe);
-    for (const ev of ["dragover", "dragenter"]) w.ov.addEventListener(ev, e => { e.preventDefault(); solta.dataset.sobre = ""; });
-    w.ov.addEventListener("dragleave", e => { if (!w.ov.contains(e.relatedTarget)) delete solta.dataset.sobre; });
-    w.ov.addEventListener("drop", e => { e.preventDefault(); delete solta.dataset.sobre; receber([...e.dataTransfer.files], false); });
-    const tab = el("div"), problemas = el("div"), estado = el("span", "camp-estado"); estado.setAttribute("role", "status");
-    const limpa = bt("camp-bt", "Limpar", limpar), exporta = bt("camp-bt", "Exportar " + ARQUIVO, exportar), ver = bt("camp-bt camp-bt--forte", "Ver a campanha", w.fechar);
-    w.corpo.append(solta, el("p", "camp-regra", "Corte: use o dia anterior ao da extração; no fechamento, 31/12/2026. As planilhas ficam só neste navegador. Para todos verem o resultado, exporte o " + ARQUIVO + " e publique no GitHub."), problemas, tab);
-    w.j.append(el("footer", "camp-janela__pe", estado, limpa, exporta, ver));
-
-    const ontem = () => dia(Math.min(K.inicioDoDia(agora()) - 864e5, C.fim));
-    const EXTRAIR = {
-      os: () => "Data de entrada: da OS em aberto mais antiga até " + ontem(),
-      portal: () => "Chamados abertos de " + dia(C.portalDesde) + " até " + ontem(),
-      revisoes: () => "A planilha de revisões pendentes do dia",
-      notas: () => "A planilha do financeiro com as notas de dezembro",
-      sla: () => "Dezembro em diante. Se vier com 2.000 linhas, exporte em partes e envie todas",
-    };
-    function mostra(msg) {
-      const linhas = K.BASES.map(b => {
-        const x = g.bases[b.id], td = el("td");
-        if (!x) td.append("—");
-        else for (const a of x.arquivos) td.append(el("span", "", a.nome, el("small", "", FORMATO.n(a.linhas) + " linhas")));
-        const mais = el("td", "n");
-        if (x && b.varios) { const m = bt("camp-bt", "Acrescentar parte", () => { acrescenta = true; escolhe.click(); }); m.title = "Soma outro arquivo da mesma base, sem tirar o que já está"; mais.append(m); }
-        return el("tr", "", el("td", "", sinal(!!x)), el("td", "forte", b.nome, el("small", "", b.fonte)), el("td", "", EXTRAIR[b.id]()), td, mais);
-      });
-      tab.replaceChildren(el("table", "camp-tab camp-tab--bases", el("thead", "", el("tr", "", ...["", "Planilha", "O que extrair", "Arquivo enviado", ""].map(t => el("th", "", t)))), el("tbody", "", ...linhas)), R && daqui && R.avisos.length ? listaAvisos(R.avisos) : "");
-      data.value = g.corte ? iso(g.corte) : "";
-      const tem = Object.keys(g.bases).length > 0;
-      data.disabled = limpa.disabled = !tem; exporta.disabled = !(R && daqui);
-      if (msg != null) estado.textContent = msg;
-      if (!w.j.contains(document.activeElement)) w.j.focus();
-    }
-    async function calcular() {
-      estado.textContent = "Calculando…"; await new Promise(r => setTimeout(r, 30));
-      R = K.calcular(g.bases, g.corte, agora()); daqui = true; erro = "";
-      await gravarPCM(GUARDA_BASES, g); await gravarPCM(GUARDA_RESULTADO, R);
-      desenhar();
-      const falta = K.BASES.filter(b => !g.bases[b.id]).length;
-      mostra("Calculado: " + escreve("pct", R.geral.pct) + " dos indicadores na meta, com dados até " + dia(R.corte) + "." + (falta ? " Faltam " + falta + (falta === 1 ? " planilha." : " planilhas.") : ""));
-    }
-    async function receber(arqs, somar) {
-      arqs = arqs.filter(f => !f.name.startsWith("~$"));
-      if (!arqs.length) return;
-      problemas.replaceChildren(); w.j.setAttribute("aria-busy", "true");
-      const novas = {}, erros = [];
-      for (const f of arqs) {
-        estado.textContent = "Lendo " + f.name + "…"; await new Promise(r => setTimeout(r, 30));
-        try { const b = await lerArquivo(f); (novas[b.id] = novas[b.id] || []).push(b); }
-        catch (e) { erros.push(e.message && /reconhec/.test(e.message) ? e.message : "Não consegui ler " + f.name + ": " + (e.message || e)); }
-      }
-      for (const id in novas) {
-        const b = K.BASES.find(x => x.id === id);
-        if (!b.varios && novas[id].length > 1) { erros.push("Recebi " + novas[id].length + " arquivos de " + b.nome + " e usei só o último: " + novas[id].at(-1).arquivo + "."); novas[id] = novas[id].slice(-1); }
-        g.bases[id] = K.juntar(somar && b.varios && g.bases[id] ? [g.bases[id], ...novas[id]] : novas[id]);
-      }
-      w.j.removeAttribute("aria-busy");
-      if (erros.length) problemas.replaceChildren(el("p", "camp-erro", erros.join("\n")));
-      if (!Object.keys(novas).length) return mostra("Nenhuma planilha nova.");
-      if (novas.portal || novas.os || !g.corte) g.corte = K.corteSugerido(g.bases) || K.fimDoDia(Math.min(Math.max(K.inicioDoDia(agora()) - 864e5, C.ini), C.fim));
-      await calcular();
-    }
-    async function exportar() {
-      let senha = SENHA, sal = SAL_PUBLICADO;
-      if (!senha || !sal) { senha = await pedirSenhaExportar(); if (senha === null) return; sal = paraB64(crypto.getRandomValues(new Uint8Array(16))); }
-      estado.textContent = "Criptografando…";
-      baixarJSON(await cifrar(R, senha, sal), ARQUIVO);
-      estado.textContent = ARQUIVO + " exportado com a senha do painel. Falta publicar no GitHub.";
-    }
-    async function limpar() {
-      if (!confirm("Tirar deste navegador as planilhas e a prévia da campanha? O que está publicado não muda.")) return;
-      await apagarPCM(GUARDA_BASES); await apagarPCM(GUARDA_RESULTADO);
-      g.bases = {}; g.corte = null; problemas.replaceChildren();
-      await carregar(); mostra("Planilhas retiradas deste navegador.");
-    }
-    mostra(Object.keys(g.bases).length ? "" : "Nenhuma planilha enviada neste navegador.");
-  }
+  async function guardar(r) { R = r; daqui = true; erro = ""; await gravarPCM(GUARDA_RESULTADO, R); desenhar(); }
+  /* O resumo para o cartão do gerenciador. trava: por que ainda não dá para fechar ("" = pode) */
+  const resumo = () => R ? { corte: R.corte, daqui, fechada: R.fechada || null, trava: K.podeFechar(R, agora()), pct: R.geral.pct } : null;
+  const mudaFechamento = f => R ? guardar(f ? K.fechar(R, agora()) : K.reabrir(R, agora())) : null;
+  const limpar = async () => { await apagarPCM(GUARDA_RESULTADO); lendo = null; carregado = null; R = null; daqui = false; };
 
   /* ───────── A aba ───────── */
   function marcar() {
@@ -500,7 +404,7 @@
     aberta = true; marcar();
     history.replaceState(null, "", location.pathname + location.search + "#campanha");
     desenhar();
-    if (!carregado) carregar().catch(e => { carregado = true; erro = "Não consegui abrir a campanha: " + (e.message || e); desenhar(); });
+    if (!carregado) preparar();
   }
   function fechar() {
     aberta = false; marcar();
@@ -513,9 +417,10 @@
     if (!document.getElementById("camp-estilo")) { const s = el("style", "", CSS); s.id = "camp-estilo"; document.head.append(s); }
     const abas = document.getElementById("abas");
     abas.querySelectorAll("button").forEach(b => { b.onclick = () => { const quer = b.dataset.aba === "campanha"; if (quer !== aberta) (quer ? abrir : fechar)(); }; });
-    const c = bt("pilula camp-atualizar", "", abrirAtualizar); c.append(svg(I.envia, 15), "Atualizar planilhas");
+    const c = bt("pilula camp-atualizar", "", abrirGerenciador); c.append(svg(I.envia, 15), "Atualizar planilhas");
     abas.after(c);
     if (aberta) abrir(); else { marcar(); painel(); }
   }
-  window.CAMPANHA = { ligar, aberta: () => aberta };
+  window.CAMPANHA = { ligar, aberta: () => aberta, preparar, recalcular, resumo, fechar: () => mudaFechamento(true), reabrir: () => mudaFechamento(false), limpar,
+    paraExportar: () => daqui ? R : null, noAr: () => publicada };
 })();
