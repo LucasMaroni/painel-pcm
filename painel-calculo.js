@@ -187,7 +187,7 @@
       return {
         OS: num(x.OS), abertura, enc, setor: str(x["Setor OS"]).trim(), cancelada: x["Situação Item"] === "Cancelado",
         desistencia: str(x.Conjunto).trim().toUpperCase() === "DESISTÊNCIA",
-        retiradaPeca: /^77\s*RETIRADA DE PE/i.test(str(x.Conjunto).trim()),
+        retiradaPeca: /^(77\s*)?RETIRADA DE PE/i.test(str(x.Conjunto).trim()),   // o 706 de hoje traz o nome sem o código (v1.15.0)
         semirreboque: !MARCAS_CAMINHAO.has(marca) && (x["Tipo Veiculo"] === "CARRETA" || /\bSR|SEMI|REBOQUE/.test(modelo)),
         horas: abertura !== null && enc !== null ? (enc - abertura) / 3600000 : null,
         mec: ["", "NAN", "NONE"].includes(mecTxt) ? null : mecTxt,
@@ -242,6 +242,7 @@
    * Notas fiscais (v1.14.0, 22/12): só a planilha Notas Fiscais Emitidas (QIVE, aba MARONI + TKS). Emitidas = as linhas;
    * recebidas pelo Fiscal = STATUS NF "LANÇADO" (decisão de 22/12: na planilha, LANÇADO quer dizer RECEBIDO PELO FISCAL).
    * O relatório SLA e o 141 não entram mais nesta área.
+   * Nota repetida na planilha (mesmo número, CNPJ e emissão) conta uma vez, como na Campanha (23/12/2026).
    */
   const numeroNF = (v) => { const m = String(v ?? "").replace(/[.\s]/g, "").match(/\d+/); return m ? m[0].replace(/^0+/, "") : ""; };   // "000.222.344", "104/26"
   const soDigitos = (v) => String(v ?? "").replace(/\D/g, "").replace(/^0+/, "");
@@ -254,7 +255,7 @@
     if (!arq) return null;
     const cab = (arq.linhas[0] || []).map((c) => String(c ?? "").trim());
     if (!cab.includes("Número NF") || !cab.includes("DATA EMISSÃO")) return null;
-    const comStatus = cab.includes("STATUS NF");
+    const comStatus = cab.includes("STATUS NF"), vistas = new Set();
     return objetos(arq.linhas, 0).map((x) => ({
       num: numeroNF(x["Número NF"]), nf: String(x["Número NF"] ?? "").trim(),
       emitente: String(x["Nome Emitente"] ?? "").replace(/&amp;/gi, "&").trim().toUpperCase(), cnpj: soDigitos(x["CNPJ Emitente"]),
@@ -262,14 +263,18 @@
       dest: soDigitos(x["CNPJ Destinatário"]), empresa: String(x["Empresa Destinatária"] ?? "").trim() || "Sem empresa",
       // null = planilha sem a coluna STATUS NF (não dá para dizer se foi recebida)
       recebida: comStatus ? norm(x["STATUS NF"]) === "lancado" : null,
-    })).filter((x) => x.num && x.emissao !== null);
+    })).filter((x) => x.num && x.emissao !== null).map((x) => {
+      const k = [soDigitos(x.nf), x.cnpj, x.emissao].join("|"), repetida = vistas.has(k);
+      vistas.add(k);
+      return { ...x, repetida };
+    });
   }
 
   /* `entregue` (nome mantido nos campos do resultado) = recebida pelo Fiscal: STATUS NF "LANÇADO" na planilha. */
   function cruzarNotas(emitidas, periodosPainel, iniMes, ultimoDia) {
     const comStatus = emitidas.some((e) => e.recebida !== null);
     const entregas = comStatus || null;
-    const notas = emitidas.map((e) => ({ ...e, entregue: e.recebida === true }));
+    const notas = emitidas.filter((e) => !e.repetida).map((e) => ({ ...e, entregue: e.recebida === true })), repetidas = emitidas.filter((e) => e.repetida);
     const emP = (l, a, b) => l.filter((x) => x.emissao >= a && x.emissao < b);
     const resumo = (l) => { const entregues = l.filter((x) => x.entregue).length; return { total: l.length, entregues, pendentes: l.length - entregues }; };
     const iniAnt = inicioMes(iniMes - DIA);
@@ -293,7 +298,7 @@
         dias.push({ dia: fDM(d), total: ld.length, entregues: ld.filter((x) => x.entregue).length, pendentes: ld.filter((x) => !x.entregue).length });
       }
       out[p.id] = {
-        ...r, pctEntregue: r.total ? r2(100 * r.entregues / r.total) : null, comEntregas: !!entregas, fonte: "status",
+        ...r, repetidas: emP(repetidas, p.ini, p.fim).length, pctEntregue: r.total ? r2(100 * r.entregues / r.total) : null, comEntregas: !!entregas, fonte: "status",
         faixa: fDM(p.ini) + " a " + fDM(Math.min(p.fim, ultimo + DIA) - DIA),
         rotAnt: p.id === "mes" ? "01 a " + dd(D_(ant[1] - DIA).getUTCDate()) + "/" + mesAnt : i > 0 ? periodos[i - 1].rotulo : null,
         var_total: ra ? cmp(r.total, ra.total) : null, var_entregues: ra && entregas ? cmp(r.entregues, ra.entregues) : null,
@@ -313,7 +318,7 @@
   /* Histórico dos últimos meses (até o mês do painel) e os emitentes com mais notas fora da regra nesses meses. */
   function regraPrazo(emitidas, iniMes, meses = 6) {
     const entregas = emitidas.some((e) => e.recebida !== null) || null;
-    const notas = emitidas.map((e) => ({ ...e, entregue: e.recebida === true }));
+    const notas = emitidas.filter((e) => !e.repetida).map((e) => ({ ...e, entregue: e.recebida === true }));
     const primeira = minDe(notas.map((x) => x.emissao));
     if (primeira === null) return null;
     let ini = somaMeses(iniMes, -(meses - 1));
@@ -691,34 +696,47 @@
     // EntregueEm (11/12): a última entrega da Manutenção à Operação. O Excel do Histórico ainda não traz esta coluna;
     // quando trouxer, o MTTR do portal passa a parar na entrega, como o quadro de Indicadores (ver calcMttr).
     const iEntregue = cab.indexOf("EntregueEm");
+    const iEtapa = cab.indexOf("EtapaManutencao");
     if (iDep < 0 || iAberta < 0) return null;
+    /* O arquivo vem em UTC; aqui passa para o horário de Brasília, a régua do painel (v1.15.0). Antes, um chamado das 21h à meia-noite
+       caía no dia seguinte. */
+    const hora = (v) => { const t = data(v); return t === null ? null : t - BRASILIA_MS; };
+    /* O mesmo caso em dois arquivos (o antigo e o novo) conta uma vez: vale o do arquivo enviado por último (v1.15.0). */
+    const ultimo = new Map();
+    for (let r = 1; r < linhas.length; r++) { const l = linhas[r]; if (l) ultimo.set(String(l[iPlaca] ?? "") + "|" + String(l[iAberta] ?? ""), r); }
     const casos = [], semDepartamento = [];
     for (let r = 1; r < linhas.length; r++) {
-      const l = linhas[r]; if (!l) continue;
+      const l = linhas[r]; if (!l || ultimo.get(String(l[iPlaca] ?? "") + "|" + String(l[iAberta] ?? "")) !== r) continue;
       const dep = String(l[iDep] ?? "").trim();
-      const abertura = data(l[iAberta]);
+      const abertura = hora(l[iAberta]);
       if (abertura === null) continue;
       (dep ? casos : semDepartamento).push({
         dep,
         abertura,
-        fechada: iFechada >= 0 ? data(l[iFechada]) : null,
+        fechada: iFechada >= 0 ? hora(l[iFechada]) : null,
         aceiteMs: iAceite >= 0 ? parseDHM(String(l[iAceite] ?? "")) : null,
         duracaoMs: iDur >= 0 ? parseDHM(String(l[iDur] ?? "")) : null,
         duracaoDepMs: iDurDep >= 0 ? parseDHM(String(l[iDurDep] ?? "")) : null,
         placa: iPlaca >= 0 ? String(l[iPlaca] ?? "").trim() : "",
         os: iOS >= 0 ? String(l[iOS] ?? "").trim() : "",
-        dataOcorrencia: iDataOcor >= 0 ? data(l[iDataOcor]) : null,
+        dataOcorrencia: iDataOcor >= 0 ? hora(l[iDataOcor]) : null,
         situacao: iSit >= 0 ? String(l[iSit] ?? "").trim() : "",
         tipoVeiculo: iTipo >= 0 ? String(l[iTipo] ?? "").trim() : "",
         estadoAtual: iEstado >= 0 ? String(l[iEstado] ?? "").trim() : "",
         operacao: iOp >= 0 ? String(l[iOp] ?? "").trim() : "",
-        entregue: iEntregue >= 0 ? data(l[iEntregue]) : null,
+        entregue: iEntregue >= 0 ? hora(l[iEntregue]) : null,
+        etapa: iEtapa >= 0 && !vazio(l[iEtapa]) ? norm(l[iEtapa]) : "",
       });
     }
     // Casos sem departamento (ainda sem aceite, ou da Frota) só entram no MTTR geral, como no portal.
     if (casos.length) casos.semDepartamento = semDepartamento;
     return casos.length ? casos : null;
   }
+
+  /* Motor (v1.15.0): em Concessionárias, o caso na etapa "Buscando fornecedor" é problema de motor e não entra nos números
+     da área (cenário, aceite e MTTR pelo portal). No geral da frota ele continua contando. Nos outros departamentos a etapa
+     é só a procura do prestador. */
+  const ehMotor = (c) => c.dep === "CONCESSIONARIAS" && c.etapa === "buscando fornecedor";
 
   /* ───────── Log de movimentações do portal (v1.6.0) ─────────
      A lista "[Work - Ativos] Movimentacoes" do SharePoint (site MaroniDigital), baixada pela consulta do Power Query
@@ -741,7 +759,20 @@
   }
   const verdade = (v) => v === true || v === 1 || /^(true|verdadeiro|sim|1)$/i.test(String(v ?? "").trim());
 
-  function lerMovimentacoes(arq) {
+  /* A consulta do Power Query traz a hora em UTC; a lista exportada direto para o Excel, já no horário de Brasília (v1.15.0).
+     Nada no arquivo diz qual é. A prova é a abertura dos casos no Histórico. Sem caso em comum, vale UTC. */
+  function horasDeBrasilia(movs, casos) {
+    const abre = new Map();
+    for (const c of casos || []) { const p = placaNorm(c.placa); if (!abre.has(p)) abre.set(p, []); abre.get(p).push(c.abertura); }
+    let utc = 0, brasilia = 0;
+    for (const m of movs) {
+      if (m.ev !== "INSERCAO" || !abre.has(m.placa)) continue;
+      const bate = (t) => abre.get(m.placa).some((a) => Math.abs(a - t) <= 60000);
+      if (bate(m.t)) utc++; else if (bate(m.t + BRASILIA_MS)) brasilia++;
+    }
+    return brasilia > utc;
+  }
+  function lerMovimentacoes(arq, casos) {
     if (!arq || !arq.linhas || arq.linhas.length < 2) return null;
     const cab = (arq.linhas[0] || []).map((c) => String(c ?? "").trim());
     const i = (n) => cab.indexOf(n);
@@ -761,6 +792,7 @@
       if (m.ev === "AGENDAMENTO" || m.ev === "AGENDAMENTO_CANCELADO" || !m.placa || m.t === null) continue;
       movs.push(m);
     }
+    if (horasDeBrasilia(movs, casos)) for (const m of movs) { m.t += BRASILIA_MS; if (m.dataOc !== null) m.dataOc += BRASILIA_MS; }
     return movs.length ? movs : null;
   }
 
@@ -789,7 +821,7 @@
         atual.eventos.push(m);
         if (!atual.fila && (m.para === "FROTA" || m.para === "MANUTENCAO" || m.para === "MANOBRA")) atual.fila = m.para;
         if (m.ev === "RECEBIMENTO" || m.ev === "CANCELAMENTO" || m.ev === "EXCLUSAO") {
-          atual.cancelada = m.ev === "CANCELAMENTO"; atual.excluida = m.ev === "EXCLUSAO"; atual = null;
+          atual.cancelada = m.ev === "CANCELAMENTO"; atual.excluida = m.ev === "EXCLUSAO"; atual.fechada = m.t; atual = null;
         }
       }
     }
@@ -830,18 +862,18 @@
 
   // Cenário atual de um departamento com a regra do Portal (indicadores.js do CDF): caso ABERTO com o veículo
   // EM MANUTENÇÃO, um por placa. EstadoAtual ≠ MANUTENCAO tira os entregues a validar, os aguardando aceite e os
-  // sinistros positivos/negativos (que rodam com a operação). O histórico vem em UTC ("…Z"): o momento é o
-  // último evento da planilha, mostrado no horário de Brasília.
+  // sinistros positivos/negativos (que rodam com a operação). O momento é o último evento da planilha.
   const BRASILIA_MS = 3 * 3600000;
   const abrevMarca = (m) => ({ "MERCEDES BENZ": "MB", VOLKSWAGEN: "VW" }[m] || m);
   const placaChave = (p) => String(p || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   function cenarioPortal(casos, dep, marcas, soCavalos) {
     const momento = maxDe(casos.flatMap((c) => [c.abertura, c.fechada]));
-    const porPlaca = new Map();
+    const porPlaca = new Map(), motor = new Set();
     for (const c of casos) {
       if (c.dep !== dep || c.situacao !== "ABERTA" || c.estadoAtual !== "MANUTENCAO") continue;
       if (soCavalos && /REBOQUE|CARRETA|BITREM|RODOTREM|VANDERLEIA|DOLLY/i.test(c.tipoVeiculo)) continue;
       const p = placaChave(c.placa);
+      if (ehMotor(c)) { motor.add(p); continue; }
       if (!porPlaca.has(p) || c.abertura > porPlaca.get(p).abertura) porPlaca.set(p, c);
     }
     const lista = [...porPlaca].map(([p, c]) => ({
@@ -853,9 +885,9 @@
       return { rot, n: lista.filter((x) => x.horas > de && x.horas <= ate).length };
     });
     return {
-      total: lista.length, porMarca: contar(lista.map((x) => x.marca)).map(([rot, n]) => ({ rot, n })), porFaixa, fonte: "portal",
+      total: lista.length, ...(motor.size ? { motor: motor.size } : {}), porMarca: contar(lista.map((x) => x.marca)).map(([rot, n]) => ({ rot, n })), porFaixa, fonte: "portal",
       lista: lista.slice(0, 100).map(({ horas, ...x }) => ({ ...x, dias: Math.max(0, Math.floor(horas / 24)) })),
-      momento: fDM(momento - BRASILIA_MS) + " " + fHM(momento - BRASILIA_MS),
+      momento: fDM(momento) + " " + fHM(momento),
     };
   }
   // Marca de cada placa da frota do Portal, pela 706 (o histórico não traz a marca).
@@ -884,10 +916,11 @@
       }
       porPeriodo[p.id] = { total, carretas, pct, var_pp };
     }
+    const fimDoPainel = intervalos.find((p) => p.id === "mes").fim;   // o mês do painel para no mesmo dia do cartão (v1.15.0)
     const primeiro = inicioMes(Math.max(inicioMes(sos.reduce((m, c) => Math.min(m, c.abertura), Infinity)), somaMeses(iniMes, -11)));
     const meses = [];
     for (let m = primeiro; m <= iniMes; m = somaMeses(m, 1)) {
-      const fimM = somaMeses(m, 1);
+      const fimM = Math.min(somaMeses(m, 1), fimDoPainel);
       const noM = sos.filter((c) => c.abertura >= m && c.abertura < fimM);
       const total = noM.length;
       const carretas = noM.filter(ehCarreta).length;
@@ -914,7 +947,7 @@
     for (const a of todosAreas) porArea[a] = [];
     for (const c of casos) {
       const a = DEP_AREA[c.dep];
-      if (a) porArea[a].push(c);
+      if (a && !ehMotor(c)) porArea[a].push(c);
       porArea.frota.push(c);
     }
 
@@ -984,10 +1017,14 @@
        excluídos, com abertura e entrega; o período é o da ENTREGA (entregues ainda não validados entram). Por
        departamento (`dep`): só os casos com aquele departamento final, com o tempo do departamento no caso até a
        entrega (zero fica de fora); geral (dep = null): da abertura à entrega. */
+    /* O log não diz a etapa atual: o caso de motor é achado no Histórico, pela placa e pela abertura. */
+    const motores = new Map();
+    for (const c of casos) if (ehMotor(c)) { const p = placaNorm(c.placa); if (!motores.has(p)) motores.set(p, []); motores.get(p).push(c.abertura); }
+    const motorNoLog = (o) => (motores.get(o.placa) || []).some((t) => Math.abs(t - o.aberta) <= 120000);
     function calcMttrLog(dep) {
       const casosLog = [];
       for (const o of log.ocorrencias) {
-        if (dep && o.dep !== dep) continue;
+        if (dep && (o.dep !== dep || (dep === "CONCESSIONARIAS" && motorNoLog(o)))) continue;
         if (o.excluida || o.cancelada || o.aberta === null || o.entrega === null || !o.manutencao || !log.cavalos.has(o.placa)) continue;
         const t = dep ? tempoNoDepartamento(o, dep) : Math.max(0, o.entrega - o.aberta);
         if (dep && t === 0) continue;
@@ -1032,30 +1069,29 @@
 
     const sosCarretas = calcSosCarretas(casos, intervalos, iniMes);
 
-    function calcReincHistorico(lista, ini, fim) {
-      const noP = lista.filter((c) => c.placa && c.abertura >= ini && c.abertura < fim);
-      const encerrados = lista.filter((c) => c.placa && c.situacao === "ENCERRADA" && c.fechada !== null);
-      const JANELA = 30 * 24 * 3600 * 1000;
-      const reincList = [];
+    /* Reincidência (v1.15.0), a regra da tela Indicadores do Portal: dos casos de manutenção de CAVALO abertos no período, quantos são
+       de uma placa com outro caso encerrado (validado pela Operação) até 30 dias antes. Antes entravam todos os veículos, embora a tela
+       dissesse cavalo. Com o log, os casos são os dele; sem o log, os do Histórico com departamento. */
+    const JANELA_REINC = 30 * DIA;
+    const casosReinc = log
+      ? log.ocorrencias.filter((o) => !o.excluida && o.aberta !== null && o.manutencao && log.cavalos.has(o.placa))
+        .map((o) => ({ placa: o.placa, abertura: o.aberta, fim: o.cancelada || !o.fechada ? null : o.fechada }))
+      : casos.filter((c) => c.placa && ehCavalo(c)).map((c) => ({ placa: c.placa, abertura: c.abertura, fim: c.situacao === "ENCERRADA" ? c.fechada : null }));
+    const finsDaPlaca = agrupar(casosReinc.filter((c) => c.fim !== null), (c) => c.placa, () => []);
+    function calcReinc(ini, fim) {
+      const noP = casosReinc.filter((c) => c.abertura >= ini && c.abertura < fim), lista = [];
       for (const c of noP) {
-        const limite = c.abertura - JANELA;
-        const ant = encerrados.find((x) => x !== c && x.placa === c.placa
-          && x.fechada >= limite && x.fechada < c.abertura);
-        if (ant) {
-          const dias = Math.floor((c.abertura - ant.fechada) / 86400000);
-          reincList.push({ placa: c.placa, dias });
-        }
+        const antes = (finsDaPlaca.get(c.placa) || []).map((x) => x.fim).filter((f) => f <= c.abertura && c.abertura - f <= JANELA_REINC);
+        if (antes.length) lista.push({ placa: c.placa, dias: Math.floor((c.abertura - Math.max(...antes)) / DIA) });
       }
-      const total = noP.length;
-      const pct = total ? r2(100 * reincList.length / total) : null;
-      return { lista: reincList.sort((a, b) => a.dias - b.dias), pct, rep: reincList.length, total };
+      return { lista: lista.sort((a, b) => a.dias - b.dias), pct: noP.length ? r2(100 * lista.length / noP.length) : null, rep: lista.length, total: noP.length, cavalos: true };
     }
 
     const reinc = {};
     for (const p of intervalos) {
-      const rc = calcReincHistorico(casos, p.ini, p.fim);
+      const rc = calcReinc(p.ini, p.fim);
       if (p.ant) {
-        const ra = calcReincHistorico(casos, p.ant.ini, p.ant.fim);
+        const ra = calcReinc(p.ant.ini, p.ant.fim);
         rc.var_pp = rc.pct !== null && ra.pct !== null ? r2(rc.pct - ra.pct) : null;
       }
       reinc[p.id] = rc;
@@ -1326,7 +1362,7 @@
       return { ...tendRot(w), sos: abertasEm(o, mSosSr, w.ini, w.fim).length, reparo: tr2.media, n: tr2.n }; });
     areas.semirreboques = c;
 
-    // ---- Oficina: oficina interna (sem "77 RETIRADA DE PEÇA") ----
+    // ---- Oficina: oficina interna, sem a retirada de peça: é saída de material, como no almoxarifado ----
     const mOf = (x) => x.setor === SETOR.oficina && !x.retiradaPeca;
     [tr, serie] = trArea(mOf);
     const rv = { reparo: tr, reparo_serie: serie, apc: {} };
@@ -1444,8 +1480,19 @@
 
     // ---- Notas fiscais emitidas × recebidas pelo Fiscal (só a planilha da QIVE, STATUS NF) ----
     const nfEmitidas = lerNotasFiscais(b.notasfiscais);
-    if (nfEmitidas && nfEmitidas.length) areas.notas = { emitidas: cruzarNotas(nfEmitidas, periodos, iniMes, ultimoDia),
-      prazo: regraPrazo(nfEmitidas, iniMes) };
+    if (nfEmitidas && nfEmitidas.length) {
+      areas.notas = { emitidas: cruzarNotas(nfEmitidas, periodos, iniMes, ultimoDia), prazo: regraPrazo(nfEmitidas, iniMes) };
+      /* Os meses anteriores pela planilha de agora (v1.15.0): o arquivo de um mês fechado antes da v1.14.0 traz as notas pela regra
+         antiga (141), e a tela abria vazia nele. O arquivo fechado não muda: a tela busca aqui. */
+      if (!mesAlvo) {
+        const meses = {}, primeira = inicioMes(minDe(nfEmitidas.map((x) => x.emissao)));
+        for (let k = 1, m = somaMeses(iniMes, -1); k <= 5 && m >= primeira; k++, m = somaMeses(m, -1)) {
+          const ultimoDoMes = somaMeses(m, 1) - DIA;
+          meses[fAM(m)] = cruzarNotas(nfEmitidas, montarPeriodos(m, ultimoDoMes), m, ultimoDoMes).mes;
+        }
+        if (Object.keys(meses).length) areas.notas.meses = meses;
+      }
+    }
 
     // ---- Revisões ----
     const cc = lerRevisoes(b.revisoes);
@@ -1458,7 +1505,7 @@
     const agora = b.agora instanceof Date ? b.agora : new Date();
     const nomes = (l) => porData(l || []).map((a) => a.nome);            // do mais antigo ao mais novo, como o Python
     const casosPortal = lerHistorico(b.historico);
-    const portal = construirPortal(casosPortal, periodos, iniMes, lerMovimentacoes(b.movimentacoes)) || {};
+    const portal = construirPortal(casosPortal, periodos, iniMes, lerMovimentacoes(b.movimentacoes, casosPortal)) || {};
 
     // Cenário atual (Concessionárias e Acidentes): o histórico é uma foto de agora, então só vale no mês corrente. Concessionárias
     // conta só cavalos, como o "em manutenção por marca" do Portal; Acidentes, tudo o que está em Sinistros.
@@ -1530,8 +1577,9 @@
       const meses = [];
       const primSin = minDe(sinistCasos.map((c) => c.dataOcorrencia || c.abertura));
       const primMes = primSin ? Math.max(inicioMes(primSin), somaMeses(iniMes, -5)) : iniMes;
+      const fimDoPainel = periodos.find((p) => p.id === "mes").fim;   // o mês do painel para no mesmo dia do cartão (v1.15.0)
       for (let m = primMes; m <= iniMes; m = somaMeses(m, 1)) {
-        const fim = somaMeses(m, 1);
+        const fim = Math.min(somaMeses(m, 1), fimDoPainel);
         const n = sinEm(m, fim), km = kmEm(m, fim);
         meses.push({ mes: fAM(m), indice: km > 0 ? r2(n / km * 1e6) : null, n, km, parcial: m === iniMes });
       }
@@ -1567,7 +1615,7 @@
     { id: "o706", rotulo: "706 · Power BI (fluxo do n8n, demais setores)", re: /^706/i, varios: true, exemplo: "706 - ....xls",
       falta: "Nenhum arquivo · o fluxo do n8n grava aqui (dias úteis, 7h, 11h e 15h)" },
     { id: "b141", rotulo: "141 · notas de entrada", re: /^141/i, exemplo: "141 - ....xls" },
-    { id: "caixinha", rotulo: "Caixinha · Solicitações de Depósitos", re: /^solicita.*dep/i, varios: true, exemplo: "Solicitações de Depósitos.xlsx" },
+    { id: "caixinha", rotulo: "Caixinha · Solicitações de Depósitos", re: /^(solicita.*dep|cai?xinha)/i, varios: true, exemplo: "Solicitações de Depósitos.xlsx" },
     { id: "revisoes", rotulo: "Revisões · pendentes e realizadas", re: /^(indicadores \S+\.xls|revisoes pendentes)/i, exemplo: "REVISÕES PENDENTES.xlsx" },
     { id: "abastecimentos", rotulo: "Relatório de Abastecimentos (km)", re: /bastecimento/i, varios: true, exemplo: "Relatório de Abastecimentos.xlsx" },
     { id: "perifericos", rotulo: "Custo Periféricos", re: /^custo perif/i, exemplo: "Custo Periféricos.xlsx" },
@@ -1594,7 +1642,7 @@
     caixinha: ["ID", "Criado", "Status", "Classificação", "Finalidade", "Valor", "Gestor", "Solicitante"],
     abastecimentos: ["Cod Abastecimento", "Placa", "Data", "Diferença Km"],
     historico: ["Departamento", "TipoVeiculo", "TempoAteAceite", "Duracao", "CasoAbertoEm", "FechadaEm", "Situacao", "DuracaoNoDepartamento", "Placa", "OrdemServico", "DataOcorrencia",
-      "EstadoAtual", "Operacao", "EntregueEm"],   // EntregueEm: quando o portal exportar (MTTR até a entrega)
+      "EstadoAtual", "Operacao", "EntregueEm", "EtapaManutencao"],   // EntregueEm: quando o portal exportar (MTTR até a entrega)
     // Observacao: só a marca de exclusão pelo Histórico fica guardada (ver reduzir), nunca o texto livre.
     movimentacoes: ["Placa", "Evento", "StatusDe", "StatusPara", "TipoManutencao", "DataHora", "Observacao", "DataOcorrencia", "Departamento", "SinistroPositivo"],
     reabertura: ["ID", "Criado", "Departamento", "Status", "Solicitante", "Título", "Motivo"],   // sem Gestor e sem Observação (texto livre)
@@ -1654,7 +1702,7 @@
     } catch { return []; }
   }
 
-  const VERSAO = "2026-12-22.6";   // v1.14.0: notas recebidas pelo Fiscal = STATUS NF "LANÇADO" da planilha (sem o relatório SLA)
+  const VERSAO = "2026-12-23.1";   // v1.15.0: horário do Portal, reincidência só de cavalos, motor e retirada de peça fora, notas dos meses anteriores, nota repetida uma vez
 
   // Troca só o cenário atual de um resultado do mês corrente por um histórico novo do Portal, sem reenviar as
   // 706: a marca vem do mapa da frota guardado no último cálculo completo.

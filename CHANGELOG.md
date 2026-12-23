@@ -13,6 +13,55 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.15.0 — 23/12/2026
+
+**Publicado por:** Paulo Araujo (pnepomuceno20).
+**Feito com apoio do Claude Code (IA)**; regras definidas por Paulo Araujo em 18 e 23/12/2026.
+A v1.9.0 segue reservada para os projetos salvos pelo n8n.
+
+### Novo
+- **Um envio só para as duas abas:** as planilhas entram uma vez, no gerenciador, e o Recalcular refaz Indicadores e Campanha com a mesma data. O painel reconhece cada planilha pelas colunas, e não pelo nome do arquivo. O 706, o Portal e a SLA podem vir em partes.
+- **Conferência antes do Recalcular:** uma linha por planilha, com o período que ela cobre, o que falta enviar e o que parou antes das outras.
+- **Exportar:** baixa o `dados.json` e o `campanha.json` juntos. Se o arquivo novo tiver menos informação que o que está no ar, avisa antes e mostra o que ficaria pior.
+- **Fechar campanha:** em 31/12/2026, congela os números. As planilhas de janeiro mudam só os dois indicadores de notas, até 08/01/2027. Dá para reabrir.
+- **Lista Fora da conta:** em cada indicador da campanha, os casos que não entraram e o motivo.
+
+### Alterado na aba Campanha
+- **Só dezembro:** contam apenas as O.S e os chamados que entraram a partir de 01/12/2026. A O.S de um chamado mais antigo sai junto com ele, para não virar diferença. O MTTR e a mediana deixam de ser dos últimos 30 dias e passam a ser dos casos abertos e entregues em dezembro.
+- **Veículo não disponibilizado pela operação:** o caso entregue sem O.S por indisponibilidade pelo operacional sai do tempo de recepção, do MTTR, da mediana e dos internados. Vale a frase fixa que o Portal grava na entrega, lida da planilha de Movimentações. Se o chamado tem nº de O.S, ele conta.
+- **Retorno de serviços:** conta só o mesmo problema, que é o Conjunto do 706. O ponto 0 passa a ser a primeira O.S do veículo com aquele problema. Desistência e Retirada de peça não contam.
+- **Retirada de peça:** é saída de material e fica fora de toda a campanha, como o almoxarifado.
+- **Motor em Concessionárias:** os casos na etapa Buscando fornecedor, que já não entravam nos internados, saem também da diferença entre O.S e chamados.
+- **Nota entregue ao fiscal:** conta só a nota com STATUS NF LANÇADO na planilha do financeiro, como na aba Indicadores. Antes valia a entrega registrada na SLA, mesmo sem lançamento. A lista Faltam entregar separa as notas que já estão no fiscal e só faltam lançar.
+- **O relatório SLA volta a ser aceito**, só para o tempo médio das notas na Campanha, porque a planilha de notas não traz a data da entrega. A área de Notas fiscais continua usando só a planilha de notas (v1.14.0). O painel guarda o que a conta usa, e não o arquivo, que traz nomes e e-mails.
+
+### Alterado na aba Indicadores
+- **Concessionárias:** os casos de motor (etapa Buscando fornecedor) saem dos veículos em manutenção, do tempo de aceite e do MTTR pelo portal. A tela diz quantos ficaram fora. No geral da frota eles continuam contando.
+- **Reincidência de falhas:** passa a seguir a regra da tela Indicadores do Portal: só cavalos, pelo histórico de movimentações. Antes entravam também as carretas. Nos meses fechados, a tela avisa que o cálculo é o da regra antiga.
+- **Notas fiscais:** os meses fechados antes da v1.14.0, que apareciam vazios, mostram os números da planilha de notas. No mês em andamento, recebidas e pendentes não são mais comparadas com o mês anterior, que já teve tempo de receber tudo. Nota repetida na planilha conta uma vez, como na Campanha, e a tela diz quantas ficaram fora.
+- **Visão geral da frota:** mostra o cargo do gestor, nas duas abas.
+
+### Corrigido
+- **Horário do Portal:** o arquivo vem em UTC e o painel lia como Brasília. Chamado aberto depois das 21h caía no dia seguinte. As Movimentações podem vir em UTC ou no horário de Brasília: o painel descobre qual é pela abertura dos casos.
+- **Chamado repetido** em dois arquivos do Portal contava duas vezes.
+- **S.O.S de carretas e sinistralidade:** a barra do mês ia até um dia diferente do cartão.
+- **Retirada de peça na Oficina:** deveria ficar fora e estava entrando, porque o 706 atual traz o nome do conjunto sem o código 77. Muda o tempo de reparo e o número de atendimentos sem mecânico.
+- **706 com a mesma O.S em várias linhas:** a campanha contava a O.S mais de uma vez. O modelo com as colunas fora do lugar agora é recusado, com a explicação.
+- **Gráficos:** valores que se sobrepunham nos gráficos por dia e por mês de Custos; em Caixinha por mês, o valor de cima agora é o da projeção, e o pago aparece dentro da coluna; percentual que saía cortado dentro da barra; legenda do gráfico de notas; filete de "ainda não recebidas" em dia sem pendência; nomes cortados.
+- **Monitor:** as listas paravam no meio do quadro e deixavam a parte de baixo vazia. Em Agendamentos por tipo, a mesma situação tinha cores diferentes. A engrenagem cobria o fim do rodapé.
+
+### Conferido
+- **Contas:** as regras novas da campanha, a reincidência e os números das outras áreas batem com uma conta feita à parte, em outra linguagem, a partir das planilhas originais. Com as mesmas planilhas, a v1.14.0 e a v1.15.0 só diferem no que está descrito acima. As regras de notas fiscais foram conferidas também com as planilhas de 23/12/2026.
+- **No Edge, com as planilhas reais de 18/12/2026:** envio de todas de uma vez, Recalcular, exportação com senha, aviso do Exportar, fechamento da campanha com data simulada, e abertura por quem já tinha arquivos da v1.14.0 no navegador. Notebook e monitor, temas claro e escuro.
+- **Simulado:** a observação das Movimentações, porque a cópia guardada tem essa coluna vazia. Com o arquivo real, a regra foi conferida em 18/12.
+- **Não conferido:** celular, porque o painel é usado em monitor.
+
+### Depois de publicar
+- O `dados.json` e o `campanha.json` publicados com esta versão já usam as regras novas.
+- No primeiro Recalcular em cada computador, o painel lê de novo os arquivos que já estavam no gerenciador e apaga a SLA original.
+
+---
+
 ## v1.14.0 — 22/12/2026
 
 **Publicado por:** Lucas Alves (LucasMaroni).

@@ -18,7 +18,7 @@ barrados=$(printf '%s\n' "$arquivos" | while IFS= read -r f; do
     .gitattributes | .gitignore | .nojekyll | .githooks/pre-commit | .github/workflows/conferir-publicacao.yml) ;;
     CHANGELOG.md | README.md | docs/PLANO-ETAPA-2.md) ;;
     index.html | painel-calculo.js | xlsx-bundle.js | logo-maroni-escuro-marca.png) ;;
-    campanha.js | campanha-calculo.js | logo-grupo-maroni.jpg) ;;
+    campanha.js | campanha-calculo.js | arquivos.js | logo-grupo-maroni.jpg) ;;
     *) echo "  $f: não está na lista de arquivos que podem ser públicos." ;;
   esac
 done)

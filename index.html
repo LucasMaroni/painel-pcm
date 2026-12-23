@@ -276,7 +276,7 @@ body {
 .semfonte span { font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--tinta-3); }
 .barra { display: grid; grid-template-columns: minmax(6rem, 38%) minmax(0, 1fr) auto; align-items: center; gap: 10px; border-radius: 6px; padding: 2px 4px; margin: 0 -4px; }
 .barra:hover { background: var(--sutil); }
-.barra__rot { font-size: .84rem; color: var(--tinta-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: uppercase; }
+.barra__rot { font-size: .84rem; line-height: 1.15; color: var(--tinta-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-transform: uppercase; }   /* nome comprido: até duas linhas (v1.15.0) */
 .barra__trilho { height: 14px; display: flex; gap: 2px; }
 .barra__fatia { height: 100%; width: 0; background: var(--c); transition: width 1s var(--ease); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .barra__fatia span { font-size: .6rem; font-weight: 800; color: var(--texto-inv); white-space: nowrap; }
@@ -289,7 +289,7 @@ body {
 .barras--alta .barra__fatia span { font-size: .72rem; color: #fff; }
 .barras--alta .barra__v { font-size: .95rem; }
 .barras--alta .barra { grid-template-columns: minmax(4rem, 24%) minmax(0, 1fr) auto; }
-.barras--alta .barra__rot { text-transform: uppercase; font-size: .75rem; letter-spacing: .03em; }
+.barras--alta .barra__rot { font-size: .75rem; letter-spacing: .03em; }
 
 /* Colunas */
 .colunas { flex: 1; min-height: 150px; display: flex; align-items: stretch; gap: clamp(10px, 3vw, 34px); padding: 0 6px; border-bottom: 1px solid var(--hairline); }
@@ -299,19 +299,20 @@ body {
 .coluna__pilha { width: 100%; max-width: 74px; display: flex; flex-direction: column-reverse; gap: 2px; height: 0; transition: height 1s var(--ease); }
 .coluna__seg { background: var(--c); flex: var(--f) 1 0; min-height: 2px; }
 .coluna__pilha > .coluna__seg:last-child { border-radius: 4px 4px 0 0; }
-.colunas__rots { display: flex; gap: clamp(10px, 3vw, 34px); padding: 6px 6px 0; }
-.colunas__rots span { flex: 1; text-align: center; font-size: .78rem; color: var(--tinta-3); max-width: 140px; margin: 0 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.colunas__rots { display: flex; gap: 4px; padding: 6px 0 0; margin: 0 calc(8px - clamp(10px, 3vw, 34px) / 2); }   /* o nome usa também o vão entre as colunas, sem sair do centro delas: "FACCHIN/I" (v1.15.0) */
+.colunas__rots span { flex: 1; text-align: center; font-size: .78rem; color: var(--tinta-3); max-width: 140px; margin: 0 auto; line-height: 1.2; overflow-wrap: anywhere; }
 .colunas__rots span[data-atual] { color: var(--tinta); font-weight: 600; }
 .colunas--densa { gap: 6px; }
 .colunas.colunas--densa { padding: 0 2px; }
 .colunas--densa .coluna { max-width: none; }
 .colunas--densa .coluna__pilha { max-width: none; }
 .colunas--densa .coluna__v { font-size: .66rem; margin-bottom: 4px; }
-.colunas__rots.colunas--densa { padding: 6px 2px 0; }
-.colunas__rots.colunas--densa span { font-size: .68rem; max-width: none; }
+.colunas__rots.colunas--densa { padding: 6px 2px 0; margin: 0; }
+.colunas__rots.colunas--densa span { font-size: .68rem; max-width: none; white-space: nowrap; }
 .coluna[data-proj] .coluna__seg { background: color-mix(in srgb, var(--c) 22%, transparent); outline: 1.5px dashed var(--c); outline-offset: -1.5px; }
 .coluna[data-proj] .coluna__v { color: var(--tinta-3); }
-.coluna__seg > span { display: flex; height: 100%; align-items: center; justify-content: center; font-size: .7rem; font-weight: 700; color: #fff; }
+.coluna__seg > span { display: flex; height: 100%; align-items: center; justify-content: center; font-size: .7rem; font-weight: 700; color: #10290f; }   /* escuro: no verde claro, o branco quase não se lia (v1.15.0) */
+.coluna__v[data-estimado] { color: var(--tinta-3); }
 .colunas--densa .coluna__seg > span { font-size: .6rem; }
 /* Página em seções: a primeira ocupa a tela; as outras aparecem ao rolar */
 .pagina { overflow-y: auto; scroll-snap-type: y proximity; gap: 28px; padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
@@ -322,6 +323,7 @@ body {
 @media (min-width: 1001px) {
   .secao--cresce { height: auto; min-height: max(100%, 520px); }
   .secao--cresce .bloco__corpo.rola { contain: size; }
+  .secao:not(.secao--linhas) .bloco__corpo.rola { max-height: none; }   /* no monitor a lista usa a altura toda do quadro (v1.15.0) */
 }
 .secao--linhas { height: auto; min-height: max(100%, 520px); }   /* duas linhas de quadros (18/11): cresce se a tela for baixa */
 .secao__titulo { display: flex; align-items: center; gap: 10px; font-size: .78rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--tinta-2); }
@@ -395,7 +397,7 @@ body {
 .med__icone { grid-area: icone; width: 2.1rem; height: 2.1rem; border-radius: 50%; display: grid; place-items: center; color: var(--c);
   background: color-mix(in srgb, var(--c) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 30%, transparent); }
 .med__icone svg { width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.med__nome { grid-area: nome; min-width: 0; font-size: .82rem; font-weight: 600; color: var(--tinta-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.med__nome { grid-area: nome; min-width: 0; font-size: .82rem; font-weight: 600; color: var(--tinta-2); line-height: 1.2; }
 .med__ipct { grid-area: pct; justify-self: end; font-size: 1.15rem; font-weight: 800; line-height: 1; color: var(--tinta); letter-spacing: -.01em; }
 .med__itrilho { grid-area: trilho; height: 6px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--c) 15%, transparent); }
 .med__ibarra { display: block; height: 100%; border-radius: 999px; transform-origin: left center;
@@ -440,7 +442,7 @@ body {
 .bloco.tem-info { position: relative; }
 .bloco.tem-info h2 { padding-right: 36px; }
 
-.rodape { font-size: .7rem; color: var(--tinta-3); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.rodape { font-size: .7rem; color: var(--tinta-3); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-right: 30px; }   /* o espaço da engrenagem */
 
 /* ── Animações de entrada ── */
 .entra { opacity: 0; transform: translateY(14px); animation: entra .6s var(--ease) forwards; animation-delay: calc(var(--i, 0) * 70ms); }
@@ -716,6 +718,42 @@ body {
   font-size: .85rem; font-weight: 700; border-radius: 8px; padding: .5rem 1.1rem; cursor: pointer;
   border: 1px solid var(--maroni); display: inline-block; }
 .dev-status { font-size: .82rem; color: var(--tinta-3); min-height: 1.2em; }
+.dev-painel__acoes { align-items: center; }
+.dev-painel__acoes .dev-status { flex: 1; min-width: 200px; margin: 0; color: var(--tinta-2); }
+/* Conferência das planilhas (v1.15.0): uma linha por planilha, com o que falta e até que dia cada uma vai */
+.dev-painel--largo { width: min(1120px, 95vw); height: min(820px, 92vh); }
+.dev-painel[data-sobre] { outline: 3px dashed var(--maroni); outline-offset: -8px; }
+.dev-painel__corpo .conf__frase { font-size: .9rem; color: var(--tinta-2); font-weight: 600; }
+.conf { width: 100%; border-collapse: collapse; font-size: .84rem; }
+.conf th { text-align: left; font-size: .72rem; font-weight: 700; color: var(--tinta-3); padding: 4px 10px 6px; border-bottom: 1px solid var(--hairline); }
+.conf td { padding: 7px 10px; color: var(--tinta-2); vertical-align: middle; border-bottom: 1px solid color-mix(in srgb, var(--hairline) 55%, transparent); }
+.conf td b { color: var(--tinta); font-weight: 650; }
+.conf small { display: block; font-size: .74rem; color: var(--tinta-3); }
+.conf__sinal { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: .78rem; font-weight: 800; color: #fff; background: var(--tinta-3); }
+.conf tr[data-s="certa"] .conf__sinal { background: #1f8f4d; }
+.conf tr[data-s="falta"] .conf__sinal { background: #c0392b; }
+.conf tr:is([data-s="atrasada"], [data-s="parcial"]) .conf__sinal { background: #f0b400; color: #16171a; }
+.conf tr[data-s="opcional"] .conf__sinal { background: none; color: var(--tinta-3); border: 1px solid var(--hairline); }
+.conf__motivo { font-weight: 600; color: var(--tinta); }
+.conf__cobre { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.conf__arq { display: flex; align-items: center; gap: 8px; max-width: 390px; }
+.conf .conf__arq small { flex: none; white-space: nowrap; }
+.conf__arq span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conf__arq .apagar { font: inherit; font-size: .95rem; line-height: 1; flex: none; color: var(--tinta-3); background: none; border: 0; border-radius: 6px; padding: 4px 7px; cursor: pointer; }
+.conf__arq .apagar:hover { color: var(--ruim); background: color-mix(in srgb, var(--ruim) 12%, transparent); }
+.conf__quem { white-space: nowrap; font-size: .78rem; }
+.dev-camp { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border: 1px solid var(--hairline); border-radius: 10px; }
+.dev-camp div { flex: 1; min-width: 0; }
+.dev-painel__corpo .dev-camp p { font-size: .8rem; }
+.dev-camp button { font: inherit; font-size: .82rem; font-weight: 700; flex: none; border-radius: 8px; padding: .45rem 1rem; cursor: pointer; border: 1px solid var(--hairline); background: none; color: var(--tinta); }
+.dev-camp button:disabled { opacity: .5; cursor: default; }
+.dev-porpasta summary { cursor: pointer; font-size: .82rem; font-weight: 600; color: var(--tinta-2); padding: 4px 0; }
+.dev-porpasta .dev-pastas { padding-top: 10px; }
+.dev-painel__corpo .dev-problema { padding: 9px 13px; border-left: 3px solid #cf3434; border-radius: 6px; background: color-mix(in srgb, #cf3434 10%, transparent); color: var(--tinta); white-space: pre-line; }
+/* Aviso do Exportar (v1.15.0) */
+.senha-overlay .dev-modal.aviso-exp { width: min(560px, 92vw); }
+.aviso-exp ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 6px; font-size: .88rem; line-height: 1.45; color: var(--tinta); }
+.dev-modal.aviso-exp p { color: var(--tinta-2); font-size: .86rem; line-height: 1.5; }
 /* Projetos do PCM no gerenciador (v1.8.0) */
 .proj-painel { width: min(1080px, 94vw); height: min(760px, 90vh); }
 .proj { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 5fr) 170px 150px auto; gap: 8px; align-items: start; padding-bottom: 10px; border-bottom: 1px solid var(--hairline); }
@@ -793,16 +831,18 @@ body {
 <div id="dev-overlay" class="dev-overlay" hidden></div>
 
 <!-- O cálculo; o leitor de planilhas (xlsx-bundle.js) é carregado só no Recalcular, ver carregarLeitor -->
-<script src="painel-calculo.js?v=20261222f" onerror=""></script>
+<script src="painel-calculo.js?v=20261223c" onerror=""></script>
+<!-- As planilhas: o que é cada uma, a conferência antes do Recalcular e a comparação do Exportar (v1.15.0) -->
+<script src="arquivos.js?v=20261223a"></script>
 <!-- Aba Campanha: as contas e a tela -->
-<script src="campanha-calculo.js?v=20261218e"></script>
-<script src="campanha.js?v=20261218e"></script>
+<script src="campanha-calculo.js?v=20261223c"></script>
+<script src="campanha.js?v=20261223a"></script>
 
 <script>
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
-const VERSAO_PAINEL = "1.14.0";
+const VERSAO_PAINEL = "1.15.0";
 console.info("[PCM] HTML v" + VERSAO_PAINEL + " · calculo v" + (typeof PAINEL_CALCULO !== "undefined" ? PAINEL_CALCULO.VERSAO : "NÃO CARREGADO"));
 let D = null;
 let PORTAL = null;
@@ -914,7 +954,10 @@ async function abrirCifrado(env) {
    identificadores antigos das áreas aos de hoje: os links salvos e os arquivos antigos continuam abrindo. */
 let CONFIG_PAINEL = null;
 const quem = id => (CONFIG_PAINEL && CONFIG_PAINEL.areas[id] || {}).curto || "responsável";
+/* A visão geral mostra o cargo, e não o nome (v1.15.0). O nome sai também dos dados na próxima exportação. */
+const GESTOR_GERAL = "Gestor Manutenção";
 function usaConfig(c) {
+  if (c && c.areas && c.areas.frota) c.areas.frota = { ...c.areas.frota, gestor: GESTOR_GERAL, curto: GESTOR_GERAL };
   CONFIG_PAINEL = c;
   if (window.PAINEL_CALCULO) PAINEL_CALCULO.configurar(c);
 }
@@ -937,6 +980,7 @@ function prepara(d) {
   return config ? { ...resto, config } : resto;
 }
 let PUBLICADO = null;   /* o dados.json que está no ar (mês corrente), qualquer que seja o mês aberto */
+let CALCULADO = null;   /* o último Recalcular deste navegador, enquanto for mais novo que o que está no ar (v1.15.0) */
 async function buscaJSON(arq) {
   let d = null;
   try { const r = await fetch(arq, { cache: "no-cache" }); if (r.ok) d = await r.json(); } catch {}   /* código e dados da mesma versão */
@@ -998,13 +1042,12 @@ async function carregarDados() {
   }
   // O cálculo deste navegador vale sobre o publicado do mesmo mês quando é mais novo: recarregar depois de
   // Recalcular não volta para o dados.json do servidor (e o Exportar baixa o que está na tela).
-  if (D === atual) {
-    let local = null;
-    try { local = await lerPCM("dados-calculados"); } catch {}
-    if (local && ymDe(local.ini_iso) === ymDe(atual.ini_iso) && geradoMs(local) > geradoMs(atual)) {
-      D = local;
-      MESES = MESES.map(m => m.ym === ymDe(local.ini_iso) ? infoMes(m.ym, local) : m);
-    }
+  let local = null;
+  try { local = await lerPCM("dados-calculados"); } catch {}
+  CALCULADO = local && geradoMs(local) > geradoMs(atual) ? local : null;
+  if (D === atual && CALCULADO && ymDe(local.ini_iso) === ymDe(atual.ini_iso)) {
+    D = local;
+    MESES = MESES.map(m => m.ym === ymDe(local.ini_iso) ? infoMes(m.ym, local) : m);
   }
   PORTAL = D.portal || null;
   return true;
@@ -1175,7 +1218,7 @@ function mostrarTelaUpload() {
     +   '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--tinta-3)" stroke-width="1.5" stroke-linecap="round" style="margin-bottom:8px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>'
     +   '<p style="margin:0;color:var(--tinta-2);font-size:.95rem"><b>Clique aqui</b> ou arraste os arquivos</p>'
     +   '<p style="margin:4px 0 0;color:var(--tinta-3);font-size:.8rem">706, 141, Caixinha, Revisões, Abastecimentos, Periféricos, Câmeras, Histórico do Portal</p>'
-    +   '<input id="upload-input" type="file" multiple accept=".xls,.xlsx,.xlsm" hidden>'
+    +   '<input id="upload-input" type="file" multiple accept=".xls,.xlsx,.xlsm,.csv" hidden>'
     + '</div>'
     + '<p id="upload-status" style="margin:0;color:var(--maroni);font-size:.9rem;min-height:1.4em"></p>'
     + '</div>';
@@ -1193,18 +1236,10 @@ async function processarArquivosDireto(fileList) {
   if (!files.length) return;
   const status = document.getElementById("upload-status");
   try {
-    const bases = await listarBases();
-    for (const f of files) {
-      status.textContent = "Lendo " + f.name + "…";
-      const buf = await f.arrayBuffer();
-      const id = "base-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
-      await gravarPCM(id, buf);
-      const item = { id, nome: f.name, tamanho: f.size, data: Date.now() };
-      bases.push(item);
-      await tirarSubstituidos(bases, item);
-    }
-    await gravarPCM("bases-lista", bases);
-    status.textContent = files.length + " arquivo(s) recebido(s). Calculando…";
+    const { novos, problemas } = await guardarPlanilhas(files, x => { status.textContent = x; });
+    if (problemas.length) alert(problemas.join("\n"));
+    if (!novos.length) { status.textContent = "Nenhuma planilha nova."; return; }
+    status.textContent = novos.length + " planilha(s) lida(s). Calculando…";
     await recalcularPainel();
   } catch (e) {
     status.textContent = "Erro: " + (e.message || e);
@@ -1222,6 +1257,8 @@ const moeda = v => v == null ? "—" : "R$ " + nf0.format(v);
 const moedaCurta = v => v == null ? "—" : v >= 1e6 ? "R$ " + nf1.format(v / 1e6) + " mi" : v >= 1e3 ? "R$ " + nf1.format(v / 1e3) + " mil" : moeda(v);
 const inteiro = v => v == null ? "—" : nf0.format(v);
 const nf2 = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/* Para o alto de coluna estreita: "199 mil", "1,41 mi" (o quadro já diz que é em R$) */
+const moedaMini = v => v == null ? "—" : v >= 1e6 ? nf2.format(v / 1e6) + " mi" : v >= 1e3 ? nf0.format(v / 1e3) + " mil" : nf0.format(v);
 const moeda2 = v => v == null ? "—" : "R$ " + nf2.format(v);
 /* "2026-10" → "outubro" */
 const nomeDoMes = ym => ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro",
@@ -1394,6 +1431,12 @@ function legenda(itens) {
   itens.forEach(([rot, cor]) => { const li = el("li"); const a = el("span", "amostra"); a.style.setProperty("--c", cor); li.append(a, rot); ul.append(li); });
   return ul;
 }
+/* O número dentro da fatia só aparece se couber inteiro: cortado, "22,2%" parecia "2,2%" (v1.15.0) */
+function soSeCouber(trilho) {
+  new ResizeObserver(() => trilho.querySelectorAll(".barra__fatia span").forEach(s => {
+    s.style.visibility = s.offsetWidth <= trilho.clientWidth * parseFloat(s.parentElement._w) / 100 - 4 ? "" : "hidden";
+  })).observe(trilho);
+}
 /* Barras horizontais. itens: {rot, partes:[{v, cor, nome}], txt, sub, dica:[]} */
 function barras(alvo, itens, max) {
   const lista = el("div", "barras");
@@ -1411,11 +1454,14 @@ function barras(alvo, itens, max) {
     linha.append(el("div", "barra__rot", it.rot), tr, v);
     comDica(linha, it.rot, it.dica || [it.txt]);
     lista.append(linha);
+    if (it.partes.some(p => p.txt)) soSeCouber(tr);
     depois(() => fatias.forEach(f => f.style.width = f._w));
   });
   alvo.append(lista);
 }
-/* Colunas (empilháveis). itens: {rot, partes:[{v, cor, nome}], txt, atual, dica:[]} */
+/* Colunas (empilháveis). itens: {rot, partes:[{v, cor, nome}], txt, atual, dica:[]}
+   curto: a forma curta do txt. Se algum valor for mais largo que a coluna (tela de notebook), todos passam para ela, em vez de um cobrir
+   o outro. estimado: o txt é uma projeção (sai mais claro). (v1.15.0) */
 function colunas(alvo, itens, opc = {}) {
   const area = el("div", "colunas"), rots = el("div", "colunas__rots");
   if (opc.densa) { area.classList.add("colunas--densa"); rots.classList.add("colunas--densa"); }
@@ -1427,9 +1473,10 @@ function colunas(alvo, itens, opc = {}) {
     if (algumAtual && !it.atual && !it.proj) col.dataset.apagada = "";
     if (it.proj) col.dataset.proj = "";
     const val = el("div", "coluna__v", it.txt);
+    if (it.estimado) val.dataset.estimado = "";
     const pilha = el("div", "coluna__pilha");
     pilha.style.transitionDelay = (200 + k * 90) + "ms";
-    it.partes.forEach(p => {
+    it.partes.filter(p => p.v > 0).forEach(p => {   /* zero não desenha filete: parecia pendência em dia sem nenhuma (v1.15.0) */
       const s = el("div", "coluna__seg"); s.style.setProperty("--c", p.cor); s.style.setProperty("--f", p.v || 0);
       if (p.txt && (p.v || 0) / max >= .12) s.append(el("span", null, p.txt));   /* número dentro da parte, se couber */
       pilha.append(s);
@@ -1441,6 +1488,13 @@ function colunas(alvo, itens, opc = {}) {
     depois(() => { pilha.style.height = `calc(${(88 * tot[k] / max).toFixed(2)}% - 4px)`; val.style.opacity = 1; });
   });
   alvo.append(area, rots);
+  if (itens.some(i => i.curto)) {
+    const vals = [...area.querySelectorAll(".coluna__v")];
+    new ResizeObserver(() => {
+      vals.forEach((v, k) => { v.textContent = itens[k].txt; });
+      if (Math.max(...vals.map(v => v.offsetWidth)) > area.clientWidth / itens.length - 2) vals.forEach((v, k) => { v.textContent = itens[k].curto || itens[k].txt; });
+    }).observe(area);
+  }
 }
 /* Medidor (v1.13.2): o anel da aderência ao prazo do Portal de Disponibilidade, com as situações empilhadas ao lado.
    o: { p (0 a 100), dentro (nome dentro do anel), sub (embaixo do anel), dica: [],
@@ -1606,6 +1660,12 @@ const textoMttrPortal = mt => {
 };
 const ateArea = (id = estado.area) => (D.ate_area && D.ate_area[id]) || { ate: D.ate, fim_iso: D.fim_iso };
 /* ───────── Áreas (só as que já têm dados) ───────── */
+/* Notas de um mês fechado antes da v1.14.0 (v1.15.0): o arquivo dele traz a regra antiga (141), então os números vêm da planilha que está no
+   mês corrente: a do último Recalcular daqui ou a que está no ar. */
+function notasDoMes() {
+  const n = [CALCULADO, PUBLICADO].map(d => d && d.areas && d.areas.notas && d.areas.notas.meses).find(Boolean);
+  return n ? n[ymDe(D.ini_iso)] || null : null;
+}
 const AREAS = [
   { id: "custos", area: "Custos da manutenção", dia: "quarta" },
   { id: "semirreboques", area: "Semirreboques", dia: "terça" },
@@ -1620,7 +1680,7 @@ const AREAS = [
   /* 07/12: notas fiscais lançadas, pelo 141; emitidas aguardam o arquivo da QIVE. Só aparece quando o 141 do mês tem notas. */
   { id: "notas", area: "Notas fiscais", dia: "sexta" },
 ].map(a => ({ curto: a.area, gestor: a.area, ...a, ...(CONFIG_PAINEL && CONFIG_PAINEL.areas[a.id]) }))   /* os nomes vêm dos dados protegidos */
- .filter(a => D.areas[a.id]);   /* área sem planilha nesta extração não aparece */
+ .filter(a => D.areas[a.id] || (a.id === "notas" && notasDoMes()));   /* área sem planilha nesta extração não aparece */
 
 /* Rótulo da comparação. Mês: os mesmos dias do mês anterior, curto ("01 a 15/10"), para caber no cartão (17/11). */
 function rotAnterior(pid) {
@@ -1676,12 +1736,13 @@ function telaAnoAjusta(tela, a) {
     { rot: "Maior mês", cor: verde, v: temMaior ? maiorCx.v : null, fmt: moeda,
       sub: temMaior ? [el("b", null, nomeDoMes(maiorCx.mes)), " · ", el("b", null, inteiro(maiorCx.n)), " pagamentos"] : "sem pagamentos" },
   ];
-  s1.blocos = [["Caixinha por mês", "pago à vista", b => {
+  s1.blocos = [["Caixinha por mês", "pago à vista · em R$", b => {
     b.append(legenda([["Pago", verde], ["Projeção do mês", verdeProj]]));
     colunas(b, cm.map(m => {
       const atual = m.mes === ymAtual, resto = atual ? (pj.resto || 0) : 0;
-      return { rot: nomeDoMes(m.mes).slice(0, 3), txt: m.vazio ? "" : moeda(m.v),
-        partes: [{ v: m.v, cor: verde }, ...(resto ? [{ v: resto, cor: verdeProj }] : [])],
+      return { rot: nomeDoMes(m.mes).slice(0, 3), estimado: resto > 0,
+        txt: m.vazio ? "" : (resto ? "≈ " : "") + moeda(m.v + resto), curto: m.vazio ? "" : (resto ? "≈ " : "") + moedaMini(m.v + resto),
+        partes: [{ v: m.v, cor: verde, txt: resto ? moedaMini(m.v) : "" }, ...(resto ? [{ v: resto, cor: verdeProj }] : [])],
         dica: m.vazio ? ["Sem dados deste mês"]
           : atual ? ["Pago até " + ateArea().ate.slice(0, 5) + ": " + moeda(m.v) + " (" + inteiro(m.n) + " pagamentos)", "Projeção do mês: " + moeda(m.v + resto) + ", se o ritmo continuar"]
           : [moeda(m.v), inteiro(m.n) + " pagamentos"] };
@@ -1769,7 +1830,7 @@ const TELAS = {
           /* Custo por dia (18/11, pedido da gerência: "igual ao do Caixinha", na mesma tela, sem rolar): corretiva e
              preventiva pela data de abertura da O.S, a mesma base dos cards. Sem projeção: o custo dos dias recentes
              ainda cresce (nota fiscal que chega depois), e estimar o resto do mês com ele subestimaria o mês. */
-          ["Custo por dia", "corretiva e preventiva, pela abertura da O.S", b => {
+          ["Custo por dia", "corretiva e preventiva, pela abertura da O.S · em R$", b => {
             const dm = new Date(+D.ini_iso.slice(0, 4), +D.ini_iso.slice(5, 7), 0).getDate();
             const ultimo = Number(ateArea().ate.slice(0, 2));
             const dias = Array.from({ length: dm }, (_, k) => ({ d: k + 1, c: 0, p: 0, nc: 0, np: 0 }));
@@ -1780,7 +1841,7 @@ const TELAS = {
             b.append(legenda([["Corretiva", "var(--g1)"], ["Preventiva", "var(--g2)"]]));
             colunas(b, dias.map(x => ({
               rot: String(x.d).padStart(2, "0"), atual: x.d >= d1 && x.d <= d2,
-              txt: x.d > ultimo ? "" : moeda(x.c + x.p),
+              txt: x.d > ultimo ? "" : moeda(x.c + x.p), curto: x.d > ultimo ? "" : moedaMini(x.c + x.p),
               partes: [{ v: x.c, cor: "var(--g1)" }, { v: x.p, cor: "var(--g2)" }],
               dica: x.d > ultimo ? ["Ainda sem dados"]
                 : ["Corretiva: " + moeda(x.c) + " (" + inteiro(x.nc) + " O.S)", "Preventiva: " + moeda(x.p) + " (" + inteiro(x.np) + " O.S)",
@@ -1801,7 +1862,7 @@ const TELAS = {
         ],
         cols: 1,
         blocos: [
-          ["Caixinha por dia", null, b => {
+          ["Caixinha por dia", "em R$", b => {
             const dd = a.cx_dia || [], pf = pj.perfil || {};
             info(b, "Como a projeção foi calculada", [
               "As colunas cheias mostram o valor efetivamente pago pelo Caixinha em cada dia, até " + ateArea().ate.slice(0, 5) + ".",
@@ -1816,7 +1877,7 @@ const TELAS = {
                               ["Projeção por tipo de dia", "color-mix(in srgb, var(--verde-claro) 30%, transparent)"]]));
             colunas(b, dd.map(x => ({
               rot: String(x.d).padStart(2, "0"), proj: x.proj, atual: !x.proj && x.d >= d1 && x.d <= d2,
-              txt: x.proj ? "" : moeda(x.v), partes: [{ v: x.v, cor: "var(--verde-claro)" }],
+              txt: x.proj ? "" : moeda(x.v), curto: x.proj ? "" : moedaMini(x.v), partes: [{ v: x.v, cor: "var(--verde-claro)" }],
               dica: x.proj ? ["Projeção: " + moeda(x.v), "média dos dias do tipo " + TIPO[x.tipo] + " no mês"]
                            : [moeda(x.v), inteiro(x.n) + " pagamentos · " + TIPO[x.tipo]],
             })), { densa: true });
@@ -1826,20 +1887,22 @@ const TELAS = {
         blocos: [
           /* Caixinha por mês (17/11, documento oficial: redução mês a mês até entender o VMP). O mês do painel
              tem o pago até o último dia dos dados e, por cima, a projeção do resto do mês. */
-          ["Caixinha por mês", "pago à vista", b => {
+          ["Caixinha por mês", "pago à vista · em R$", b => {
             const cm = a.cx_mes || [];
             if (!cm.length) { b.append(el("p", "bloco__nota", "Sem histórico do Caixinha.")); return; }
             const cor = "var(--verde-claro)", corProj = "color-mix(in srgb, var(--verde-claro) 30%, transparent)";
             b.append(legenda([["Pago", cor], ["Projeção do mês", corProj]]));
             colunas(b, cm.map(m => {
               const resto = m.atual ? (pj.resto || 0) : 0;
-              return { rot: nomeDoMes(m.mes).slice(0, 3), txt: moeda(m.v),
-                partes: [{ v: m.v, cor }, ...(resto ? [{ v: resto, cor: corProj }] : [])],
+              /* No mês do painel, a coluna vai até a projeção: em cima, o valor dela; dentro, o que já foi pago (v1.15.0) */
+              return { rot: nomeDoMes(m.mes).slice(0, 3), estimado: resto > 0,
+                txt: (resto ? "≈ " : "") + moeda(m.v + resto), curto: (resto ? "≈ " : "") + moedaMini(m.v + resto),
+                partes: [{ v: m.v, cor, txt: resto ? moedaMini(m.v) : "" }, ...(resto ? [{ v: resto, cor: corProj }] : [])],
                 dica: m.atual
                   ? ["Pago até " + ateArea().ate.slice(0, 5) + ": " + moeda(m.v) + " (" + inteiro(m.n) + " pagamentos)",
                      "Projeção do mês: " + moeda(m.v + resto) + ", se o ritmo continuar"]
                   : [moeda(m.v), inteiro(m.n) + " pagamentos"] };
-            }));
+            }), { densa: true });
           }, "Mesma regra dos cards: pagos, aprovados pelos gestores da manutenção, despesa de veículo."],
           ["Caixinha por solicitante", null, b => {
             const desenha = lista => c => {
@@ -2039,7 +2102,7 @@ const TELAS = {
             chip: mp ? chip(mp.var, "menor", rotAnterior(pid)) : null },
         ] } },
         { rot: "Reincidência de falhas", extra: "▼ menor é melhor", v: rp ? rp.pct : null, fmt: v => nf1.format(v) + "%", cor: "var(--s3)",
-          sub: rp ? [el("b", null, inteiro(rp.rep)), " de ", inteiro(rp.n), " casos voltaram em até 30 dias · portal"]
+          sub: rp ? [el("b", null, inteiro(rp.rep)), " de ", inteiro(rp.total ?? rp.n), " casos voltaram em até 30 dias · portal"]
                   : "calculado com os casos do Portal de Disponibilidade",
           chip: rp ? chip(rp.var_pp, "menor", rotAnterior(pid), true) : null },
       ],
@@ -2050,7 +2113,8 @@ const TELAS = {
             fim: x.dias === 0 ? "no mesmo dia" : x.dias + (x.dias === 1 ? " dia depois" : " dias depois"), alerta: x.dias <= 7 })),
             "Nenhuma reincidência no período.");
           if (rp.rep > rp.lista.length) b.append(el("p", "bloco__nota", "Os " + inteiro(rp.lista.length) + " mais rápidos de " + inteiro(rp.rep) + "."));
-        }, "Casos de manutenção de cavalo abertos no período, como na tela Indicadores do portal."],
+        }, !rp ? null : rp.cavalos ? "Casos de manutenção de cavalo abertos no período, como na tela Indicadores do portal."
+          : "Mês calculado pela regra antiga: casos de todos os veículos, inclusive carretas."],
         ["MTTR por faixa", null, b => alternavel(b, "jm-mttr", [
           { nome: "o cálculo pela O.S", titulo: "MTTR por faixa", recorte: "pela O.S · todos os setores, menos lavagem e locação",
             desenha: c => faixasTempo(c, m) },
@@ -2136,7 +2200,7 @@ const TELAS = {
             titulo: x.placa || "—", meio: x.marca + (x.situacao ? " · " + x.situacao : ""),
             fim: "há " + dias(x.dias), alerta: x.dias >= 7 })),
             "Nenhum veículo nas concessionárias.");
-        }],
+        }, ea.motor ? "Fora da conta: " + inteiro(ea.motor) + " com problema de motor (etapa Buscando fornecedor)." : null],
       ],
     };
   },
@@ -2274,7 +2338,8 @@ const TELAS = {
      Recebidas pelo Fiscal = STATUS NF "LANÇADO" (na planilha, LANÇADO quer dizer RECEBIDO PELO FISCAL).
      O relatório SLA e o 141 não entram mais nesta área. (Os campos do cálculo seguem com o nome "entregues".) */
   notas(a, pid) {
-    const em = a.emitidas ? a.emitidas[pid] || null : null;
+    const proprio = a && a.emitidas ? a.emitidas[pid] || null : null;
+    const em = proprio && proprio.pendentes !== undefined ? proprio : (pid === "mes" && notasDoMes()) || proprio;
     /* Sem "pendentes": cálculo guardado de antes da v1.12 (comparava com o 141). Os totais de emitidas valem em qualquer
        cálculo a partir da v1.12; as recebidas só no cálculo pelo STATUS NF (`fonte`), senão pede o Recalcular. */
     const e = em && em.pendentes !== undefined ? em : null;
@@ -2283,6 +2348,9 @@ const TELAS = {
     const semRec = e && e.fonte !== "status" ? recalc : "A planilha enviada não tem a coluna STATUS NF";
     const ok = e && e.fonte === "status" && e.comEntregas;
     const azul = "var(--o2)", verde = "var(--verde-claro)", vermelho = "var(--s2)", amarelo = "var(--g1)";
+    /* No mês em andamento, as notas recentes ainda estão indo para o Fiscal, e as do mês anterior já tiveram tempo: comparar
+       as duas mostrava "+860% de pendentes". A comparação de recebidas e pendentes só aparece no mês fechado (v1.15.0). */
+    const compara = mesFechado();
     /* Fora da regra só faz sentido se o período já tem dias de 26 a 31 (no começo do mês seria um zero enganoso). */
     const comFora = !!(e && e.fora !== undefined && e.dias.some(d => Number(d.dia.slice(0, 2)) > 25 && d.total > 0));
     return {
@@ -2292,10 +2360,10 @@ const TELAS = {
           chip: e ? chip(e.var_total, "maior", e.rotAnt || rotAnterior(pid)) : null },
         { rot: "Recebidas pelo Fiscal", extra: "STATUS NF: lançado", v: ok ? e.entregues : null, fmt: inteiro, cor: verde,
           sub: ok ? [el("b", null, pct(e.pctEntregue)), " das emitidas"] : e ? semRec : semE,
-          chip: ok ? chip(e.var_entregues, "maior", e.rotAnt || rotAnterior(pid)) : null },
+          chip: ok && compara ? chip(e.var_entregues, "maior", e.rotAnt || rotAnterior(pid)) : null },
         { rot: "Pendentes", extra: "▼ menor é melhor", v: ok ? e.pendentes : null, fmt: inteiro, cor: vermelho,
           sub: ok ? [el("b", null, pct(e.pctEntregue === null ? null : 100 - e.pctEntregue)), " das emitidas"] : e ? semRec : semE,
-          chip: ok ? chip(e.var_pendentes, "menor", e.rotAnt || rotAnterior(pid)) : null },
+          chip: ok && compara ? chip(e.var_pendentes, "menor", e.rotAnt || rotAnterior(pid)) : null },
         /* 3a (v1.13.0): emitida de 26 a 31 está fora da regra de prazo do comunicado de datas de pagamento. */
         { rot: "Fora da regra de prazo", extra: "emitidas de 26 a 31 · ▼ menor é melhor", v: comFora ? e.fora : null, fmt: inteiro, cor: amarelo,
           sub: !e ? semE : !comFora ? "o período não tem dias de 26 a 31"
@@ -2303,19 +2371,19 @@ const TELAS = {
           chip: comFora ? chip(e.var_fora, "menor", e.rotAnt || rotAnterior(pid)) : null },
       ],
       blocos: [
-        ["Notas emitidas e recebidas pelo Fiscal por dia", "pela data de emissão · QIVE", b => {
+        ["Notas emitidas e recebidas pelo Fiscal por dia", "pela data de emissão · em cima, o total emitido", b => {
           if (!e || !e.dias.length) { semFonte(b); return; }
           colunas(b, e.dias.map(d => ({ rot: d.dia.slice(0, 2), atual: true, txt: inteiro(d.total),
             partes: ok ? [{ v: d.entregues, cor: verde, txt: inteiro(d.entregues) }, { v: d.pendentes, cor: azul }] : [{ v: d.total, cor: azul }],
             dicaTit: d.dia, dicaGrande: true,
-            dica: ok ? [["Notas emitidas", inteiro(d.total), azul],
+            dica: ok ? [["Notas emitidas", inteiro(d.total), null],
                         ["Recebidas pelo Fiscal", inteiro(d.entregues), verde, d.total ? pct(100 * d.entregues / d.total) : null],
-                        ["Notas pendentes", inteiro(d.pendentes), vermelho, d.total ? pct(100 * d.pendentes / d.total) : null]]
+                        ["Ainda não recebidas", inteiro(d.pendentes), azul, d.total ? pct(100 * d.pendentes / d.total) : null]]
                      : [["Notas emitidas", inteiro(d.total), azul]] })),
             { densa: e.dias.length > 8 });
-          b.append(legenda(ok ? [["Notas emitidas", azul], ["Recebidas pelo Fiscal", verde]] : [["Notas emitidas", azul]]));
+          b.append(legenda(ok ? [["Recebidas pelo Fiscal", verde], ["Ainda não recebidas", azul]] : [["Notas emitidas", azul]]));
         }, ok ? null : (e ? semRec + "." : null), { span: 2 }],
-        ["Notas emitidas × recebidas pelo Fiscal", e ? inteiro(e.total) + " emitidas · " + (e.faixa || "no período") : null, b => {
+        ["Notas emitidas × recebidas pelo Fiscal", e ? inteiro(e.total) + " emitidas" + (e.repetidas ? ", sem " + inteiro(e.repetidas) + (e.repetidas === 1 ? " repetida" : " repetidas") : "") + " · " + (e.faixa || "no período") : null, b => {
           if (!ok) { b.append(el("p", "bloco__nota", e ? semRec : semE)); return; }
           if (!e.total) { b.append(el("p", "bloco__nota", "Nenhuma nota emitida no período.")); return; }
           const notas = n => inteiro(n) + (n === 1 ? " nota" : " notas");
@@ -2358,6 +2426,7 @@ const TELAS = {
           f._w = pv + "%"; tr.append(f);
           setTimeout(() => f.style.width = f._w, 60);
         });
+        soSeCouber(tr);
         const vEl = el("div", "barra__v", inteiro(t)); vEl.append(el("small", null, "veíc."));
         linha.append(el("div", "barra__rot", o.rot), tr, vEl);
         linha.addEventListener("pointermove", ev => {
@@ -2464,6 +2533,12 @@ const TELAS = {
           b.style.cssText = "display:flex;flex-direction:column;gap:10px;justify-content:stretch";
           const tipos = [["Revisão", "Revisões preventivas"], ["Tacógrafo", "Tacógrafos"], ["Thermo King", "Thermo King"]];
           const COR_SIT = ["var(--go1)", "var(--o1)", "var(--go2)", "var(--go3)", "var(--ruim)", "var(--s2)"];
+          /* A cor é da situação, e não da posição na lista: a mesma nos três quadros, sem repetir dentro de um (v1.15.0) */
+          const corDe = new Map();
+          for (const [c] of tipos) {
+            const rots = ((vc.por_tipo[c] || {}).situacao || []).map(s => s.rot);
+            for (const r of rots) if (!corDe.has(r)) corDe.set(r, COR_SIT.find(x => !rots.some(o => corDe.get(o) === x)) || COR_SIT[corDe.size % COR_SIT.length]);
+          }
           for (const [chave, nome] of tipos) {
             const v = vc.por_tipo[chave] || { n: 0, ag: 0, situacao: [] };
             const pctAg = v.n ? pct(100 * v.ag / v.n) : "—";
@@ -2473,9 +2548,9 @@ const TELAS = {
             sec.append(tit);
             if (v.situacao.length) {
               const bDiv = el("div", "");
-              barras(bDiv, v.situacao.map((s, i) => ({
+              barras(bDiv, v.situacao.map(s => ({
                 rot: s.rot, txt: inteiro(s.n), sub: v.n ? pct(100 * s.n / v.n) : "",
-                partes: [{ v: s.n, cor: COR_SIT[i % COR_SIT.length] }],
+                partes: [{ v: s.n, cor: corDe.get(s.rot) }],
                 dica: [s.rot + ": " + inteiro(s.n) + " veículo(s)"],
               })));
               sec.append(bDiv);
@@ -3088,13 +3163,104 @@ async function listarBases() {
   return lista;
 }
 
-/* Base que vem sempre inteira (reabertura): o arquivo novo, já gravado, tira os anteriores da lista. Devolve os nomes retirados. */
-async function tirarSubstituidos(bases, novo) {
-  const tipo = n => window.PAINEL_CALCULO ? window.PAINEL_CALCULO.baseDoArquivo(n) : null, t = tipo(novo.nome);
-  if (!t || !t.substitui) return [];
-  const saem = bases.filter(b => b.id !== novo.id && (tipo(b.nome) || {}).id === t.id);
-  for (const b of saem) { await apagarPCM(b.id); bases.splice(bases.indexOf(b), 1); }
-  return saem.map(b => b.nome);
+/* ───────── Planilhas (v1.15.0): um envio só para as abas Indicadores e Campanha ─────────
+   Cada arquivo é lido uma vez, no envio. O que as contas usam fica em "lida-<id>", e o Recalcular não abre a planilha de novo. O arquivo
+   também fica no navegador, para uma versão nova do cálculo poder ler outra coluna; menos o da SLA, que traz nomes e e-mails. */
+const versaoLeitura = () => [ARQUIVOS.VERSAO, PAINEL_CALCULO.VERSAO, window.CAMPANHA_CALCULO ? CAMPANHA_CALCULO.VERSAO_BASES : 0].join("|");
+const peloNome = nome => /^sla\b.*\.(csv|txt|xlsx?)$/i.test(nome) ? "sla" : (PAINEL_CALCULO.baseDoArquivo(nome) || {}).id || null;
+const baseDe = b => b.base || peloNome(b.nome);
+const agoraLocal = () => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()); };
+/* Grava e espera o navegador confirmar: sem espaço, o erro aparece em vez de sumir */
+async function guardarPCM(chave, valor) {
+  const db = await abrirPCMDB();
+  await new Promise((ok, falha) => {
+    const tx = db.transaction("store", "readwrite");
+    tx.oncomplete = ok; tx.onerror = tx.onabort = () => falha(tx.error || new Error("o navegador não conseguiu guardar o arquivo"));
+    tx.objectStore("store").put(valor, chave);
+  });
+}
+async function abrirPlanilha(nome, buf) {
+  if (/\.(csv|txt)$/i.test(nome)) {
+    let t; try { t = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch { t = new TextDecoder("windows-1252").decode(buf); }
+    return { csv: CAMPANHA_CALCULO.lerCSV(t) };
+  }
+  const X = await carregarLeitor(), u = new Uint8Array(buf);
+  const quais = ARQUIVOS.abasParaLer(X.read(u, { type: "array", bookSheets: true }).SheetNames);
+  const livro = X.read(u, { type: "array", cellDates: false, dense: true, sheets: quais }), abas = {};
+  const semSobra = l => { let i = l.length; while (i && l[i - 1] === null) i--; return i === l.length ? l : l.slice(0, i); };   /* há abas com milhares de colunas vazias */
+  for (const n of quais) if (livro.Sheets[n]) abas[n] = X.utils.sheet_to_json(livro.Sheets[n], { header: 1, raw: true, defval: null, blankrows: false }).map(semSobra);
+  return abas;
+}
+/* O que cada aba usa desta planilha. `aviso`: serve para os Indicadores, mas não para a Campanha (e por quê). */
+function lerPlanilha(base, nome, abas) {
+  const p = ARQUIVOS.planilha(base), r = { v: versaoLeitura(), base, ...ARQUIVOS.periodo(base, nome, abas, agoraLocal()) };
+  if (r.problema) throw new Error(r.problema);
+  if (PAINEL_CALCULO.BASES.some(x => x.id === base)) r.painel = PAINEL_CALCULO.reduzir(base, abas);
+  if (p.usa.includes("c") && window.CAMPANHA_CALCULO) try { r.campanha = CAMPANHA_CALCULO.ler(nome, abas); } catch (e) { r.aviso = e.message || String(e); }
+  return r;
+}
+const daLeitura = ({ base, de, ate, mesRef, linhas, aviso, cortada }) => ({ base, de, ate, mesRef, linhas, aviso, cortada });
+async function apagarBase(b) { await apagarPCM(b.id); await apagarPCM("lida-" + b.id); }
+/* Lê e guarda os arquivos escolhidos. O novo tira os antigos que ele cobre; o que não é planilha do painel não entra. */
+async function guardarPlanilhas(files, diz) {
+  const bases = await listarBases(), novos = [], tirados = [], problemas = [];
+  for (const f of files) {
+    diz("Lendo " + f.name + " (" + (files.indexOf(f) + 1) + " de " + files.length + ")…");
+    await new Promise(r => setTimeout(r, 30));
+    try {
+      const buf = await f.arrayBuffer(), abas = await abrirPlanilha(f.name, buf), base = ARQUIVOS.reconhecer(f.name, abas, peloNome(f.name));
+      if (!base) { problemas.push("Não reconheci " + f.name + ": não é nenhuma das planilhas da lista. Não foi guardado."); continue; }
+      const lida = lerPlanilha(base, f.name, abas), id = "base-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+      await guardarPCM("lida-" + id, lida);
+      if (!ARQUIVOS.planilha(base).semOriginal) await guardarPCM(id, buf);
+      const item = { id, nome: f.name, tamanho: f.size, data: Date.now(), ...daLeitura(lida) };
+      for (const b of bases.filter(b => !novos.includes(b) && ARQUIVOS.substitui(item, { ...b, base: baseDe(b) }))) { await apagarBase(b); bases.splice(bases.indexOf(b), 1); tirados.push(b.nome); }
+      bases.push(item); novos.push(item);
+    } catch (e) { problemas.push("Não consegui ler " + f.name + ": " + (e.message || e)); }
+    await gravarPCM("bases-lista", bases);
+  }
+  return { novos, tirados, problemas };
+}
+
+/* A conferência: o que falta, até que dia cada planilha vai e para que aba ela serve */
+const SINAIS = { certa: ["✓", "Certa"], atrasada: ["!", "Atrasada"], parcial: ["!", "Conferir"], semdata: ["?", "Ainda não lida"], falta: ["✕", "Falta enviar"], opcional: ["–", "Opcional"] };
+function htmlConferencia(conf) {
+  const nomes = (...s) => conf.linhas.filter(l => s.includes(l.situacao)).map(l => l.nome).join(", "), falta = nomes("falta"), olhar = nomes("atrasada", "parcial"), ano = t => new Date(t).getUTCFullYear();
+  const curta = t => ARQUIVOS.dd(t) + (ano(t) !== ano(agoraLocal()) ? "/" + String(ano(t)).slice(2) : "");
+  const cobre = l => l.mes ? "até " + NOMES_MES[l.mes - 1].toLowerCase() : l.ate == null ? "—" : (l.de != null ? curta(l.de) + " a " : "até ") + curta(l.ate);
+  const frase = conf.referencia == null ? "Envie todas as planilhas de uma vez: as mesmas servem para as abas Indicadores e Campanha."
+    : "As planilhas vão até " + ARQUIVOS.ddaa(conf.referencia) + "." + (falta ? " Falta enviar: " + falta + "." : "") + (olhar ? " Conferir: " + olhar + "." : "") + (falta || olhar ? "" : " Tudo certo para recalcular.");
+  const quem = u => u === "ic" ? "Indicadores e Campanha" : u === "i" ? "Indicadores" : "Campanha";
+  const quando = t => new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  return '<p class="conf__frase">' + esc(frase) + '</p><table class="conf"><thead><tr><th></th><th>Planilha</th><th>Serve para</th><th>Período</th><th>Arquivo enviado</th></tr></thead><tbody>'
+    + conf.linhas.map(l => '<tr data-s="' + l.situacao + '"><td><span class="conf__sinal" role="img" aria-label="' + SINAIS[l.situacao][1] + '" title="' + SINAIS[l.situacao][1] + '">' + SINAIS[l.situacao][0] + '</span></td>'
+      + '<td><b>' + esc(l.nome) + '</b><small>' + esc(l.fonte) + '</small></td><td class="conf__quem">' + quem(l.usa) + '</td>'
+      + '<td><span class="conf__cobre">' + cobre(l) + '</span>' + (l.motivo && l.situacao !== "falta" && l.situacao !== "opcional" ? '<small class="conf__motivo">' + esc(l.motivo) + '</small>' : '') + '</td>'
+      + '<td>' + (l.arquivos.length ? l.arquivos.map(a => '<div class="conf__arq"><span title="' + esc(a.nome) + '">' + esc(a.nome) + '</span><small>' + quando(a.data) + '</small>'
+          + '<button class="apagar" data-idx="' + a.idx + '" title="Apagar este arquivo" aria-label="Apagar ' + esc(a.nome) + '">×</button></div>').join("")
+        : (l.situacao === "falta" ? '<b>Falta enviar.</b> ' : '') + esc(l.extrair)) + '</td></tr>').join("")
+    + '</tbody></table>';
+}
+const conferir = async () => ARQUIVOS.conferencia((await listarBases()).map((b, idx) => ({ ...b, base: baseDe(b), idx })), agoraLocal());
+/* O cartão da campanha no gerenciador: até que dia vai e o botão de fechar */
+async function cartaoCampanha() {
+  const c = document.getElementById("dev-campanha");
+  if (!c || !window.CAMPANHA) return;
+  await CAMPANHA.preparar();
+  const r = CAMPANHA.resumo();
+  if (!r || !c.isConnected) return;
+  c.className = "dev-camp";
+  c.innerHTML = '<div><b>Campanha de Manutenção</b><p>' + (r.fechada
+      ? 'Fechada em ' + ARQUIVOS.ddaa(r.fechada.em) + ', com dados até ' + ARQUIVOS.ddaa(r.fechada.corte) + '. Só os dois indicadores de notas seguem, até 08/01/2027.'
+      : 'Dados até ' + ARQUIVOS.ddaa(r.corte) + (r.daqui ? ', calculada aqui e ainda não publicada' : ', a que está no ar') + '. Em 31/12, feche para os números não mudarem com as planilhas de janeiro.' + (r.trava ? ' ' + esc(r.trava) : ''))
+    + '</p></div><button id="dev-fecha-camp"' + (!r.fechada && r.trava ? ' disabled' : '') + '>' + (r.fechada ? 'Reabrir' : 'Fechar campanha') + '</button>';
+  document.getElementById("dev-fecha-camp").onclick = async () => {
+    if (!confirm(r.fechada ? "Reabrir a campanha? No próximo Recalcular, todos os números voltam a sair das planilhas enviadas, mesmo que sejam de janeiro."
+      : "Fechar a campanha com os dados até " + ARQUIVOS.ddaa(r.corte) + "? Os números param de mudar. Só os dois de notas seguem, até 08/01/2027. Depois, exporte e publique.")) return;
+    await (r.fechada ? CAMPANHA.reabrir() : CAMPANHA.fechar());
+    await cartaoCampanha();
+    const s = document.getElementById("dev-status"); if (s) s.textContent = (r.fechada ? "Campanha reaberta" : "Campanha fechada") + " neste navegador. Para valer para todos, exporte e publique.";
+  };
 }
 
 let pastaAberta = null, subpastaAberta = null;
@@ -3109,7 +3275,7 @@ async function abrirGerenciador() {
   const GRUPOS = [
     { nome: "Portal de Disponibilidade", ids: ["historico", "movimentacoes"] },
     { nome: "Ordem de Serviço", ids: ["o706", "osPowerBI", "reabertura"] },
-    { nome: "Notas Fiscais", ids: ["b141", "notasfiscais"] },
+    { nome: "Notas Fiscais", ids: ["b141", "notasfiscais", "sla"] },
     { nome: "Gerencia Geral | Custos", ids: ["caixinha"] },
     { nome: "Sinistros", ids: ["abastecimentos"] },
     { nome: "Periféricos", ids: ["perifericos", "cameras"] },
@@ -3119,10 +3285,9 @@ async function abrirGerenciador() {
     { nome: "Outros", ids: [] },
   ];
   const BASES_PCM = window.PAINEL_CALCULO ? window.PAINEL_CALCULO.BASES : [];
-  function grupoDoArquivo(nome) {
-    const base = window.PAINEL_CALCULO ? window.PAINEL_CALCULO.baseDoArquivo(nome) : null;
-    if (!base) return "Outros";
-    for (const g of GRUPOS) if (g.ids.includes(base.id)) return g.nome;
+  function grupoDoArquivo(b) {
+    const id = baseDe(b);
+    for (const g of GRUPOS) if (id && g.ids.includes(id)) return g.nome;
     return "Outros";
   }
 
@@ -3134,13 +3299,12 @@ async function abrirGerenciador() {
   const MESES_PT = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   const MESES_ROT = ["JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"];
   const rotMes = chave => MESES_ROT[Number(chave.slice(5)) - 1] + "/" + chave.slice(0, 4);
-  const SUB_POWERBI = "0-powerbi", SUB_REABERTURA = "0-reabertura", SUB_EMISSAO = "0-emissao";
+  const SUB_POWERBI = "0-powerbi", SUB_REABERTURA = "0-reabertura", SUB_EMISSAO = "0-emissao", SUB_SLA = "0-sla";
   function mesDoArquivo(b) {
-    const base = window.PAINEL_CALCULO ? window.PAINEL_CALCULO.baseDoArquivo(b.nome) : null;
-    if (base && base.id === "osPowerBI") return SUB_POWERBI;
-    if (base && base.id === "reabertura") return SUB_REABERTURA;
-    if (base && base.id === "notasfiscais") return SUB_EMISSAO;
+    const especial = { osPowerBI: SUB_POWERBI, reabertura: SUB_REABERTURA, notasfiscais: SUB_EMISSAO, sla: SUB_SLA }[baseDe(b)];
+    if (especial) return especial;
     if (b.mes) return b.mes;
+    if (b.ate != null) return new Date(b.ate).toISOString().slice(0, 7);   /* o mês em que a planilha termina */
     const n = String(b.nome).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
     const m = MESES_PT.findIndex(x => n.includes(x));
     if (m < 0) return "9999-99";
@@ -3149,10 +3313,10 @@ async function abrirGerenciador() {
     const ano = y4 ? Number(y4[0]) : (m <= env.getMonth() ? env.getFullYear() : env.getFullYear() - 1);
     return ano + "-" + String(m + 1).padStart(2, "0");
   }
-  const rotuloMes = k => k === SUB_POWERBI ? "Ordem de Serviço | Power BI" : k === SUB_REABERTURA ? "Reabertura de O.S" : k === SUB_EMISSAO ? "Emissão de Notas Fiscais" : k === "9999-99" ? "SEM MÊS" : rotMes(k);
+  const rotuloMes = k => k === SUB_POWERBI ? "Ordem de Serviço | Power BI" : k === SUB_REABERTURA ? "Reabertura de O.S" : k === SUB_EMISSAO ? "Emissão de Notas Fiscais" : k === SUB_SLA ? "Entregas ao Fiscal (SLA)" : k === "9999-99" ? "SEM MÊS" : rotMes(k);
 
   const porGrupo = {};
-  bases.forEach((b, i) => { const g = grupoDoArquivo(b.nome); (porGrupo[g] || (porGrupo[g] = [])).push({ ...b, idx: i }); });
+  bases.forEach((b, i) => { const g = grupoDoArquivo(b); (porGrupo[g] || (porGrupo[g] = [])).push({ ...b, idx: i }); });
   const pastaMes = pastaAberta && PASTAS_MES[pastaAberta];
   const grupoExiste = GRUPOS.some(g => g.nome === grupoBase(pastaAberta));
   if (pastaAberta && !porGrupo[grupoBase(pastaAberta)] && !pastaMes && !SUBPASTAS[pastaAberta] && !grupoExiste) pastaAberta = null;
@@ -3168,7 +3332,7 @@ async function abrirGerenciador() {
       }
     }
     if (pastaAberta === "Ordem de Serviço") { porMes[SUB_POWERBI] = []; porMes[SUB_REABERTURA] = []; }
-    if (pastaAberta === "Notas Fiscais") porMes[SUB_EMISSAO] = [];
+    if (pastaAberta === "Notas Fiscais") { porMes[SUB_EMISSAO] = []; porMes[SUB_SLA] = []; }
     (porGrupo[grupoBase(pastaAberta)] || []).forEach(b => { const k = mesDoArquivo(b); (porMes[k] || (porMes[k] = [])).push(b); });
   }
   if (!pastaMes || !porMes[subpastaAberta]) subpastaAberta = null;
@@ -3201,33 +3365,39 @@ async function abrirGerenciador() {
             return '<div class="dev-vazio">Pasta vazia. Use <b>Enviar arquivos</b> para anexar a planilha aqui.' + dica + '</div>';
           })());
   } else {
-    tabelaHtml = '<div class="dev-pastas">';
+    tabelaHtml = htmlConferencia(ARQUIVOS.conferencia(bases.map((b, idx) => ({ ...b, base: baseDe(b), idx })), agoraLocal()))
+      + '<div id="dev-campanha"></div><details class="dev-porpasta"><summary>Arquivos por pasta</summary><div class="dev-pastas">';
     for (const g of GRUPOS) {
       const arqs = porGrupo[g.nome] || [];
       if (!arqs.length && !PASTAS_MES[g.nome] && !SUBPASTAS[g.nome] && !g.ids.length) continue;
       tabelaHtml += btnPasta("data-pasta", g.nome, g.nome, arqs.length);
     }
-    tabelaHtml += '</div>';
+    tabelaHtml += '</div></details>';
   }
 
-  ov.innerHTML = '<div class="dev-painel">'
+  ov.innerHTML = '<div class="dev-painel' + (pastaAberta ? '' : ' dev-painel--largo') + '" role="dialog" aria-modal="true" aria-label="Gerenciador de arquivos">'
     + '<div class="dev-painel__cab"><div><h2>Gerenciador de arquivos</h2><small>' + (bases.length ? bases.length + (bases.length === 1 ? ' arquivo' : ' arquivos') + ' em ' + Object.keys(porGrupo).length + (Object.keys(porGrupo).length === 1 ? ' pasta' : ' pastas') : 'Nenhum arquivo enviado') + '</small></div>'
     + '<button class="fechar" id="dev-fechar" aria-label="Fechar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
     + '<div class="dev-painel__corpo">'
+    + '<p class="dev-problema" id="dev-problema" hidden></p>'
     + tabelaHtml
-    + '<p class="dev-status" id="dev-status"></p>'
     + '</div>'
-    + '<div class="dev-painel__acoes">'
+    + '<div class="dev-painel__acoes"><p class="dev-status" id="dev-status" role="status"></p>'
     + '<button id="dev-limpar" style="background:var(--perigo,#c0392b);color:#fff;border:none;padding:6px 14px;border-radius:var(--r);cursor:pointer;font-size:.85rem">Limpar tudo</button>'
     + '<button id="dev-projetos"' + (CONFIG_PAINEL ? '' : ' disabled') + '>Projetos</button>'
-    + '<button id="dev-exportar"' + (D ? '' : ' disabled') + ' title="Baixa dados.json para publicar no GitHub Pages">Exportar dados.json</button>'
+    + '<button id="dev-exportar"' + (D ? '' : ' disabled') + ' title="Baixa o dados.json e o campanha.json, para publicar juntos">Exportar</button>'
     + '<button id="dev-recalcular"' + (bases.length ? '' : ' disabled') + '>Recalcular</button>'
-    + '<label class="ok">Enviar arquivos<input id="dev-upload" type="file" multiple accept=".xls,.xlsx,.xlsm" hidden></label>'
+    + '<label class="ok">Enviar arquivos<input id="dev-upload" type="file" multiple accept=".xls,.xlsx,.xlsm,.csv" hidden></label>'
     + '</div></div>';
 
   document.getElementById("dev-fechar").onclick = fecharDev;
   ov.addEventListener("click", e => { if (e.target === ov) fecharDev(); });
-  document.getElementById("dev-upload").addEventListener("change", enviarArquivos);
+  document.getElementById("dev-upload").addEventListener("change", e => { const f = [...e.target.files]; e.target.value = ""; enviarArquivos(f); });
+  const caixa = ov.querySelector(".dev-painel");
+  for (const ev of ["dragenter", "dragover"]) caixa.addEventListener(ev, e => { e.preventDefault(); caixa.dataset.sobre = ""; });
+  caixa.addEventListener("dragleave", e => { if (!caixa.contains(e.relatedTarget)) delete caixa.dataset.sobre; });
+  caixa.addEventListener("drop", e => { e.preventDefault(); delete caixa.dataset.sobre; enviarArquivos([...e.dataTransfer.files]); });
+  cartaoCampanha();
   document.getElementById("dev-recalcular").addEventListener("click", recalcularPainel);
   document.getElementById("dev-limpar").addEventListener("click", limparTudo);
   document.getElementById("dev-exportar").addEventListener("click", exportarDados);
@@ -3294,35 +3464,23 @@ function editarProjetos() {
   (ov.querySelector("textarea") || ov.querySelector("#proj-novo")).focus();
 }
 
-async function enviarArquivos(ev) {
-  const files = [...(ev.target.files || [])].filter(f => !f.name.startsWith("~$"));
-  ev.target.value = "";
+async function enviarArquivos(files) {
+  files = files.filter(f => !f.name.startsWith("~$"));
   if (!files.length) return;
-  const status = document.getElementById("dev-status");
-  const bases = await listarBases(), trocados = [];
-  for (const f of files) {
-    status.textContent = "Lendo " + f.name + "…";
-    const buf = await f.arrayBuffer();
-    const id = "base-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
-    await gravarPCM(id, buf);
-    const item = { id, nome: f.name, tamanho: f.size, data: Date.now() };
-    const ehDaPasta = (pastaAberta === "Notas Fiscais" && /^141/i.test(f.name)) || (pastaAberta === "Ordem de Serviço" && /^706/i.test(f.name) && !/oficina/i.test(f.name))
-      || (pastaAberta === "Sinistros / Abastecimentos" && /bastecimento/i.test(f.name))
-      || (pastaAberta === "Portal de Disponibilidade" && /^disponibilidade_ocorrencias/i.test(f.name));
-    if (subpastaAberta && ehDaPasta) item.mes = subpastaAberta;
-    bases.push(item);
-    trocados.push(...await tirarSubstituidos(bases, item));
-  }
-  await gravarPCM("bases-lista", bases);
+  document.querySelectorAll("#dev-overlay button, #dev-upload").forEach(b => { b.disabled = true; });
+  const diz = t => { const s = document.getElementById("dev-status"); if (s) s.textContent = t; };
+  const { novos, tirados, problemas } = await guardarPlanilhas(files, diz);
+  pastaAberta = subpastaAberta = null;
   await abrirGerenciador();   /* redesenha a janela: a mensagem entra depois */
-  document.getElementById("dev-status").textContent = files.length + " arquivo(s) enviado(s)." + (trocados.length ? " Substituiu: " + trocados.join(", ") + "." : "");
+  diz((novos.length === 1 ? "1 planilha lida." : novos.length + " planilhas lidas.") + (tirados.length ? " Tirei as antigas: " + tirados.join(", ") + "." : "") + (novos.length ? " Agora, Recalcular." : ""));
+  const p = document.getElementById("dev-problema"); p.textContent = problemas.join("\n"); p.hidden = !problemas.length;
 }
 
 async function apagarArquivo(idx) {
   const bases = await listarBases();
   const item = bases[idx];
   if (!item) return;
-  await apagarPCM(item.id);
+  await apagarBase(item);
   bases.splice(idx, 1);
   await gravarPCM("bases-lista", bases);
   abrirGerenciador();
@@ -3332,7 +3490,8 @@ async function limparTudo() {
   if (!confirm("Apagar todos os arquivos e dados calculados" + (PROJETOS_PENDENTES ? " e as alterações de projetos que ainda não foram exportadas" : "") + "?")) return;
   try {
     const bases = await listarBases();
-    for (const b of bases) await apagarPCM(b.id);
+    for (const b of bases) await apagarBase(b);
+    if (window.CAMPANHA) await CAMPANHA.limpar();
     await apagarPCM("bases-lista");
     await apagarPCM(PROJETOS_EDITADOS);
     await apagarPCM("dados-calculados");
@@ -3342,7 +3501,7 @@ async function limparTudo() {
   } catch {}
   if (CONFIG_PAINEL) CONFIG_PAINEL.projetos = JSON.parse(PROJETOS_PUBLICADOS);
   PROJETOS_PENDENTES = false;
-  D = null; PORTAL = null;
+  D = CALCULADO = null; PORTAL = null;
   fecharDev();
   document.querySelector(".app").innerHTML = APP_HTML_ORIGINAL;
   mostrarTelaUpload();
@@ -3385,17 +3544,44 @@ function pedirSenhaExportar() {
     ov.querySelector("input").focus();
   });
 }
+/* O arquivo novo ficaria pior que o que está no ar? (v1.15.0) Só avisa: quem exporta decide. */
+function avisarExportar({ pior, faltam }) {
+  return new Promise(ok => {
+    const ov = document.createElement("div");
+    ov.className = "dev-overlay senha-overlay"; ov.id = "aviso-overlay";
+    const lista = l => '<ul>' + l.map(t => '<li>' + esc(t) + '</li>').join("") + '</ul>';
+    ov.innerHTML = '<div class="dev-modal aviso-exp" role="alertdialog" aria-modal="true" aria-labelledby="aviso-titulo"><h2 id="aviso-titulo">'
+      + (pior.length ? 'Este arquivo tem menos informação que o que está no ar' : 'Faltam planilhas neste arquivo') + '</h2>'
+      + (pior.length ? lista(pior) : '')
+      + (faltam.length ? '<p>' + (pior.length ? 'Na conferência das planilhas:' : 'Os números que dependem delas saem vazios ou antigos:') + '</p>' + lista(faltam) : '')
+      + '<div class="acoes"><button type="button" id="aviso-segue">Exportar mesmo assim</button><button type="button" class="ok" id="aviso-volta">Voltar e corrigir</button></div></div>';
+    const fim = v => { ov.remove(); ok(v); };
+    ov.querySelector("#aviso-segue").onclick = () => fim(true);
+    ov.querySelector("#aviso-volta").onclick = () => fim(false);
+    ov.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Escape") fim(false); });
+    document.body.append(ov);
+    ov.querySelector("#aviso-volta").focus();
+  });
+}
 async function exportarDados() {
   if (!D) return alert("Nenhum dado calculado. Importe os arquivos primeiro.");
   const mesAtual = ymDe(D.ini_iso);
   if ((MESES.length && mesAtual !== MESES[0].ym) || (PUBLICADO && mesAtual < ymDe(PUBLICADO.ini_iso)))
     return alert("Abra o mês corrente antes de exportar: o dados.json é sempre o do mês corrente.");
+  /* Busca de novo o que está no ar: outra pessoa pode ter publicado depois que esta página abriu */
+  let noAr = PUBLICADO;
+  try { noAr = await buscaJSON("dados.json") || PUBLICADO; } catch (e) {}
+  if (window.CAMPANHA) await CAMPANHA.preparar();
+  const camp = window.CAMPANHA ? CAMPANHA.paraExportar() : null;
+  const r = ARQUIVOS.comparar({ dados: D, campanha: camp }, { dados: noAr, campanha: window.CAMPANHA ? CAMPANHA.noAr() : null }, noAr && noAr.gerado === D.gerado ? null : await conferir());
+  if ((r.pior.length || r.faltam.length) && !await avisarExportar(r)) return;
   const senha = await pedirSenhaExportar();
   if (senha === null) return;
   const status = t => { const x = document.getElementById("dev-status"); if (x) x.textContent = t; };
   try {
     const todos = !SAL_PUBLICADO || senha !== SENHA;   /* primeira vez ou senha nova: os meses fechados vão junto */
     const saida = new Map([["dados.json", { ...D, config: CONFIG_PAINEL }]]);
+    if (camp) saida.set("campanha.json", camp);   /* a Campanha sai junto, com a mesma data (v1.15.0) */
     /* virada do mês: o mês que estava no ar vira arquivo fechado, para não sumir do filtro */
     if (PUBLICADO && ymDe(PUBLICADO.ini_iso) < mesAtual) saida.set("dados-" + ymDe(PUBLICADO.ini_iso) + ".json", PUBLICADO);
     if (todos) {
@@ -3407,7 +3593,7 @@ async function exportarDados() {
         else if (!saida.has(nome)) falhas++;
       }
       /* senha nova: a campanha publicada vai junto, para continuar abrindo com a mesma senha do painel */
-      const campanha = await buscaJSON("campanha.json");
+      const campanha = camp || await buscaJSON("campanha.json");
       if (campanha) saida.set("campanha.json", campanha);
       else if (await existeArquivo("campanha.json")) throw new Error("não consegui ler o campanha.json publicado. Nada ficou completo: tente de novo.");
     }
@@ -3423,7 +3609,10 @@ async function exportarDados() {
       baixarJSON(await cifrar(d, senha, sal), nome);
       await new Promise(r => setTimeout(r, 300));
     }
-    status(saida.size + (saida.size === 1 ? " arquivo exportado com senha." : " arquivos exportados com senha: publique todos juntos."));
+    const nomes = [...saida.keys()], fechados = nomes.filter(n => /^dados-/.test(n));
+    status(todos ? nomes.length + " arquivos exportados com a senha nova: publique todos juntos."
+      : "Exportado: " + nomes.filter(n => !fechados.includes(n)).join(" e ") + ". Publique " + (camp ? "os dois juntos." : "este arquivo.")
+        + (fechados.length ? " Saíram também " + fechados.length + " de meses fechados: publique-os só para mudar esses meses." : ""));
   } catch (e) { status("Erro ao exportar: " + (e.message || e)); }
 }
 
@@ -3458,27 +3647,37 @@ async function recalcularPainel() {
     if (typeof PAINEL_CALCULO === "undefined") { if (status) status.textContent = "painel-calculo.js não carregado. Coloque-o ao lado do index.html."; if (btn) btn.disabled = false; return; }
     const entrada = { o706: [], oficina: null, b141: null, caixinha: [], revisoes: null, abastecimentos: [], perifericos: null, cameras: [], camerasHist: [], historico: null, movimentacoes: null, osPowerBI: null, reabertura: null, notasfiscais: null };
     entrada.reaberturaAnterior = await reaberturaAnterior();
-    const X = await carregarLeitor();
+    /* Cada planilha já foi lida no envio. Só abre de novo a que foi enviada numa versão antiga do painel. */
+    const partes = {}, semLeitura = [], versao = versaoLeitura();
     for (const b of bases) {
-      if (status) status.textContent = "Lendo " + b.nome + "…";
-      const buf = await lerPCM(b.id);
-      if (!buf) continue;
-      const baseInfo = PAINEL_CALCULO.baseDoArquivo(b.nome);
-      console.info("[PCM] Arquivo:", b.nome, "→ base:", baseInfo ? baseInfo.id : "NÃO RECONHECIDO");
-      if (!baseInfo) { if (status) status.textContent = "Não reconheço " + b.nome + " — ignorando."; continue; }
-      const livro = X.read(new Uint8Array(buf), { type: "array", cellDates: false, dense: true });
-      const abas = {};
-      for (const n of livro.SheetNames) abas[n] = X.utils.sheet_to_json(livro.Sheets[n], { header: 1, raw: true, defval: null, blankrows: false });
-      const red = PAINEL_CALCULO.reduzir(baseInfo.id, abas);
-      const arq = { nome: b.nome, mtime: b.data, ...red };
+      let lida = await lerPCMCru("lida-" + b.id);
+      if (!lida || lida.v !== versao) {
+        if (status) status.textContent = "Lendo " + b.nome + "…";
+        await new Promise(r => setTimeout(r, 20));
+        const buf = await lerPCMCru(b.id);
+        if (!buf) { semLeitura.push(b.nome); continue; }
+        const abas = await abrirPlanilha(b.nome, buf), base = ARQUIVOS.reconhecer(b.nome, abas, peloNome(b.nome));
+        if (!base) { semLeitura.push(b.nome); continue; }
+        try { lida = lerPlanilha(base, b.nome, abas); } catch (e) { throw new Error("não consegui ler " + b.nome + ": " + (e.message || e)); }
+        await guardarPCM("lida-" + b.id, lida);
+        if (ARQUIVOS.planilha(base).semOriginal) await apagarPCM(b.id);
+        Object.assign(b, daLeitura(lida));
+        await gravarPCM("bases-lista", bases);
+      }
+      if (lida.campanha) (partes[lida.campanha.id] = partes[lida.campanha.id] || []).push(lida.campanha);
+      const baseInfo = PAINEL_CALCULO.BASES.find(x => x.id === lida.base);
+      if (!baseInfo) continue;   /* a SLA: só a Campanha usa */
+      const arq = { nome: b.nome, mtime: b.data, ...lida.painel };
       if (baseInfo.varios) entrada[baseInfo.id].push(arq);
       else if (baseInfo.id === "b141" && entrada.b141) {
         const h = arq.linhas.findIndex(l => (l || []).some(c => String(c ?? "").trim() === "VR. NOTA"));
         entrada.b141 = { ...entrada.b141, nome: entrada.b141.nome + " + " + b.nome, linhas: [...entrada.b141.linhas, ...arq.linhas.slice(h + 1)] };
-      } else if (baseInfo.id === "historico" && entrada.historico) {
+      } else if (baseInfo.id === "historico" && entrada.historico) {   /* o caso repetido nos dois arquivos conta uma vez (lerHistorico) */
         entrada.historico = { ...entrada.historico, nome: entrada.historico.nome + " + " + b.nome, linhas: [...entrada.historico.linhas, ...arq.linhas.slice(1)] };
       } else entrada[baseInfo.id] = arq;
     }
+    if (semLeitura.length) throw new Error("envie de novo: " + semLeitura.join(", ") + ". O painel mudou o que lê nessa planilha.");
+    const conf = await conferir();
     if (status) status.textContent = "Identificando os meses disponíveis…";
     await new Promise(r => setTimeout(r, 50));
     const mesesDisp = PAINEL_CALCULO.mesesDisponiveis(entrada);
@@ -3523,9 +3722,18 @@ async function recalcularPainel() {
         }
       }
     }
-    D = resultado;
+    /* Até que dia vai cada planilha: o próximo Exportar compara com isto */
+    resultado.fontes_ate = Object.fromEntries(conf.linhas.filter(l => l.ate != null).map(l => [l.id, ARQUIVOS.isoDia(l.ate)]));
+    D = CALCULADO = resultado;
     PORTAL = resultado.portal || null;
     await gravarPCM("dados-calculados", resultado);
+    /* A Campanha sai das mesmas planilhas e com a mesma data. Se faltar alguma dela, os Indicadores ficam prontos do mesmo jeito. */
+    let falhaCampanha = "";
+    if (window.CAMPANHA) {
+      if (status) status.textContent = "Calculando a Campanha…";
+      await new Promise(r => setTimeout(r, 10));
+      try { await CAMPANHA.recalcular(partes, Date.parse(resultado.fim_iso + "T00:00:00Z")); } catch (e) { falhaCampanha = e.message || String(e); }
+    }
     const mesesGravados = Object.keys(resultados).sort();
     for (const mes of mesesGravados) {
       if (mes !== mesAtual) await gravarPCM("dados-mes-" + mes, resultados[mes]);
@@ -3535,6 +3743,7 @@ async function recalcularPainel() {
     fecharDev();
     document.querySelector(".app").innerHTML = APP_HTML_ORIGINAL;
     renderizarDashboard();
+    if (falhaCampanha) alert("Os Indicadores foram recalculados. A Campanha não: " + falhaCampanha);
   } catch (e) {
     if (status) status.textContent = "Erro: " + (e.message || e);
     if (btn) btn.disabled = false;
