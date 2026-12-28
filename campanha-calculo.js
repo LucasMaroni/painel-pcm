@@ -4,7 +4,7 @@
    Este código é público: nada de nomes de pessoas nem de dados aqui. Roda no navegador e no Node (testes). */
 (function (raiz) {
   "use strict";
-  const VERSAO = 6;         // mudou uma regra ou o formato do campanha.json: somar 1. A prévia do navegador é recalculada sozinha
+  const VERSAO = 9;         // mudou uma regra ou o formato do campanha.json: somar 1. A prévia do navegador é recalculada sozinha
   const VERSAO_BASES = 3;   // mudou o que se guarda de uma planilha (`guarda`, em BASES): somar 1. O navegador pede as planilhas de novo
   const MIN = 60000, HORA = 60 * MIN, DIA = 24 * HORA;
   const BRASILIA = 3 * HORA;   // o Portal exporta em UTC
@@ -539,19 +539,33 @@
 
     /* ── Tempo de recepção e tempo de reparo ── (Portal; só casos que entraram desde 01/12 e que a operação disponibilizou) */
     const semVeiculo = " Ficam fora os casos que a operação não disponibilizou (entrega sem O.S.).";
+    /* Recepção (v1.15.1): os aceites são os da aba Indicadores (PAINEL_CALCULO.aceitesDoPortal, a regra do Portal), aqui separados em
+       carregados e vazios. O chamado, achado pela placa e pela abertura, só diz a carga; sem ela, o caso não conta em nenhuma das duas abas. A entrega sem O.S. conta: a espera pelo aceite
+       aconteceu antes dela (regra do negócio, 28/12/2026). Sem as Movimentações, vale o tempo do Excel, pelo departamento atual do caso. */
+    const pelaPlaca = indexa(CH, c => [c.p]);
+    const chamadoDe = a => (pelaPlaca.get(a.placa) || []).filter(c => c.ab != null && a.aberta != null && Math.abs(c.ab - a.aberta) <= 2 * MIN)
+      .sort((x, y) => Math.abs(x.ab - a.aberta) - Math.abs(y.ab - a.aberta))[0];
+    const recebidos = bases.aceites
+      ? bases.aceites.filter(a => a.inicio >= C.ini && a.inicio <= corte).map(a => {
+        const c = chamadoDe(a);
+        return { p: a.placa, id: c ? c.id : "", entrou: a.inicio, carga: c ? c.carga : "", dep: DEPTO_PORTAL[a.dep] ?? null, aceite: a.ms / MIN };
+      })
+      : CH.filter(c => (c.tracao || c.dep === "carretas") && c.ab >= C.ini && c.ab <= corte && c.aceite != null).map(c => ({ ...c, entrou: c.ab }));
     function recepcao(dep) {
-      const todos = CH.filter(c => c.dep === dep && c.fora !== "antes" && c.ab <= corte);   // como na planilha, inclui os cancelados
-      const l = todos.filter(c => c.fora !== "operacao"), semCarga = l.filter(c => !c.carga).length;
+      const l = recebidos.filter(c => c.dep === dep), com = q => l.filter(c => c.carga === q), semCarga = com("").length;
+      const obs = l.length ? [plural(l.length - semCarga, "aceite", "aceites") + " no mês" + (bases.aceites ? ", os mesmos da aba Indicadores" : "") + ": " + plural(com("S").length, "carregado", "carregados") + " e " + plural(com("N").length, "vazio", "vazios") + "."
+        + (semCarga ? " Fora da conta, nas duas abas: " + plural(semCarga, "caso", "casos") + " sem informação de carga no Portal." : "")] : [];
       for (const [carga, nome, limite] of [["S", "carregados", 10], ["N", "vazios", 20]]) {
-        const deste = c => c.carga === carga && c.aceite != null, x = l.filter(deste), v = x.map(c => c.aceite), fora = todos.filter(c => c.fora === "operacao" && deste(c));
+        const x = com(carga), v = x.map(c => c.aceite);
         ind[dep].push(indicador(dep + "-recepcao-" + nome, "Tempo recepção - " + nome[0].toUpperCase() + nome.slice(1), ["<=", limite, "minm", "≤ " + limite + " min"], media(v), {
           partes: [["Soma das esperas", v.reduce((s, y) => s + y, 0), "min"], "÷", ["Chamados", x.length, "n"], "=", ["Média", media(v), "minm"]],
-          obs: [...(semCarga ? [plural(semCarga, "chamado do mês não informa", "chamados do mês não informam") + " se o veículo estava carregado e " + (semCarga === 1 ? "fica" : "ficam") + " fora da média."] : []), ...obsFora(fora)],
-          regra: "Média do tempo até o aceite dos chamados abertos de " + dd(C.ini) + " até o corte, com veículo " + (carga === "S" ? "carregado" : "vazio") + "." + semVeiculo,
+          obs,
+          regra: "Média do tempo até o aceite dos casos que entraram na fila da Manutenção de " + dd(C.ini) + " até o corte, " + (dep === "carretas" ? "de carretas e cavalos" : "só de cavalos") + ", com veículo " + (carga === "S" ? "carregado" : "vazio") + "." + (bases.aceites
+            ? " É a regra do Portal, a mesma da aba Indicadores: o tempo é corrido, da última entrada em Aguardando aceite até o aceite, e o caso conta para o departamento que aceitou, mesmo que depois passe para outro."
+            : " Sem as Movimentações, o caso conta para o departamento em que está agora."),
           listas: [{ nome: "Chamados", grupos: [["Dentro de " + limite + " min", "", 1], ["Acima de " + limite + " min", ""]],
-            colunas: [["Placa", "t"], ["Chamado", "t"], ["Aberto em", "dh"], ["Espera até o aceite", "min"]],
-            linhas: x.map(c => [c.aceite > limite ? 1 : 0, c.p, c.id, c.ab, c.aceite]).sort((a, b) => b[4] - a[4]) },
-            ...(fora.length ? [listaFora(fora, [["Placa", "t"], ["Chamado", "t"], ["Aberto em", "dh"], ["Espera até o aceite", "min"], ["Entregue em", "dh"]], c => [c.p, c.id, c.ab, c.aceite, c.entrega])] : [])],
+            colunas: [["Placa", "t"], ["Chamado", "t"], ["Entrou na fila", "dh"], ["Espera até o aceite", "min"]],
+            linhas: x.map(c => [c.aceite > limite ? 1 : 0, c.p, c.id, c.entrou, c.aceite]).sort((a, b) => b[4] - a[4]) }],
         }));
       }
     }
@@ -651,8 +665,8 @@
       if (ext < corte - DIA / 2) avisa("O Portal vai só até " + dd(ext) + " " + hh(ext), "A data de corte é " + dd(corte) + ". Extraia o Portal de novo ou mude a data de corte.", doPortal);
       else if (ext > corte + 1.5 * DIA) avisa("O Portal foi extraído bem depois do corte", "O último registro é de " + dd(ext) + " " + hh(ext) + ". O estado de cada chamado é o da extração, e não o de " + dd(corte) + ", então a diferença de OS não é um retrato exato do corte.", idsOS);
       if (de > C.portalDesde + 3 * DIA) avisa("O Portal começa em " + dd(de), "Extraia os chamados desde " + dd(C.portalDesde) + ". Os de antes de dezembro não contam, mas mostram quais OS são de casos antigos.", de >= C.ini + DIA ? doPortal : idsOS);
-      if (!temMov) avisa("Faltam as Movimentações do Portal", "Sem elas, os casos que a operação não disponibilizou (entrega sem O.S.) ainda estão na conta.", semOs);
-      else if (movidasAte < Math.min(corte, ext) - DIA / 2) avisa("As Movimentações vão só até " + dd(movidasAte) + " " + hh(movidasAte), "As entregas sem O.S. feitas depois disso ainda estão na conta. Exporte a lista de novo.", semOs);
+      if (!temMov) avisa("Faltam as Movimentações do Portal", "Sem elas, os casos que a operação não disponibilizou (entrega sem O.S.) ainda estão na conta, e o tempo de recepção não segue a regra do Portal.", semOs);
+      else if (movidasAte < Math.min(corte, ext) - DIA / 2) avisa("As Movimentações vão só até " + dd(movidasAte) + " " + hh(movidasAte), "Os aceites feitos depois disso não aparecem, e as entregas sem O.S. ainda estão na conta. Exporte a lista de novo.", semOs);
     }
     if (bases.sla) {
       const cheio = bases.sla.arquivos.find(a => a.linhas >= 1000 && a.linhas % 1000 === 0);
@@ -709,7 +723,10 @@
       avisos: comSla ? [...f.avisos.filter(a => !soNota(a)), ...n.avisos.filter(soNota)] : f.avisos };
   }
 
-  const API = { podeFechar, fechar, reabrir, manterFechada, VERSAO, CAMPANHA, DEPS, BASES: BASES.map(({ id, nome, fonte, varios }) => ({ id, nome, fonte, varios: !!varios })), abasUteis, ler, lerCSV, juntar, calcular, corteSugerido, codigoDaPlaca, VERSAO_BASES, cumpre: (op, v, meta) => CUMPRE[op](v, meta), fimDoDia, inicioDoDia };
+  /* A carga de cada chamado, para o tempo de aceite dos Indicadores usar a mesma informação daqui. l: as partes da base "portal". */
+  const cargas = l => (l || []).flatMap(x => x.linhas.map(c => [c[1], c[5], c[11]]));
+
+  const API = { cargas, podeFechar, fechar, reabrir, manterFechada, VERSAO, CAMPANHA, DEPS, BASES: BASES.map(({ id, nome, fonte, varios }) => ({ id, nome, fonte, varios: !!varios })), abasUteis, ler, lerCSV, juntar, calcular, corteSugerido, codigoDaPlaca, VERSAO_BASES, cumpre: (op, v, meta) => CUMPRE[op](v, meta), fimDoDia, inicioDoDia };
   raiz.CAMPANHA_CALCULO = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;
 })(typeof window !== "undefined" ? window : globalThis);

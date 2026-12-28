@@ -278,7 +278,7 @@ body {
 .barra:hover { background: var(--sutil); }
 .barra__rot { font-size: .84rem; line-height: 1.15; color: var(--tinta-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-transform: uppercase; }   /* nome comprido: até duas linhas (v1.15.0) */
 .barra__trilho { height: 14px; display: flex; gap: 2px; }
-.barra__fatia { height: 100%; width: 0; background: var(--c); transition: width 1s var(--ease); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.barra__fatia { height: 100%; width: 0; background: var(--c); transition: width .6s var(--ease); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .barra__fatia span { font-size: .6rem; font-weight: 800; color: var(--texto-inv); white-space: nowrap; }
 .barra__fatia:first-child { border-radius: 4px 0 0 4px; }
 .barra__fatia:last-child { border-radius: 0 4px 4px 0; }
@@ -295,8 +295,8 @@ body {
 .colunas { flex: 1; min-height: 150px; display: flex; align-items: stretch; gap: clamp(10px, 3vw, 34px); padding: 0 6px; border-bottom: 1px solid var(--hairline); }
 .coluna { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; max-width: 140px; margin: 0 auto; cursor: default; transition: opacity .3s; }
 .coluna[data-apagada] { opacity: .42; }
-.coluna__v { font-size: .9rem; font-weight: 700; margin-bottom: 6px; white-space: nowrap; opacity: 0; transition: opacity .5s .6s; }
-.coluna__pilha { width: 100%; max-width: 74px; display: flex; flex-direction: column-reverse; gap: 2px; height: 0; transition: height 1s var(--ease); }
+.coluna__v { font-size: .9rem; font-weight: 700; margin-bottom: 6px; white-space: nowrap; opacity: 0; transition: opacity .4s .6s; }
+.coluna__pilha { width: 100%; max-width: 74px; display: flex; flex-direction: column-reverse; gap: 2px; height: 0; transition: height .6s var(--ease); }
 .coluna__seg { background: var(--c); flex: var(--f) 1 0; min-height: 2px; }
 .coluna__pilha > .coluna__seg:last-child { border-radius: 4px 4px 0 0; }
 .colunas__rots { display: flex; gap: 4px; padding: 6px 0 0; margin: 0 calc(8px - clamp(10px, 3vw, 34px) / 2); }   /* o nome usa também o vão entre as colunas, sem sair do centro delas: "FACCHIN/I" (v1.15.0) */
@@ -831,18 +831,18 @@ body {
 <div id="dev-overlay" class="dev-overlay" hidden></div>
 
 <!-- O cálculo; o leitor de planilhas (xlsx-bundle.js) é carregado só no Recalcular, ver carregarLeitor -->
-<script src="painel-calculo.js?v=20261223c" onerror=""></script>
+<script src="painel-calculo.js?v=20261228c" onerror=""></script>
 <!-- As planilhas: o que é cada uma, a conferência antes do Recalcular e a comparação do Exportar (v1.15.0) -->
 <script src="arquivos.js?v=20261223a"></script>
 <!-- Aba Campanha: as contas e a tela -->
-<script src="campanha-calculo.js?v=20261223c"></script>
-<script src="campanha.js?v=20261223a"></script>
+<script src="campanha-calculo.js?v=20261228c"></script>
+<script src="campanha.js?v=20261228c"></script>
 
 <script>
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
-const VERSAO_PAINEL = "1.15.0";
+const VERSAO_PAINEL = "1.15.1";
 console.info("[PCM] HTML v" + VERSAO_PAINEL + " · calculo v" + (typeof PAINEL_CALCULO !== "undefined" ? PAINEL_CALCULO.VERSAO : "NÃO CARREGADO"));
 let D = null;
 let PORTAL = null;
@@ -1288,6 +1288,10 @@ function conta(e, final, fmt, atraso = 0) {
   requestAnimationFrame(passo);
 }
 const depois = fn => requestAnimationFrame(() => requestAnimationFrame(fn));
+/* As barras entram em sequência, mas todas param em 1 segundo (até 0,4 s de espera e 0,6 s de subida), não importa quantas sejam. Antes a
+   espera crescia com a quantidade: com 23 dias, a última só parava depois de 3 segundos, e um print no meio mostrava barra menor que o
+   número (v1.15.1). k: posição da barra; n: quantas são. */
+const atrasoBarra = (k, n) => Math.round(100 + k * Math.min(60, 300 / Math.max(1, n - 1))) + "ms";
 
 /* ───────── Dica ───────── */
 const dica = document.getElementById("dica");
@@ -1445,7 +1449,7 @@ function barras(alvo, itens, max) {
     const linha = el("div", "barra");
     const tr = el("div", "barra__trilho");
     const fatias = it.partes.filter(p => p.v > 0).map(p => {
-      const f = el("div", "barra__fatia"); f.style.setProperty("--c", p.cor); f.style.transitionDelay = (250 + k * 70) + "ms";
+      const f = el("div", "barra__fatia"); f.style.setProperty("--c", p.cor); f.style.transitionDelay = atrasoBarra(k, itens.length);
       if (p.txt && 100 * p.v / max >= 9) f.append(el("span", null, p.txt));
       f._w = (100 * p.v / max) + "%"; tr.append(f); return f;
     });
@@ -1475,7 +1479,7 @@ function colunas(alvo, itens, opc = {}) {
     const val = el("div", "coluna__v", it.txt);
     if (it.estimado) val.dataset.estimado = "";
     const pilha = el("div", "coluna__pilha");
-    pilha.style.transitionDelay = (200 + k * 90) + "ms";
+    pilha.style.transitionDelay = atrasoBarra(k, itens.length);
     it.partes.filter(p => p.v > 0).forEach(p => {   /* zero não desenha filete: parecia pendência em dia sem nenhuma (v1.15.0) */
       const s = el("div", "coluna__seg"); s.style.setProperty("--c", p.cor); s.style.setProperty("--f", p.v || 0);
       if (p.txt && (p.v || 0) / max >= .12) s.append(el("span", null, p.txt));   /* número dentro da parte, se couber */
@@ -1932,6 +1936,8 @@ const TELAS = {
     const semana = w => w.pids.includes(pid);
     const ix = PORTAL && PORTAL.sosCarretas && PORTAL.sosCarretas.semirreboques || null;
     const ip = ix && ix.porPeriodo ? ix.porPeriodo[pid] || null : null;
+    /* O S.O.S passou a usar o Portal em setembro/2026: o mês anterior, quase sem chamados, saía como 0,0% e parecia índice de verdade (v1.15.1) */
+    const desde = ix && (ix.meses || []).some(x => x.mes >= "2026-09" && x.total > 0) ? "2026-09" : "";
     return {
       resumo: [
         { rot: "Índice de S.O.S de carretas", extra: "▼ menor é melhor", v: ip ? ip.pct : null, fmt: v => nf1.format(v) + "%",
@@ -1944,13 +1950,13 @@ const TELAS = {
       blocos: [
         ["Índice de S.O.S de carretas", "mês a mês", b => {
           const ms = ix ? ix.meses || [] : [];
-          const k0 = ms.findIndex(x => x.total > 0);
+          const k0 = ms.findIndex(x => x.total > 0 && x.mes >= desde);
           if (!ix) { notaPortal(b); return; }
           if (k0 < 0) { b.append(el("p", "bloco__nota", "Nenhum S.O.S nos últimos meses.")); return; }
           colunas(b, ms.slice(k0).map(x => ({ rot: nomeDoMes(x.mes).slice(0, 3), txt: x.pct == null ? "—" : nf1.format(x.pct) + "%",
             partes: [{ v: x.pct || 0, cor: "var(--g1)" }],
             dica: [inteiro(x.carretas) + " de " + inteiro(x.total) + " S.O.S foram de carreta"].concat(x.atual ? ["mês em andamento"] : []) })));
-        }, "Atendimentos aceitos pelo S.O.S no portal; carreta pela tração do veículo no cadastro."],
+        }, "Atendimentos aceitos pelo S.O.S no portal" + (desde ? ", desde setembro/2026" : "") + "; carreta pela tração do veículo no cadastro."],
         ["Tempo de reparo por faixa", null, b => faixasTempo(b, t)],
       ],
     };
@@ -2421,7 +2427,7 @@ const TELAS = {
         ST_OPS.forEach(([, sk, cor]) => {
           const v = o[sk]; if (!v) return;
           const pv = t ? 100 * v / t : 0;
-          const f = el("div", "barra__fatia"); f.style.setProperty("--c", cor); f.style.transitionDelay = (250 + k * 70) + "ms";
+          const f = el("div", "barra__fatia"); f.style.setProperty("--c", cor); f.style.transitionDelay = atrasoBarra(k, lista.length);
           if (pv >= 9) f.append(el("span", null, pct(totCat[sk] ? 100 * v / totCat[sk] : 0)));
           f._w = pv + "%"; tr.append(f);
           setTimeout(() => f.style.width = f._w, 60);
@@ -2606,7 +2612,7 @@ function comPortal(areaId, pid, tela) {
       v: a && a.mediaMs != null ? a.mediaMs / 60000 : null, fmt: fmtMin,
       sub: pid === "custom" ? "por semana ou mês (portal)"
         : a && a.n ? [...(dentro == null ? [] : [el("b", null, dentro ? "dentro da meta" : "acima da meta"), " · "]),
-                      el("b", null, pct(a.pctDentro)), " no SLA de " + PORTAL.slaMin + " min · " + inteiro(a.n) + (a.n === 1 ? " caso" : " casos")]
+                      el("b", null, pct(a.pctDentro)), " no SLA de " + PORTAL.slaMin + " min · " + inteiro(a.n) + (a.n === 1 ? " caso" : " casos") + (a.soCavalos ? " de cavalo" : "") + (a.semCarga ? ", fora " + inteiro(a.semCarga) + " sem carga informada" : "")]
         : "sem aceite no período" + (dep ? " · " + dep : ""),
       chip: a ? chip(a.var, "menor", rotAnterior(pid)) : null,
     }] };
@@ -3677,6 +3683,7 @@ async function recalcularPainel() {
       } else entrada[baseInfo.id] = arq;
     }
     if (semLeitura.length) throw new Error("envie de novo: " + semLeitura.join(", ") + ". O painel mudou o que lê nessa planilha.");
+    if (window.CAMPANHA_CALCULO) entrada.cargas = CAMPANHA_CALCULO.cargas(partes.portal);   /* carregado ou vazio, de cada chamado */
     const conf = await conferir();
     if (status) status.textContent = "Identificando os meses disponíveis…";
     await new Promise(r => setTimeout(r, 50));
@@ -3732,7 +3739,7 @@ async function recalcularPainel() {
     if (window.CAMPANHA) {
       if (status) status.textContent = "Calculando a Campanha…";
       await new Promise(r => setTimeout(r, 10));
-      try { await CAMPANHA.recalcular(partes, Date.parse(resultado.fim_iso + "T00:00:00Z")); } catch (e) { falhaCampanha = e.message || String(e); }
+      try { await CAMPANHA.recalcular(partes, Date.parse(resultado.fim_iso + "T00:00:00Z"), PAINEL_CALCULO.aceitesDoPortal(entrada.historico, entrada.movimentacoes, entrada.cargas)); } catch (e) { falhaCampanha = e.message || String(e); }
     }
     const mesesGravados = Object.keys(resultados).sort();
     for (const mes of mesesGravados) {
