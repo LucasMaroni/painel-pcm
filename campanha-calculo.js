@@ -4,7 +4,7 @@
    Este código é público: nada de nomes de pessoas nem de dados aqui. Roda no navegador e no Node (testes). */
 (function (raiz) {
   "use strict";
-  const VERSAO = 9;         // mudou uma regra ou o formato do campanha.json: somar 1. A prévia do navegador é recalculada sozinha
+  const VERSAO = 10;         // mudou uma regra ou o formato do campanha.json: somar 1. A prévia do navegador é recalculada sozinha
   const VERSAO_BASES = 3;   // mudou o que se guarda de uma planilha (`guarda`, em BASES): somar 1. O navegador pede as planilhas de novo
   const MIN = 60000, HORA = 60 * MIN, DIA = 24 * HORA;
   const BRASILIA = 3 * HORA;   // o Portal exporta em UTC
@@ -540,7 +540,7 @@
     /* ── Tempo de recepção e tempo de reparo ── (Portal; só casos que entraram desde 01/12 e que a operação disponibilizou) */
     const semVeiculo = " Ficam fora os casos que a operação não disponibilizou (entrega sem O.S.).";
     /* Recepção (v1.15.1): os aceites são os da aba Indicadores (PAINEL_CALCULO.aceitesDoPortal, a regra do Portal), aqui separados em
-       carregados e vazios. O chamado, achado pela placa e pela abertura, só diz a carga; sem ela, o caso não conta em nenhuma das duas abas. A entrega sem O.S. conta: a espera pelo aceite
+       carregados e vazios. O chamado, achado pela placa e pela abertura, só diz a carga; sem ela, o caso conta nos Indicadores e fica fora daqui. A entrega sem O.S. conta: a espera pelo aceite
        aconteceu antes dela (regra do negócio, 28/12/2026). Sem as Movimentações, vale o tempo do Excel, pelo departamento atual do caso. */
     const pelaPlaca = indexa(CH, c => [c.p]);
     const chamadoDe = a => (pelaPlaca.get(a.placa) || []).filter(c => c.ab != null && a.aberta != null && Math.abs(c.ab - a.aberta) <= 2 * MIN)
@@ -553,8 +553,9 @@
       : CH.filter(c => (c.tracao || c.dep === "carretas") && c.ab >= C.ini && c.ab <= corte && c.aceite != null).map(c => ({ ...c, entrou: c.ab }));
     function recepcao(dep) {
       const l = recebidos.filter(c => c.dep === dep), com = q => l.filter(c => c.carga === q), semCarga = com("").length;
-      const obs = l.length ? [plural(l.length - semCarga, "aceite", "aceites") + " no mês" + (bases.aceites ? ", os mesmos da aba Indicadores" : "") + ": " + plural(com("S").length, "carregado", "carregados") + " e " + plural(com("N").length, "vazio", "vazios") + "."
-        + (semCarga ? " Fora da conta, nas duas abas: " + plural(semCarga, "caso", "casos") + " sem informação de carga no Portal." : "")] : [];
+      const obs = l.length ? [plural(com("S").length, "carregado", "carregados") + " e " + plural(com("N").length, "vazio", "vazios") + "."
+        + (semCarga ? " Fora da conta: " + plural(semCarga, "caso", "casos") + " sem informação de carga no Portal." : "")
+        + (bases.aceites ? " Na aba Indicadores contam todos os " + l.length + "." : "")] : [];
       for (const [carga, nome, limite] of [["S", "carregados", 10], ["N", "vazios", 20]]) {
         const x = com(carga), v = x.map(c => c.aceite);
         ind[dep].push(indicador(dep + "-recepcao-" + nome, "Tempo recepção - " + nome[0].toUpperCase() + nome.slice(1), ["<=", limite, "minm", "≤ " + limite + " min"], media(v), {
@@ -723,10 +724,7 @@
       avisos: comSla ? [...f.avisos.filter(a => !soNota(a)), ...n.avisos.filter(soNota)] : f.avisos };
   }
 
-  /* A carga de cada chamado, para o tempo de aceite dos Indicadores usar a mesma informação daqui. l: as partes da base "portal". */
-  const cargas = l => (l || []).flatMap(x => x.linhas.map(c => [c[1], c[5], c[11]]));
-
-  const API = { cargas, podeFechar, fechar, reabrir, manterFechada, VERSAO, CAMPANHA, DEPS, BASES: BASES.map(({ id, nome, fonte, varios }) => ({ id, nome, fonte, varios: !!varios })), abasUteis, ler, lerCSV, juntar, calcular, corteSugerido, codigoDaPlaca, VERSAO_BASES, cumpre: (op, v, meta) => CUMPRE[op](v, meta), fimDoDia, inicioDoDia };
+  const API = { podeFechar, fechar, reabrir, manterFechada, VERSAO, CAMPANHA, DEPS, BASES: BASES.map(({ id, nome, fonte, varios }) => ({ id, nome, fonte, varios: !!varios })), abasUteis, ler, lerCSV, juntar, calcular, corteSugerido, codigoDaPlaca, VERSAO_BASES, cumpre: (op, v, meta) => CUMPRE[op](v, meta), fimDoDia, inicioDoDia };
   raiz.CAMPANHA_CALCULO = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;
 })(typeof window !== "undefined" ? window : globalThis);

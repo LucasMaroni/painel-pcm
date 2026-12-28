@@ -831,18 +831,18 @@ body {
 <div id="dev-overlay" class="dev-overlay" hidden></div>
 
 <!-- O cálculo; o leitor de planilhas (xlsx-bundle.js) é carregado só no Recalcular, ver carregarLeitor -->
-<script src="painel-calculo.js?v=20261228c" onerror=""></script>
+<script src="painel-calculo.js?v=20261228d" onerror=""></script>
 <!-- As planilhas: o que é cada uma, a conferência antes do Recalcular e a comparação do Exportar (v1.15.0) -->
 <script src="arquivos.js?v=20261223a"></script>
 <!-- Aba Campanha: as contas e a tela -->
-<script src="campanha-calculo.js?v=20261228c"></script>
+<script src="campanha-calculo.js?v=20261228d"></script>
 <script src="campanha.js?v=20261228c"></script>
 
 <script>
 /* Painel de PCM — versão standalone.
    Carrega dados de dados.json ou do IndexedDB (recalculados pelo desenvolvedor). */
 /* Versão do painel: mostrada no rodapé; a cada publicação, atualizar aqui e no CHANGELOG.md e criar a tag (ver README) */
-const VERSAO_PAINEL = "1.15.1";
+const VERSAO_PAINEL = "1.15.2";
 console.info("[PCM] HTML v" + VERSAO_PAINEL + " · calculo v" + (typeof PAINEL_CALCULO !== "undefined" ? PAINEL_CALCULO.VERSAO : "NÃO CARREGADO"));
 let D = null;
 let PORTAL = null;
@@ -2612,7 +2612,7 @@ function comPortal(areaId, pid, tela) {
       v: a && a.mediaMs != null ? a.mediaMs / 60000 : null, fmt: fmtMin,
       sub: pid === "custom" ? "por semana ou mês (portal)"
         : a && a.n ? [...(dentro == null ? [] : [el("b", null, dentro ? "dentro da meta" : "acima da meta"), " · "]),
-                      el("b", null, pct(a.pctDentro)), " no SLA de " + PORTAL.slaMin + " min · " + inteiro(a.n) + (a.n === 1 ? " caso" : " casos") + (a.soCavalos ? " de cavalo" : "") + (a.semCarga ? ", fora " + inteiro(a.semCarga) + " sem carga informada" : "")]
+                      el("b", null, pct(a.pctDentro)), " no SLA de " + PORTAL.slaMin + " min · " + inteiro(a.n) + (a.n === 1 ? " caso" : " casos") + (a.soCavalos ? " de cavalo" : "")]
         : "sem aceite no período" + (dep ? " · " + dep : ""),
       chip: a ? chip(a.var, "menor", rotAnterior(pid)) : null,
     }] };
@@ -3683,7 +3683,6 @@ async function recalcularPainel() {
       } else entrada[baseInfo.id] = arq;
     }
     if (semLeitura.length) throw new Error("envie de novo: " + semLeitura.join(", ") + ". O painel mudou o que lê nessa planilha.");
-    if (window.CAMPANHA_CALCULO) entrada.cargas = CAMPANHA_CALCULO.cargas(partes.portal);   /* carregado ou vazio, de cada chamado */
     const conf = await conferir();
     if (status) status.textContent = "Identificando os meses disponíveis…";
     await new Promise(r => setTimeout(r, 50));
@@ -3739,7 +3738,7 @@ async function recalcularPainel() {
     if (window.CAMPANHA) {
       if (status) status.textContent = "Calculando a Campanha…";
       await new Promise(r => setTimeout(r, 10));
-      try { await CAMPANHA.recalcular(partes, Date.parse(resultado.fim_iso + "T00:00:00Z"), PAINEL_CALCULO.aceitesDoPortal(entrada.historico, entrada.movimentacoes, entrada.cargas)); } catch (e) { falhaCampanha = e.message || String(e); }
+      try { await CAMPANHA.recalcular(partes, Date.parse(resultado.fim_iso + "T00:00:00Z"), PAINEL_CALCULO.aceitesDoPortal(entrada.historico, entrada.movimentacoes)); } catch (e) { falhaCampanha = e.message || String(e); }
     }
     const mesesGravados = Object.keys(resultados).sort();
     for (const mes of mesesGravados) {

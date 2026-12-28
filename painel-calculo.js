@@ -841,22 +841,12 @@
        Manutenção. O aceite da Frota não conta, e a manobra pedida dentro do caso não recomeça o tempo.
      - O caso é de quem ACEITOU, mesmo que depois passe para outro departamento, e do dia em que o ciclo começou.
      - Só cavalos, menos em Semirreboques, que conta também as carretas (decisão de 28/12/2026).
-     - S.O.S, Periféricos e Semirreboques, que a Campanha separa em carregados e vazios: o caso sem a informação de carga não conta em
-       nenhuma das duas abas (28/12/2026). No geral da Frota ele continua, como no Portal.
+     - Todos os casos contam, com ou sem a informação de carga; só a Campanha, que separa carregados e vazios, deixa de fora os sem ela.
      - Ficam fora: manobra, casos da Frota, excluídos, devolvidos e não reenviados, e cancelados antes do aceite.
-     Devolve um registro por caso: { placa, aberta, inicio, ms, dep, cavalo, carga }. ms null = ainda esperando o aceite; carga: "S", "N",
-     "" (não informada) ou null (planilha sem essa coluna). */
+     Devolve um registro por caso: { placa, aberta, inicio, ms, dep, cavalo }. ms null = ainda esperando o aceite. */
   const EVENTOS_DE_MANOBRA = new Set(["PEDIDO_MANOBRA", "ACEITE_MANOBRA", "RETORNO_MANOBRA", "RECUSA_MANOBRA"]);
   const TODOS_OS_VEICULOS = new Set(["MANUTENCAO_CARRETAS"]);
-  const COM_CARGA = new Set(["sos", "perifericos", "semirreboques"]);
-  /* cargas: [placa, abertura, "S" | "N" | ""] de cada chamado (CAMPANHA_CALCULO.cargas). Devolve a carga de um caso, pela placa e pela abertura. */
-  function leitorDeCarga(cargas) {
-    if (!cargas || !cargas.length) return () => null;
-    const m = new Map();
-    for (const [p, ab, q] of cargas) if (q && ab != null) { const k = placaNorm(p); if (!m.has(k)) m.set(k, []); m.get(k).push([ab, q]); }
-    return (placa, aberta) => { const x = aberta === null ? null : (m.get(placaNorm(placa)) || []).find(([ab]) => Math.abs(ab - aberta) <= 120000); return x ? x[1] : ""; };
-  }
-  function aceitesDoLog(ocorrencias, cavalos, cargaDe) {
+  function aceitesDoLog(ocorrencias, cavalos) {
     const r = [];
     for (const o of ocorrencias) {
       if (o.excluida) continue;
@@ -867,16 +857,16 @@
         if (inicio !== null && aceite === null && m.ev === "ACEITE") { aceite = m.t; frota = m.para !== "MANUTENCAO"; dep = m.dep; }
       }
       if (inicio === null || frota) continue;
-      const cavalo = cavalos.has(o.placa), carga = cargaDe(o.placa, o.aberta);
-      if (aceite !== null) { dep = dep || o.dep; if (cavalo || TODOS_OS_VEICULOS.has(dep)) r.push({ placa: o.placa, aberta: o.aberta, inicio, ms: Math.max(0, aceite - inicio), dep, cavalo, carga }); }
-      else if (cavalo && !o.fechada && o.manutencao && o.eventos[o.eventos.length - 1].para === "AGUARDANDO") r.push({ placa: o.placa, aberta: o.aberta, inicio, ms: null, dep: "", cavalo, carga });
+      const cavalo = cavalos.has(o.placa);
+      if (aceite !== null) { dep = dep || o.dep; if (cavalo || TODOS_OS_VEICULOS.has(dep)) r.push({ placa: o.placa, aberta: o.aberta, inicio, ms: Math.max(0, aceite - inicio), dep, cavalo }); }
+      else if (cavalo && !o.fechada && o.manutencao && o.eventos[o.eventos.length - 1].para === "AGUARDANDO") r.push({ placa: o.placa, aberta: o.aberta, inicio, ms: null, dep: "", cavalo });
     }
     return r;
   }
   /* Para a Campanha: os aceites que contam, das mesmas planilhas. null = sem as Movimentações (ela usa o tempo que vem no Excel do Portal). */
-  function aceitesDoPortal(historico, movimentacoes, cargas) {
+  function aceitesDoPortal(historico, movimentacoes) {
     const casos = lerHistorico(historico), movs = casos && lerMovimentacoes(movimentacoes, casos);
-    return movs ? aceitesDoLog(ocorrenciasDoLog(movs), cavalosDoHistorico(casos), leitorDeCarga(cargas)).filter((a) => a.ms !== null) : null;
+    return movs ? aceitesDoLog(ocorrenciasDoLog(movs), cavalosDoHistorico(casos)).filter((a) => a.ms !== null) : null;
   }
 
   // tempoNoDepartamento do portal: a soma dos intervalos em que o departamento esteve com o caso, até a entrega.
@@ -973,7 +963,7 @@
   }
 
   // movs (v1.6.0): o log de movimentações (lerMovimentacoes); com ele, o MTTR pelo portal para na entrega.
-  function construirPortal(casos, periodos, iniMes, movs, cargas) {
+  function construirPortal(casos, periodos, iniMes, movs) {
     if (!casos || !casos.length) return null;
     const log = movs && movs.length ? { ocorrencias: ocorrenciasDoLog(movs), cavalos: cavalosDoHistorico(casos) } : null;
     const slaMs = SLA_ACEITE_MIN * 60000;
@@ -1001,13 +991,11 @@
     /* Aceite pelo log (v1.15.1): por área, os casos que ela aceitou; no geral (Frota), todos os aceitos mais os que já esperam há
        10 min ou mais, que contam como fora do SLA e não entram na média. "Agora" é o último registro do log. */
     const agoraLog = log ? maxDe(movs.map((m) => m.t)) : null;
-    const cargaDe = leitorDeCarga(cargas);
-    const aceites = log ? aceitesDoLog(log.ocorrencias, log.cavalos, cargaDe) : null;
+    const aceites = log ? aceitesDoLog(log.ocorrencias, log.cavalos) : null;
     function calcAceiteLog(a) {
-      const daArea = aceites.filter((c) => a === "frota" ? c.cavalo && (c.ms !== null || agoraLog - c.inicio >= slaMs)
+      const lista = aceites.filter((c) => a === "frota" ? c.cavalo && (c.ms !== null || agoraLog - c.inicio >= slaMs)
         : c.ms !== null && DEP_AREA[c.dep] === a && !(a === "concessionarias" && motorNoLog(c)));
-      const semInfo = (c) => COM_CARGA.has(a) && c.carga === "", lista = daArea.filter((c) => !semInfo(c)), fora = daArea.filter(semInfo);
-      if (!daArea.length) return null;
+      if (!lista.length) return null;
       const media = (l) => { const t = l.filter((c) => c.ms !== null); return t.length ? Math.round(t.reduce((s, c) => s + c.ms, 0) / t.length) : null; };
       const out = {};
       for (const p of intervalos) {
@@ -1018,13 +1006,13 @@
           antMediaMs = media(lista.filter((c) => c.inicio >= p.ant.ini && c.inicio < p.ant.fim));
           if (mediaMs != null && antMediaMs != null && antMediaMs > 0) varPct = r2(100 * (mediaMs - antMediaMs) / antMediaMs);
         }
-        out[p.id] = { mediaMs, n, nAceitos: noP.filter((c) => c.ms !== null).length, dentro, pctDentro: n ? r2(100 * dentro / n) : null, antMediaMs, var: varPct, soCavalos: a !== "semirreboques", semCarga: fora.filter((c) => c.inicio >= p.ini && c.inicio < p.fim).length, fonte: "log" };
+        out[p.id] = { mediaMs, n, nAceitos: noP.filter((c) => c.ms !== null).length, dentro, pctDentro: n ? r2(100 * dentro / n) : null, antMediaMs, var: varPct, soCavalos: a !== "semirreboques", fonte: "log" };
       }
       return out;
     }
     /* Sem as Movimentações: o tempo que vem no Excel do Histórico, pelo departamento final, com os mesmos cortes. */
     function calcAceite(todos, intv, a) {
-      const lista = todos.filter((c) => (a === "semirreboques" || ehCavalo(c)) && !(COM_CARGA.has(a) && cargaDe(c.placa, c.abertura) === ""));
+      const lista = todos.filter((c) => a === "semirreboques" || ehCavalo(c));
       const out = {};
       for (const p of intv) {
         const noP = lista.filter((c) => c.abertura >= p.ini && c.abertura < p.fim && c.aceiteMs !== null);
@@ -1574,7 +1562,7 @@
     const agora = b.agora instanceof Date ? b.agora : new Date();
     const nomes = (l) => porData(l || []).map((a) => a.nome);            // do mais antigo ao mais novo, como o Python
     const casosPortal = lerHistorico(b.historico);
-    const portal = construirPortal(casosPortal, periodos, iniMes, lerMovimentacoes(b.movimentacoes, casosPortal), b.cargas) || {};
+    const portal = construirPortal(casosPortal, periodos, iniMes, lerMovimentacoes(b.movimentacoes, casosPortal)) || {};
 
     // Cenário atual (Concessionárias e Acidentes): o histórico é uma foto de agora, então só vale no mês corrente. Concessionárias
     // conta só cavalos, como o "em manutenção por marca" do Portal; Acidentes, tudo o que está em Sinistros.
