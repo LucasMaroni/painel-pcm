@@ -13,6 +13,23 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.15.2 — 28/12/2026
+
+**Publicado por:** Paulo Araujo (pnepomuceno20).
+**Feito com apoio do Claude Code (IA)**; ajuste pedido por Paulo Araujo em 28/12/2026.
+
+### Mudou
+- **Tempo de aceite na aba Indicadores conta todos os casos**, com ou sem a informação de carga, como no Portal. Na v1.15.1, S.O.S, Periféricos e Semirreboques deixavam de fora os casos sem ela.
+- **Campanha, sem mudança nos números:** o tempo de recepção segue só com os casos que dizem se o veículo estava carregado ou vazio. O detalhe mostra quantos ficam fora e quantos contam nos Indicadores.
+
+### Conferido
+- Com as planilhas de 28/12/2026 e o código do Portal: casos, casos no SLA e média iguais em S.O.S, Periféricos, Oficina, Acidentes, Revisões e no geral da Frota. Semirreboques não se compara, porque conta também as carretas, e Concessionárias deixa de fora os casos de motor.
+- Nenhum outro número das duas abas mudou.
+
+É preciso **Recalcular e Exportar** para os números novos aparecerem. Os meses fechados não mudam.
+
+---
+
 ## v1.15.1 — 28/12/2026
 
 **Publicado por:** Paulo Araujo (pnepomuceno20).
