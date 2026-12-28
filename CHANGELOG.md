@@ -13,6 +13,30 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.15.1 — 28/12/2026
+
+**Publicado por:** Paulo Araujo (pnepomuceno20).
+**Feito com apoio do Claude Code (IA)**; ajustes pedidos por Paulo Araujo em 23 e 28/12/2026.
+
+### Mudou
+- **Tempo de aceite com a regra do Portal, nas abas Indicadores e Campanha:** o tempo é corrido, da última entrada em *Aguardando aceite* até o aceite. O caso conta para o departamento que aceitou (antes, para o departamento em que estava no fim), e só entram cavalos, menos em Semirreboques, que conta também as carretas. O geral da Frota inclui quem já espera há 10 minutos ou mais, como fora do SLA.
+- **Uma conta só:** nos Indicadores o tempo é único; na Campanha, os mesmos aceites aparecem separados em carregados e vazios. Em S.O.S, Periféricos e Semirreboques, o caso sem a informação de carga não conta em nenhuma das duas abas, e a tela diz quantos são. No geral da Frota ele continua.
+- **Entrega sem O.S.:** passa a contar no tempo de recepção, porque a espera pelo aceite aconteceu. Nos outros indicadores da Campanha continua fora.
+- **Concessionárias:** o Portal não tem esse quadro. O painel mantém o cartão, com a mesma regra e sem os casos de motor.
+
+### Corrigido
+- **Barras dos gráficos:** em todas as áreas, param no tamanho final 1 segundo depois de a tela abrir. Antes, cada barra esperava a anterior: com 23 dias no mês, as últimas só paravam depois de 3 segundos, e um print tirado nesse intervalo mostrava barras menores que os números.
+- **Índice de S.O.S de carretas, mês a mês:** começa em setembro/2026, quando o S.O.S passou a usar o Portal. O mês anterior, quase sem chamados, saía como 0,0% e parecia índice de verdade. O cartão e os outros meses não mudam.
+
+### Conferido
+- **Tempo das barras, no Edge, em todas as áreas:** 1,2 segundo depois de a tela aparecer, 149 das 338 barras ainda subiam, e a mais lenta parava em 3,9 segundos. Agora nenhuma passa de 1 segundo.
+- **Barras e índice, sem mexer no resto:** comparadas quadro a quadro com a v1.15.0, com as planilhas de 23/12/2026, em monitor e notebook.
+- **Tempo de aceite:** conferido com o código do Portal, com as planilhas de 28/12/2026. Casos, casos no SLA e média iguais em Oficina, Acidentes, Revisões e no geral da Frota. Em S.O.S e Periféricos, a conta também fecha: os casos mostrados mais os sem informação de carga dão o total do Portal. Em Semirreboques não há como comparar, porque o Portal não conta carretas. Nenhum outro número das duas abas mudou.
+
+É preciso **Recalcular e Exportar**: os arquivos publicados antes seguem com a regra antiga. Os meses fechados não mudam.
+
+---
+
 ## v1.15.0 — 23/12/2026
 
 **Publicado por:** Paulo Araujo (pnepomuceno20).

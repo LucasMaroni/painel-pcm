@@ -379,11 +379,12 @@
   let lendo = null;
   const preparar = () => lendo || (lendo = carregado ? Promise.resolve() : carregar().catch(e => { carregado = true; erro = "Não consegui abrir a campanha: " + (e.message || e); desenhar(); }));
   /* partes: { id da base: [cada arquivo lido por CAMPANHA_CALCULO.ler] }. ultimoDia: o último dia do 706, o mesmo da aba Indicadores.
+     aceites: PAINEL_CALCULO.aceitesDoPortal, para o tempo de recepção sair da mesma conta do tempo de aceite dos Indicadores.
      Fechada, a campanha só recebe as notas. */
-  async function recalcular(partes, ultimoDia) {
+  async function recalcular(partes, ultimoDia, aceites) {
     if (!Object.keys(partes).length) return null;
     await preparar();
-    const bases = {}, C = K.CAMPANHA;
+    const bases = { aceites }, C = K.CAMPANHA;
     for (const id in partes) bases[id] = K.juntar(partes[id]);
     const novo = K.calcular(bases, K.fimDoDia(Math.min(Math.max(ultimoDia, C.ini), C.fim)), agora());
     await guardar(R && R.fechada ? K.manterFechada(R, novo) : novo);
