@@ -125,14 +125,16 @@
   const BASES = [
     {
       id: "os", nome: "706 · Histórico de Manutenções", fonte: "Rodopar", varios: true,
-      exige: ["OS", "Placa", "Data/Hora Entrada", "Data Encerramento", "Setor OS", "Marca", "Conjunto"], opcional: { conjunto: /^COD CONJUNTO/, atualizada: /^DATA ATUALIZACAO$/ },
+      /* Funcionário da OS (v1.16.0, só para as listas e o Excel): o 706 do Rodopar traz "Funcionario"; o do Power BI (n8n), "Funcionário Cadastro" */
+      exige: ["OS", "Placa", "Data/Hora Entrada", "Data Encerramento", "Setor OS", "Marca", "Conjunto"],
+      opcional: { conjunto: /^COD CONJUNTO/, atualizada: /^DATA ATUALIZACAO$/, funcionario: /^FUNCIONARIO$/, cadastro: /^FUNCIONARIO CADASTRO$/ },
       guarda(L, c) {
-        const r = [];
+        const r = [], quem = l => texto(c.funcionario != null ? l[c.funcionario] : null) || texto(c.cadastro != null ? l[c.cadastro] : null);
         for (const l of L) {
           const n = numeroOS(l[c["OS"]]), p = placa(l[c["Placa"]]), ent = dataHora(l[c["Data/Hora Entrada"]]);
           if (!n || !p || ent == null) continue;
           r.push([n, p, ent, dataHora(l[c["Data Encerramento"]]), texto(l[c["Setor OS"]]),
-            c.conjunto != null && numero(l[c.conjunto]) === CAMPANHA.conjuntoPerifericos ? 1 : 0, c.atualizada != null ? dataHora(l[c.atualizada]) : null, texto(l[c["Marca"]]), texto(l[c["Conjunto"]])]);
+            c.conjunto != null && numero(l[c.conjunto]) === CAMPANHA.conjuntoPerifericos ? 1 : 0, c.atualizada != null ? dataHora(l[c.atualizada]) : null, texto(l[c["Marca"]]), texto(l[c["Conjunto"]]), quem(l)]);
         }
         return { linhas: r };
       },
@@ -330,14 +332,16 @@
     const setorNovo = new Map(), deptoNovo = new Map(), marcaNova = new Map(), internas = new Map(), codigos = new Map();
     const interna = p => { if (!codigos.has(p)) codigos.set(p, PLACAS_INTERNAS.has(codigoDaPlaca(p))); if (codigos.get(p)) internas.set(p, (internas.get(p) || 0) + 1); return codigos.get(p); };
     /* A campanha mede só dezembro (18/12/2026): OS com entrada antes de 01/12 não entra em nenhuma conta. */
-    for (const [n, p, ent, enc, setor, per, , marca, conjunto] of temOS ? bases.os.linhas : []) {
+    for (const [n, p, ent, enc, setor, per, , marca, conjunto, quem] of temOS ? bases.os.linhas : []) {
       if (ent < C.ini || interna(p)) continue;
       const s = norm(setor), dep = per ? "perifericos" : RETIRADA.test(norm(conjunto)) ? null : SETOR_706[s] ?? null;
       if (!per && s && !(s in SETOR_706)) setorNovo.set(setor, (setorNovo.get(setor) || 0) + 1);
       const tipo = TIPO_DA_MARCA[norm(marca)] || "";
       if (!tipo) marcaNova.set(marca || "sem marca", (marcaNova.get(marca || "sem marca") || 0) + 1);
-      OS.push({ n, p, ent, enc, setor, dep, marca, tipo, conjunto, problema: NAO_E_REPARO.test(norm(conjunto)) ? "" : norm(conjunto) });
+      OS.push({ n, p, ent, enc, setor, dep, marca, tipo, conjunto, problema: NAO_E_REPARO.test(norm(conjunto)) ? "" : norm(conjunto), func: quem || "" });
     }
+    /* A coluna do funcionário entra nas listas só se o 706 trouxe o nome (o lido antes da v1.16.0 não tem): sem ela, nada muda */
+    const comFunc = OS.some(o => o.func), colFunc = nome => comFunc ? [[nome, "t"]] : [], func = o => comFunc ? [o ? o.func : ""] : [];
     /* Entregas sem O.S. por indisponibilidade pelo operacional: o par é a placa e a hora da entrega. As Movimentações vêm em
        UTC ou no horário de Brasília, conforme o jeito de exportar: os dois servem. */
     const semOS = new Map();
@@ -435,15 +439,15 @@
     for (const dep of ["oficina", "preventivas", "carretas", "sos", "perifericos", "concessionarias"]) {
       const pares = abertas.filter(o => o.dep === dep).map(o => [o, ...parDaOS(o)]), a = pares.filter(x => x[1] >= 0), osFora = pares.filter(x => x[1] < 0);
       const b = emManut.filter(c => c.dep === dep && naConta(c)), chFora = emManut.filter(c => c.dep === dep && !naConta(c)), tem = temOS && temPortal;
-      const la = a.map(([o, g, c]) => [g, o.p, o.n, o.setor, o.ent, (corte - o.ent) / DIA, c ? c.id : "", c ? nomeDepto(c) : ""])
+      const la = a.map(([o, g, c]) => [g, o.p, o.n, o.setor, o.ent, (corte - o.ent) / DIA, c ? c.id : "", c ? nomeDepto(c) : "", ...func(o)])
         .sort((x, y) => porGrupo(x, y) || y[5] - x[5]);
       const lb = b.map(c => {
         const [g, o] = parDoChamado(c);
-        return [g, c.p, c.id, c.nums.join(", "), c.ab, (corte - c.ab) / DIA, c.etapa, o ? o.n : "", o ? o.setor : ""];
+        return [g, c.p, c.id, c.nums.join(", "), c.ab, (corte - c.ab) / DIA, c.etapa, o ? o.n : "", o ? o.setor : "", ...func(o)];
       }).sort((x, y) => porGrupo(x, y) || y[5] - x[5]);
       /* Fora da conta: os chamados e, ao lado, a OS que saiu junto */
       const comOS = new Set(osFora.map(x => x[2])), lf = [...osFora.map(([o, , c]) => ({ c, o })), ...chFora.filter(c => !comOS.has(c)).map(c => ({ c, o: null }))]
-        .map(({ c, o }) => [MOTIVOS.indexOf(c.fora), c.p, c.id, c.ab, c.etapa, o ? o.n : c.nums.join(", "), o ? o.ent : null]).sort((x, y) => x[0] - y[0]);
+        .map(({ c, o }) => [MOTIVOS.indexOf(c.fora), c.p, c.id, c.ab, c.etapa, o ? o.n : c.nums.join(", "), o ? o.ent : null, ...func(o)]).sort((x, y) => x[0] - y[0]);
       ind[dep].push(indicador(dep + "-os", "OS aberto = Chamados (diferença)", ["=", 0, "n", "0"], tem ? Math.abs(a.length - b.length) : null, {
         partes: [["OS abertas no Rodopar", a.length, "n"], "−", ["Chamados em manutenção no Portal", b.length, "n"], "=", ["Diferença", Math.abs(a.length - b.length), "n"]],
         corrigir: la.filter(l => l[0]).length + lb.filter(l => l[0]).length,
@@ -451,11 +455,11 @@
         regra: "OS do 706 com entrada de " + dd(C.ini) + " até o corte e sem encerramento, menos os chamados do Portal abertos no mesmo período e em manutenção. A OS de um caso que está fora da conta sai junto com ele. A diferença é só entre os totais; as listas mostram o par de cada OS e de cada chamado." + semInternas,
         listas: [
           { nome: "OS abertas no Rodopar", grupos: GRUPOS_OS, linhas: la,
-            colunas: [["Placa", "t"], ["OS", "t"], ["Setor da OS", "t"], ["Entrada", "dh"], ["Aberta há", "dias"], ["Chamado", "t"], ["Departamento do chamado", "t"]] },
+            colunas: [["Placa", "t"], ["OS", "t"], ["Setor da OS", "t"], ["Entrada", "dh"], ["Aberta há", "dias"], ["Chamado", "t"], ["Departamento do chamado", "t"], ...colFunc("Funcionário")] },
           { nome: "Chamados em manutenção no Portal", grupos: GRUPOS_CH, linhas: lb,
-            colunas: [["Placa", "t"], ["Chamado", "t"], ["OS informada", "t"], ["Aberto em", "dh"], ["Aberto há", "dias"], ["Etapa", "t"], ["OS no Rodopar", "t"], ["Setor da OS", "t"]] },
+            colunas: [["Placa", "t"], ["Chamado", "t"], ["OS informada", "t"], ["Aberto em", "dh"], ["Aberto há", "dias"], ["Etapa", "t"], ["OS no Rodopar", "t"], ["Setor da OS", "t"], ...colFunc("Funcionário da OS")] },
           ...(lf.length ? [{ nome: "Fora da conta", grupos: GRUPOS_FORA, linhas: lf,
-            colunas: [["Placa", "t"], ["Chamado", "t"], ["Chamado aberto em", "dh"], ["Etapa", "t"], ["OS", "t"], ["Entrada da OS", "dh"]] }] : []),
+            colunas: [["Placa", "t"], ["Chamado", "t"], ["Chamado aberto em", "dh"], ["Etapa", "t"], ["OS", "t"], ["Entrada da OS", "dh"], ...colFunc("Funcionário da OS")] }] : []),
         ],
       }));
     }
@@ -488,12 +492,12 @@
       const porPlaca = indexa(r, x => [x.o.p]), [repetida, vezes] = [...porPlaca].reduce((m, [k, v]) => v.length > m[1] ? [k, v.length] : m, ["", 0]);
       const obs = vezes >= 10 ? ["A placa " + repetida + " tem " + mil(doMesPorP.get(repetida).length) + " OS no mês e responde por " + vezes + " destes " + mil(r.length) + " retornos. Confira se é placa de uso interno, e não um veículo."] : [];
       if (semConjunto) obs.push(plural(semConjunto, "OS do mês veio", "OS do mês vieram") + " sem o conjunto no 706 e " + (semConjunto === 1 ? "fica" : "ficam") + " fora desta conta.");
-      const linha = g => ({ o, zero }) => [g(o), o.p, o.conjunto, (o.tipo === "carreta" ? "Carreta" : "Cavalo") + " · " + (o.marca || "sem marca"), o.n, o.setor, o.ent, zero.n, zero.enc, (o.ent - zero.enc) / DIA];
+      const linha = g => ({ o, zero }) => [g(o), o.p, o.conjunto, (o.tipo === "carreta" ? "Carreta" : "Cavalo") + " · " + (o.marca || "sem marca"), o.n, o.setor, o.ent, zero.n, zero.enc, (o.ent - zero.enc) / DIA, ...func(o)];
       const porSituacao = (a, b) => a[0] - b[0] || a[9] - b[9];
       return { n: r.length, placas: porPlaca.size, obs, carretas: r.filter(x => x.o.tipo === "carreta").length,
         listas: [{ nome: "Retornos", grupos, linhas: r.map(linha(o => ordem.indexOf(o.dep))).sort(porSituacao) },
           { nome: "Mesma visita, não contam", grupos: [["Mesma visita", "Aberta a menos de 24 horas do retorno já contado: não entra no número.", 1]], linhas: mesma.map(linha(() => 0)).sort(porSituacao) }]
-          .map(l => ({ ...l, colunas: [["Placa", "t"], ["Problema", "t"], ["Veículo", "t"], ["Nova OS", "t"], ["Setor da nova OS", "t"], ["Entrada", "dh"], ["Primeira OS", "t"], ["Encerrada em", "dh"], ["Voltou depois de", "dias"]] })) };
+          .map(l => ({ ...l, colunas: [["Placa", "t"], ["Problema", "t"], ["Veículo", "t"], ["Nova OS", "t"], ["Setor da nova OS", "t"], ["Entrada", "dh"], ["Primeira OS", "t"], ["Encerrada em", "dh"], ["Voltou depois de", "dias"], ...colFunc("Funcionário da nova OS")] })) };
     }
     for (const [dep, op, txt, conta, quais] of [["oficina", "<", "< 10", t => t !== "leve", "Contam cavalos e carretas"], ["carretas", "<=", "≤ 10", t => t === "carreta", "Contam só as carretas"]]) {
       const r = retorno(dep, conta);
@@ -513,8 +517,8 @@
         partes: [["Soma das horas", h.reduce((s, v) => s + v, 0), "h"], "÷", ["OS encerradas no mês", l.length, "n"], "=", ["Média", media(h), "h"]],
         regra: "Média do tempo entre a entrada e o encerramento das OS da Oficina que entraram e foram encerradas de " + dd(C.ini) + " até o corte. Retirada de peça não entra: é saída de material, como no almoxarifado." + semInternas,
         listas: [{ nome: "OS encerradas", grupos: [["Até 1 dia", "", 1], ["Acima de 1 dia", ""]],
-          colunas: [["Placa", "t"], ["OS", "t"], ["Entrada", "dh"], ["Encerramento", "dh"], ["Tempo", "h"]],
-          linhas: l.map(o => [(o.enc - o.ent) / HORA > 24 ? 1 : 0, o.p, o.n, o.ent, o.enc, (o.enc - o.ent) / HORA]).sort((a, b) => b[5] - a[5]) }],
+          colunas: [["Placa", "t"], ["OS", "t"], ["Entrada", "dh"], ["Encerramento", "dh"], ["Tempo", "h"], ...colFunc("Funcionário")],
+          linhas: l.map(o => [(o.enc - o.ent) / HORA > 24 ? 1 : 0, o.p, o.n, o.ent, o.enc, (o.enc - o.ent) / HORA, ...func(o)]).sort((a, b) => b[5] - a[5]) }],
       }));
     }
 

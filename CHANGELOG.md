@@ -13,6 +13,28 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.16.0 — 30/12/2026
+
+**Publicado por:** Lucas Alves (LucasMaroni).
+**Feito com apoio do Claude Code (IA)**; pedido por Lucas Alves em 30/12/2026.
+
+### Novo
+- **Baixar Excel na aba Campanha:** a janela que abre cada indicador ganhou o botão **Baixar Excel**, ao lado da busca. Ele baixa a lista que está na tela, com o filtro, a busca e a ordem aplicados. Data e número vão como valor do Excel, para filtrar e somar lá, e o cabeçalho já vem com filtro. A aba *Sobre* do arquivo diz o departamento, o indicador, a lista, o filtro, a data dos dados, a meta e a regra.
+- **Funcionário da OS nas listas da Campanha:** as listas com OS do 706 mostram quem é o funcionário da OS. São elas: OS abertas no Rodopar, chamados em manutenção, Fora da conta, Retorno de serviços e TMM da Oficina. O nome vem da coluna *Funcionario* do 706 do Rodopar ou, no 706 do Power BI (n8n), da *Funcionário Cadastro*. Também sai no Excel.
+
+### Sem mudança
+- Nenhum número da campanha muda: o funcionário só aparece nas listas.
+- O `VERSAO` da campanha e o `VERSAO_BASES` não mudam. O formato só ganhou uma coluna, que a tela mostra quando existe. Assim, uma campanha já fechada no navegador não se perde, e o navegador não pede a SLA de novo.
+
+### Conferido
+- **Contas:** com o 706 de dezembro (6.837 linhas), os 29 indicadores saem iguais à v1.15.3, no valor, na situação e no tamanho de cada lista. O funcionário veio em todas as OS.
+- **No Edge, com o 706 de dezembro e o Portal de 22/12/2026:** S.O.S / Sinistros, OS aberto = Chamados. O Excel da lista inteira saiu com 167 linhas, as mesmas da tela, e com o filtro *Sem chamado aberto*, com 108 linhas. Datas, dias e OS saíram como número do Excel, e o funcionário veio preenchido em todas as linhas.
+- **Não conferido:** celular, porque o painel é usado em monitor.
+
+**Para o funcionário aparecer:** enviar o 706 de novo, porque o já guardado no navegador foi lido sem essa coluna, e depois **Recalcular** e **Exportar**. Sem isso, as listas ficam como antes, e o botão de Excel funciona do mesmo jeito.
+
+---
+
 ## v1.15.3 — 30/12/2026
 
 **Publicado por:** Paulo Araujo (pnepomuceno20).
