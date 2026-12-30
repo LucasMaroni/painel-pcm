@@ -113,6 +113,8 @@
   .camp-regra { margin: 0; max-width: 100ch; font-size: .86rem; line-height: 1.5; color: var(--tinta-2); }
   .camp-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .camp-barra input { font: inherit; font-size: .85rem; margin-left: auto; width: 230px; padding: .42rem .7rem; border-radius: 8px; border: 1px solid var(--hairline); background: var(--plano); color: var(--tinta); }
+  .camp-baixar { display: inline-flex; align-items: center; gap: .4rem; padding: .42rem .85rem; }
+  .camp-baixar svg { color: var(--bom, #1b8a3f); }
   .camp-filtro { font: inherit; font-size: .8rem; font-weight: 600; padding: .32rem .75rem; border-radius: 999px; border: 1px solid var(--hairline); background: none; color: var(--tinta-2); cursor: pointer; }
   .camp-filtro b { margin-left: .35rem; color: var(--tinta); }
   .camp-filtro:hover { border-color: var(--tinta-3); }
@@ -151,7 +153,7 @@
   const el = (tag, cls, ...filhos) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...filhos.filter(x => x != null && x !== "")); return e; };
   const bt = (cls, txt, fn) => { const b = el("button", cls, txt); b.type = "button"; if (fn) b.onclick = fn; return b; };
   const svg = (d, t = 16, larg = 2) => { const x = document.createElement("span"); x.innerHTML = `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${larg}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`; return x.firstChild; };
-  const I = { certo: '<path d="m5 13 4.5 4.5L19 7"/>', errado: '<path d="M6 6l12 12M18 6 6 18"/>', espera: '<path d="M6 12h.01M12 12h.01M18 12h.01"/>', seta: '<path d="m9 5 7 7-7 7"/>',
+  const I = { baixa: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 19h16"/>', certo: '<path d="m5 13 4.5 4.5L19 7"/>', errado: '<path d="M6 6l12 12M18 6 6 18"/>', espera: '<path d="M6 12h.01M12 12h.01M18 12h.01"/>', seta: '<path d="m9 5 7 7-7 7"/>',
     aviso: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/>', alvo: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>', envia: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/>',
     barras: '<path d="M3.8 13h2.5v5.3H3.8zM7.8 8.8h2.5v9.5H7.8zM11.8 3.5h2.5v14.8h-2.5zM15.8 8.8h2.5v9.5h-2.5zM3.5 20.2h16.8V3.5"/>' };
   const SITUACAO = { dentro: "Dentro da meta", fora: "Fora da meta", aguardando: "Aguardando" };
@@ -182,6 +184,36 @@
     return i.valor.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas }) + sufixo;
   }
   const DIREITA = new Set(["n", "h", "min", "dias"]);
+
+  /* ───────── Excel ───────── (v1.16.0) A lista que está na janela, com o filtro, a busca e a ordem da tela. Data e número vão
+     como valor do Excel, para filtrar e somar lá; a aba "Sobre" diz de onde a lista saiu. Usa o leitor de planilhas do painel
+     (carregarLeitor, no index.html), que só é baixado na hora. */
+  const serialExcel = t => t / 864e5 + 25569;   // as datas já estão no horário de Brasília, gravadas como UTC
+  const EXCEL = { dh: ["dd/mm/yyyy hh:mm", serialExcel], d: ["dd/mm/yyyy", serialExcel], n: ["#,##0"], media: ["0.0"], pct: ["0.0"], minm: ["0.0"], diasm: ["0.0"], h: ["0.0"], min: ["0.0"], dias: ["0.0"] };
+  const UNIDADE = { h: " (horas)", min: " (min)", dias: " (dias)", minm: " (min)", pct: " (%)", diasm: " (dias)" };
+  const semProibido = s => String(s).replace(/[\\/:*?"<>|[\]]/g, " ").replace(/\s+/g, " ").trim();
+  async function baixarExcel({ arquivo, aba, cols, linhas, sobre }) {
+    const X = await carregarLeitor();
+    const cab = cols.map(([nome, tipo]) => nome + (UNIDADE[tipo] || ""));
+    const celula = (v, tipo) => {
+      if (v == null || v === "") return null;
+      if (typeof v === "number") return EXCEL[tipo] && EXCEL[tipo][1] ? EXCEL[tipo][1](v) : v;
+      return tipo === "t" && /^\d{1,12}$/.test(v) ? Number(v) : String(v);   // OS e NF viram número; chave de acesso (44 dígitos) fica texto
+    };
+    const ws = X.utils.aoa_to_sheet([cab, ...linhas.map(l => cols.map(([, tipo], k) => celula(l[k], tipo)))]);
+    cols.forEach(([, tipo], k) => {
+      const fmt = EXCEL[tipo] && EXCEL[tipo][0];
+      if (fmt) for (let r = 1; r <= linhas.length; r++) { const c = ws[X.utils.encode_cell({ r, c: k })]; if (c && c.t === "n") c.z = fmt; }
+    });
+    ws["!cols"] = cab.map((t, k) => ({ wch: Math.min(50, Math.max(t.length, ...linhas.slice(0, 500).map(l => String(l[k] ?? "").length), /^d/.test(cols[k][1]) ? 16 : 6) + 2) }));
+    if (linhas.length) ws["!autofilter"] = { ref: ws["!ref"] };
+    const info = X.utils.aoa_to_sheet(sobre);
+    info["!cols"] = [{ wch: 22 }, { wch: 100 }];
+    const wb = X.utils.book_new();
+    X.utils.book_append_sheet(wb, ws, semProibido(aba).slice(0, 31) || "Lista");
+    X.utils.book_append_sheet(wb, info, "Sobre");
+    X.writeFile(wb, semProibido(arquivo).slice(0, 150) + ".xlsx", { compression: true });
+  }
 
   /* ───────── Janela ───────── */
   function janela(titulo, sobre, aoFechar) {
@@ -249,22 +281,36 @@
     if (!listas.length) return;
 
     /* As listas: filtro por situação, busca e ordem pelo título da coluna */
-    let L = listas[0], grupo = null, busca = "", ordem = null;
+    let L = listas[0], grupo = null, busca = "", ordem = null, naTela = [];
     const barra = el("div", "camp-barra"), fazer = el("p", "camp-fazer"), rolo = el("div", "camp-rolo"), campo = el("input");
     campo.type = "search"; campo.placeholder = "Buscar placa, OS, nota…"; campo.setAttribute("aria-label", "Buscar na lista");
     campo.oninput = () => { busca = norm(campo.value).trim(); tabela(); };
     rolo.tabIndex = 0;
+    /* Baixar Excel: o que está na tabela agora (lista, filtro, busca e ordem) */
+    const baixar = bt("camp-bt camp-baixar", "", async () => {
+      const filtro = grupo == null ? "" : L.grupos[grupo][0], cols = [["Situação", "t"], ...L.colunas];
+      const linhas = naTela.map(l => [L.grupos[l[0]][0], ...l.slice(1)]);
+      const sobre = [["Campanha de Manutenção", R.mes], ["Departamento", dep.nome], ["Indicador", i.nome], ["Lista", L.nome], ["Filtro", filtro || "Todas"],
+        ["Busca", campo.value.trim() || "—"], ["Linhas", linhas.length], ["Dados até", dia(R.corte)], ["Calculado em", dia(R.gerado) + " " + hora(R.gerado)],
+        ["Baixado em", dia(agora()) + " " + hora(agora())], ["Meta", i.meta.txt], ["Situação do indicador", SITUACAO[i.situacao]], ["Como é calculado", i.regra]];
+      baixar.disabled = true; const antes = baixar.lastChild.textContent; baixar.lastChild.textContent = "Gerando…";
+      try {
+        await baixarExcel({ arquivo: ["Campanha", dep.nome, i.nome, L.nome, filtro, "dados até " + dia(R.corte).slice(0, 5).replace("/", "-")].filter(Boolean).join(" - "), aba: L.nome, cols, linhas, sobre });
+      } catch (e) { alert("Não consegui gerar o Excel: " + (e.message || e)); }
+      finally { baixar.lastChild.textContent = antes; baixar.disabled = !naTela.length; }
+    });
+    baixar.append(svg(I.baixa, 15), el("span", "", "Baixar Excel")); baixar.title = "Baixa a lista que está na tela, com o filtro e a busca aplicados";
     if (listas.length > 1) {
       const seg = el("div", "seg");
       listas.forEach(l => { const b = bt("", l.nome, () => { L = l; grupo = ordem = null; monta(); }); b.append(el("span", "", FORMATO.n(l.linhas.length))); b._l = l; seg.append(b); });
-      w.seg = seg; w.corpo.append(el("div", "camp-barra", seg, campo));
+      w.seg = seg; w.corpo.append(el("div", "camp-barra", seg, campo, baixar));
     }
     w.corpo.append(barra, fazer, rolo);
     function monta() {
       if (w.seg) for (const b of w.seg.children) b.setAttribute("aria-pressed", b._l === L);
       const filtros = [[null, "Todas", L.linhas.length], ...L.grupos.map((g, k) => [k, g[0], L.linhas.filter(l => l[0] === k).length, !!g[2]]).filter(f => f[2]).sort((a, b) => a[3] - b[3])];   /* o que está certo, no fim */
       const tinhaFoco = barra.contains(document.activeElement) && document.activeElement !== campo;
-      barra.replaceChildren(...filtros.map(([k, nome, n]) => { const b = bt("camp-filtro", nome, () => { grupo = k; monta(); }); b.append(el("b", "", FORMATO.n(n))); b.setAttribute("aria-pressed", grupo === k); return b; }), w.seg ? "" : campo);
+      barra.replaceChildren(...filtros.map(([k, nome, n]) => { const b = bt("camp-filtro", nome, () => { grupo = k; monta(); }); b.append(el("b", "", FORMATO.n(n))); b.setAttribute("aria-pressed", grupo === k); return b; }), w.seg ? "" : campo, w.seg ? "" : baixar);
       if (tinhaFoco) barra.querySelector('[aria-pressed="true"]').focus();
       const g = grupo == null ? null : L.grupos[grupo];
       fazer.hidden = !(g && g[1]); fazer.replaceChildren(el("b", "", "O que fazer: "), g ? g[1] : "");
@@ -275,6 +321,7 @@
       const cols = [["Situação", "t"], ...L.colunas];
       let x = L.linhas.filter(l => (grupo == null || l[0] === grupo) && (!busca || l.some((v, k) => k ? typeof v === "string" && norm(v).includes(busca) : false)));
       if (ordem) x = [...x].sort((a, b) => { const [p, q] = [a[ordem.k], b[ordem.k]], vz = v => v == null || v === ""; return vz(p) - vz(q) || (typeof p === "number" && typeof q === "number" ? p - q : String(p).localeCompare(String(q), "pt-BR", { numeric: true })) * (ordem.desc ? -1 : 1); });
+      naTela = x; baixar.disabled = !x.length;
       const cab = el("tr"), corpo = el("tbody");
       cols.forEach(([nome, tipo], k) => {
         const b = bt("", nome + (ordem && ordem.k === k ? ordem.desc ? " ▼" : " ▲" : ""), () => { ordem = { k, desc: ordem && ordem.k === k ? !ordem.desc : DIREITA.has(tipo) }; tabela(); rolo.querySelectorAll("th button")[k].focus(); });

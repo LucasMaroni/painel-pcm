@@ -109,7 +109,7 @@ A atualização é a do dia, no mesmo envio dos Indicadores. Os outros veem o re
 - **Retirada de peça:** é saída de material, como no almoxarifado. Fica fora da campanha e da área da Oficina, em qualquer setor.
 - **Nota entregue ao fiscal:** só a que tem *STATUS NF* LANÇADO na planilha do financeiro, como na aba Indicadores. Nota repetida na planilha conta uma vez, também nas duas abas. O tempo médio usa o dia em que a nota chegou ao fiscal, que só a SLA traz.
 
-Cada indicador tem a lista **Fora da conta**, com o motivo de cada caso.
+Cada indicador tem a lista **Fora da conta**, com o motivo de cada caso. O botão **Baixar Excel** (desde a v1.16.0), ao lado da busca, baixa a lista que está na tela, com o filtro e a busca aplicados, e uma aba *Sobre* com o indicador, o filtro e a data dos dados. As listas de OS trazem o **Funcionário** da OS no 706 (coluna *Funcionario* do Rodopar ou *Funcionário Cadastro* do Power BI); ele aparece depois de enviar o 706 de novo.
 
 **Fechamento:**
 
