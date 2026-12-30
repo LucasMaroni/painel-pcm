@@ -69,6 +69,22 @@
     if (n.some((x) => rev.test(x))) return nomes.filter((_, i) => !/^(POSTOS|TK AUTORIZADOS|ANALISE)/.test(n[i]));
     return nomes;
   }
+  /* Títulos que mudaram na planilha de origem (v1.15.3): { planilha: { título novo: o que o painel usa } }. O acerto é na abertura do
+     arquivo, antes de tudo, para as duas abas lerem igual. Se a planilha já tem o título de sempre, nada muda. */
+  const TITULOS = { notasfiscais: { "DATA EMISSÃO 2": "DATA EMISSÃO" } };
+  function acertarTitulos(abas) {
+    for (const [id, trocas] of Object.entries(TITULOS)) {
+      const p = planilha(id);
+      for (const [n, l] of Object.entries(abas)) {
+        if (p.aba && !p.aba.test(norm(n))) continue;
+        for (const [novo, usado] of Object.entries(trocas)) {
+          const h = cabecalho(l, p.colunas.map((c) => (c === usado ? novo : c)));
+          if (h >= 0 && cabecalho([l[h]], [usado]) < 0) l[h] = l[h].map((c) => (norm(c) === norm(novo) ? usado : c));
+        }
+      }
+    }
+    return abas;
+  }
   /* Que planilha é esta? Pelas colunas; se nenhuma bate, pelo nome do arquivo (`peloNome`, a regra antiga). abas: { nome: linhas } */
   function reconhecer(arquivo, abas, peloNome) {
     for (const p of PLANILHAS) {
@@ -203,7 +219,7 @@
     return { pior, faltam };
   }
 
-  const API = { VERSAO, PLANILHAS, planilha, norm, data, abasParaLer, reconhecer, periodo, substitui, conferencia, comparar, dd, ddaa, isoDia, MESES };
+  const API = { VERSAO, PLANILHAS, planilha, norm, data, abasParaLer, acertarTitulos, reconhecer, periodo, substitui, conferencia, comparar, dd, ddaa, isoDia, MESES };
   raiz.ARQUIVOS = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;
 })(typeof window !== "undefined" ? window : globalThis);

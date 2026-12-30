@@ -81,7 +81,7 @@ Desde a v1.15.0, um envio só: as mesmas planilhas alimentam as abas Indicadores
 | Portal · Ocorrências | Indicadores e Campanha | Todos os chamados, desde 01/10/2026 |
 | Portal · Movimentações | Indicadores e Campanha | A lista inteira, exportada no mesmo dia do Portal, com a coluna Observacao |
 | Revisões e tacógrafos | Indicadores e Campanha | A planilha de revisões pendentes do dia |
-| Notas fiscais emitidas | Indicadores e Campanha | A planilha com a aba MARONI + TKS |
+| Notas fiscais emitidas | Indicadores e Campanha | A planilha com a aba MARONI + TKS. A coluna da data pode vir como *DATA EMISSÃO* ou *DATA EMISSÃO 2* |
 | SLA das notas | Campanha, só o tempo médio das notas | Dezembro em diante. Se vier com 2.000 linhas, exportar em partes, por período, e enviar todas juntas |
 | 141 · Notas de entrada | Indicadores | Os lançamentos do mês, com todas as filiais |
 | Caixinha | Indicadores | A lista inteira |
