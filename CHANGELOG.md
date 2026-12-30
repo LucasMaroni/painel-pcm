@@ -13,6 +13,18 @@ Responsáveis pelo ambiente: Lucas Alves e Paulo Araujo.
 
 ---
 
+## v1.15.3 — 30/12/2026
+
+**Publicado por:** Paulo Araujo (pnepomuceno20).
+**Feito com apoio do Claude Code (IA)**; ajuste pedido por Paulo Araujo em 30/12/2026.
+
+### Corrigido
+- **Notas fiscais emitidas:** o painel aceita a coluna da data com os dois títulos, *DATA EMISSÃO* e *DATA EMISSÃO 2*. A planilha passou a vir com o segundo, e a área de Notas fiscais ficava vazia e a Campanha não lia o arquivo. Nenhuma conta mudou.
+
+Quem já tinha enviado a planilha com o título novo precisa enviá-la de novo.
+
+---
+
 ## v1.15.2 — 28/12/2026
 
 **Publicado por:** Paulo Araujo (pnepomuceno20).
